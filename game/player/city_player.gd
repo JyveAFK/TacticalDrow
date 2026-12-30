@@ -130,15 +130,15 @@ const FLT_LADDER_OUT: float = 1.3
 
 ## How each vehicle drives. Edit and save these files in the Inspector (try them out in
 ## game/player/test/vehicle_test.tscn).
-@export var resBicycle: CarHandling = preload("res://game/player/handling/bicycle.tres")
-@export var resHoverbike: HoverbikeHandling = preload("res://game/player/handling/hoverbike.tres")
-@export var resCar: CarHandling = preload("res://game/player/handling/car.tres")
-@export var resJetski: JetskiHandling = preload("res://game/player/handling/jetski.tres")
-@export var resMicrolight: MicrolightHandling = preload("res://game/player/handling/microlight.tres")
-@export var resCoupe: CarHandling = preload("res://game/player/handling/coupe.tres")
-@export var resWedge: CarHandling = preload("res://game/player/handling/wedge.tres")
-@export var resBigVan: CarHandling = preload("res://game/player/handling/big_van.tres")
-@export var resOffRoader: CarHandling = preload("res://game/player/handling/off_roader.tres")
+@export var resBicycle: CarHandling = load("res://game/player/handling/bicycle.tres")
+@export var resHoverbike: HoverbikeHandling = load("res://game/player/handling/hoverbike.tres")
+@export var resCar: CarHandling = load("res://game/player/handling/car.tres")
+@export var resJetski: JetskiHandling = load("res://game/player/handling/jetski.tres")
+@export var resMicrolight: MicrolightHandling = load("res://game/player/handling/microlight.tres")
+@export var resCoupe: CarHandling = load("res://game/player/handling/coupe.tres")
+@export var resWedge: CarHandling = load("res://game/player/handling/wedge.tres")
+@export var resBigVan: CarHandling = load("res://game/player/handling/big_van.tres")
+@export var resOffRoader: CarHandling = load("res://game/player/handling/off_roader.tres")
 
 var objLayout: CityLayout
 var nodOrigin: CityOrigin

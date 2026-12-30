@@ -1,0 +1,288 @@
+class_name DrowWorld
+extends Node3D
+## The city with you in it, and none of the courier game: no pizza place, phone, orders, shop, news, garages or shifts.
+##
+## The start-up follows BubbleCity's game/world/world.gd step by step, with the courier's steps left out, and changes nothing there, so
+## city updates merge in cleanly. When BubbleCity's world.gd gains a new part of the city, add it to _make_city() too. For the desktop: the
+## lighter picture for web and phones, and touch controls, are not set up here.
+##
+## You start on the street nearest vc3Start, in the middle of a night that never ends. Keys: W A S D, mouse, Shift to run, Space to jump,
+## E for a manhole, Esc for the menu, F3 for the frame rate, F to fly over the city and back.
+
+const STR_TITLE_SCENE: String = "res://drow/title/drow_title.tscn"
+
+@export var resCitySettings: CitySettings
+@export var nodSun: DirectionalLight3D
+@export var nodEnvironment: WorldEnvironment
+## Which of CityNight's times it is. One of the frozen ones: a full night has the courier's shifts.
+@export var enmTime: CityNight.TimeOfNight = CityNight.TimeOfNight.MIDNIGHT
+## Where the camera starts while the city is built; you stand on the nearest street.
+@export var vc3Start: Vector3 = LandSurvey.VC3_START
+
+var objLayout: CityLayout
+var resEnv: Environment
+var resStreet: StreetSettings
+var nodCamera: FlyCamera
+var nodOrigin: CityOrigin
+var nodStreamer: CityStreamer
+var nodClock: NightClock
+var nodWeather: CityWeather
+var nodRain: CityRain
+var nodSound: CitySound
+var nodTrains: CityTrains
+var nodPlayer: DrowPlayer
+var nodTraffic: CityTraffic
+var nodAir: AirTraffic
+var nodLoading: CityLoading
+var nodCover: DrowCover
+var nodPause: PauseMenu
+var nodFrames: FrameLabel
+var nodHeadlamp: OmniLight3D
+var fltHaze: float = 1.0
+var intShownReflections: int = -1
+var fltLampWait: float = 0.0
+## The city is built and you have been sent to your street.
+var bolDeployed: bool = false
+
+
+func _enter_tree() -> void:
+	# As in BubbleCity: only what the player moves is interpolated, the rest is moved each frame or jumps with the floating origin.
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	get_tree().physics_interpolation = true
+	GameSettings.setup()
+	resCitySettings = LandSurvey.settings_now(resCitySettings)
+	CityChunk.fltRangeShare = 1.0
+
+
+func _exit_tree() -> void:
+	get_tree().physics_interpolation = false
+	if CityClutter.resSettings == resStreet:
+		CityClutter.resSettings = null
+	if objLayout != null:
+		objLayout.objAirports.finish()
+		LandSurvey.save(objLayout.objAirports)
+		if CityGen.objLayout == objLayout:
+			CityGen.objLayout = null
+			CityGen.objTerrain = null
+
+
+func _ready() -> void:
+	nodClock = NightClock.new()
+	nodClock.setup(NightSettings.load_shared(), int(enmTime))
+	_add(nodClock, "NightClock")
+	nodWeather = CityWeather.new()
+	nodWeather.setup(WeatherSettings.load_shared(), nodClock, GameSettings.intWeather)
+	_add(nodWeather, "Weather")
+	_set_look()
+	_make_camera()
+	_make_city()
+	_make_life()
+	_make_ui()
+	print("[DrowWorld] City seed %d, region %s" % [resCitySettings.intMasterSeed, objLayout.objRegion.resPreset.strName])
+
+
+func _add(nodNew: Node, strName: String) -> void:
+	nodNew.name = strName
+	add_child(nodNew)
+
+
+## The sky, sun and windows for the time of night.
+func _set_look() -> void:
+	# The drains are on render layer 2 (CityChunk): the Sun does not light them.
+	nodSun.light_cull_mask = 0xFFFFF & ~2
+	# A copy, so the time of night never changes the saved resource.
+	nodEnvironment.environment = nodEnvironment.environment.duplicate(true)
+	resEnv = nodEnvironment.environment
+	var dicTime: Dictionary = nodClock.values()
+	CityNight.set_windows(dicTime)
+	CityNight.apply_time(dicTime, nodSun, resEnv)
+	fltHaze = float(dicTime["haze"])
+
+
+func _make_camera() -> void:
+	nodCamera = FlyCamera.new()
+	_add(nodCamera, "FlyCamera")
+	nodCamera.current = true
+	nodCamera.position = vc3Start
+	nodCamera.look_toward(Vector3.ZERO)
+	nodHeadlamp = OmniLight3D.new()
+	nodHeadlamp.name = "Headlamp"
+	nodHeadlamp.omni_range = 32.0
+	nodHeadlamp.light_energy = 1.5
+	nodHeadlamp.light_color = Color(0.78, 0.7, 1.0)
+	nodHeadlamp.visible = false
+	nodCamera.add_child(nodHeadlamp)
+
+
+## The city itself: ground, streets, buildings, rain and sound.
+func _make_city() -> void:
+	nodOrigin = CityOrigin.new()
+	nodOrigin.nodTarget = nodCamera
+	_add(nodOrigin, "CityOrigin")
+	objLayout = LandSurvey.take(resCitySettings)
+	resCitySettings = objLayout.resSettings
+	objLayout.objAirports.bolNeverWait = true
+	CityChunk.set_peoples(objLayout.objCommunities.arrPeoples)
+	CityChunk.set_clock(nodClock.hour())
+	resStreet = StreetSettings.load_shared()
+	CityClutter.resSettings = resStreet
+	nodStreamer = CityStreamer.new()
+	_add(nodStreamer, "City")
+	CityTrees.setup(resCitySettings, get_tree().root)
+	nodStreamer.setup(objLayout, nodOrigin, nodCamera)
+	nodRain = CityRain.new()
+	_add(nodRain, "Rain")
+	nodRain.setup(nodCamera, nodOrigin, nodWeather)
+	nodRain.set_look(nodClock.values())
+	var nodSignLights: CitySignLights = CitySignLights.new()
+	_add(nodSignLights, "SignLights")
+	nodSignLights.setup(nodCamera, nodStreamer)
+	var resSound: SoundSettings = SoundSettings.load_shared()
+	nodSound = CitySound.new()
+	_add(nodSound, "Sound")
+	nodSound.setup(resSound, nodCamera, nodOrigin, nodStreamer, nodWeather, nodRain, nodClock)
+	var nodSpots: CitySoundSpots = CitySoundSpots.new()
+	_add(nodSpots, "SoundSpots")
+	nodSpots.setup(resSound, nodCamera, nodStreamer, nodSound, nodOrigin)
+	# The hills and water past the built ring.
+	var nodFar: CityFarGround = CityFarGround.new()
+	_add(nodFar, "CityFarGround")
+	nodFar.setup(objLayout, nodOrigin, nodCamera, nodStreamer)
+
+
+## You, and everything that moves.
+func _make_life() -> void:
+	nodTrains = CityTrains.new()
+	_add(nodTrains, "Trains")
+	nodTrains.setup(objLayout, nodOrigin, nodCamera)
+	nodPlayer = DrowPlayer.new()
+	_add(nodPlayer, "Player")
+	nodPlayer.setup(objLayout, nodOrigin, nodCamera, nodStreamer, nodTrains)
+	var nodThings: StreetThings = StreetThings.new()
+	_add(nodThings, "StreetThings")
+	nodThings.setup(resStreet, nodCamera, nodOrigin, nodStreamer, nodPlayer)
+	nodTraffic = CityTraffic.new()
+	_add(nodTraffic, "Traffic")
+	nodTraffic.setup(TrafficSettings.load_shared(), nodOrigin, nodCamera, nodStreamer, nodPlayer, nodClock)
+	nodAir = AirTraffic.new()
+	_add(nodAir, "AirTraffic")
+	nodAir.setup(AirSettings.load_shared(), nodOrigin, nodCamera, nodStreamer, nodPlayer, nodTraffic, resCitySettings.intMasterSeed)
+	var nodAirports: AirportTraffic = AirportTraffic.new()
+	_add(nodAirports, "AirportTraffic")
+	nodAirports.setup(AirportSettings.load_shared(), nodAir, objLayout)
+	var nodBlimps: Blimps = Blimps.new()
+	_add(nodBlimps, "Blimps")
+	nodBlimps.setup(BlimpSettings.load_shared(), nodAir, objLayout)
+
+
+func _make_ui() -> void:
+	var nodLayer: CanvasLayer = CanvasLayer.new()
+	_add(nodLayer, "Ui")
+	var nodCrosshair: Crosshair = Crosshair.new()
+	nodCrosshair.name = "Crosshair"
+	nodLayer.add_child(nodCrosshair)
+	nodCrosshair.setup(nodPlayer)
+	var nodCompass: Compass = Compass.new()
+	nodCompass.name = "Compass"
+	nodCompass.setup(nodCamera, nodOrigin)
+	nodLayer.add_child(nodCompass)
+	nodPlayer.make_ui(nodLayer)
+	nodFrames = FrameLabel.new()
+	nodFrames.name = "Frames"
+	nodFrames.setup(nodOrigin, nodStreamer, nodCamera, resCitySettings.intMasterSeed)
+	nodLayer.add_child(nodFrames)
+	nodPause = PauseMenu.new()
+	nodPause.name = "PauseMenu"
+	nodLayer.add_child(nodPause)
+	nodPause.resume_pressed.connect(_resume)
+	nodPause.restart_pressed.connect(func() -> void:
+		_to_start()
+		_resume())
+	nodPause.title_pressed.connect(func() -> void:
+		get_tree().paused = false
+		GameSettings.save_settings()
+		get_tree().change_scene_to_file(STR_TITLE_SCENE))
+	var nodCoverLayer: CanvasLayer = CanvasLayer.new()
+	nodCoverLayer.layer = 10
+	_add(nodCoverLayer, "CoverLayer")
+	nodCover = DrowCover.new()
+	nodCover.name = "Cover"
+	nodLoading = CityLoading.new()
+	nodLoading.setup(self, nodCover, nodStreamer, objLayout, nodOrigin.world_x(vc3Start.x), nodOrigin.world_z(vc3Start.z), nodSound, null)
+	nodCover.cbIsReady = _is_ready
+	nodCover.cleared.connect(nodClock.start)
+	nodCoverLayer.add_child(nodCover)
+	_add(nodLoading, "Loading")
+
+
+## For the cover: the city is built, and you stand in it.
+func _is_ready() -> bool:
+	if not bolDeployed:
+		if not nodLoading.is_ready():
+			return false
+		bolDeployed = true
+		nodPlayer.deploy(nodOrigin.world_x(vc3Start.x), nodOrigin.world_z(vc3Start.z))
+	return not nodPlayer.bolWaiting
+
+
+func _process(fltDelta: float) -> void:
+	_update_look()
+	_update_headlamp(fltDelta)
+	LandSurvey.save(objLayout.objAirports) # Those found on the way, if any.
+
+
+## The fog, with what the rain adds, reaching as far as the city is built, and the reflections picked in the options.
+func _update_look() -> void:
+	var fltReach: float = nodStreamer.fltRing / resCitySettings.fltRingRadius if nodStreamer.fltRing > 0.0 else 1.0
+	CityNight.set_fog(resEnv, fltHaze * nodWeather.haze(), fltReach)
+	FarLook.follow(resEnv.fog_light_color, fltHaze * nodWeather.haze())
+	if intShownReflections != GameSettings.intReflections:
+		intShownReflections = GameSettings.intReflections
+		CityNight.set_reflections(resEnv, intShownReflections)
+
+
+## A lamp while you are underground, where the city's own light does not reach.
+func _update_headlamp(fltDelta: float) -> void:
+	fltLampWait -= fltDelta
+	if fltLampWait > 0.0:
+		return
+	fltLampWait = 0.15
+	var vc3At: Vector3 = nodCamera.global_position
+	nodHeadlamp.visible = vc3At.y < CityGen.ground_height(nodOrigin.world_x(vc3At.x), nodOrigin.world_z(vc3At.z)) - 2.5
+
+
+func _unhandled_input(evInput: InputEvent) -> void:
+	if get_tree().paused or not nodCover.bolIsCleared:
+		return
+	if evInput.is_action_pressed("city_pause"):
+		get_viewport().set_input_as_handled()
+		_pause()
+	elif evInput.is_action_pressed("city_hud"):
+		nodFrames.visible = not nodFrames.visible
+	elif evInput.is_action_pressed("city_play"):
+		nodPlayer.toggle_play()
+	elif evInput.is_action_pressed("city_ride") and nodPlayer.bolPlaying:
+		nodPlayer.toggle_ride()
+
+
+func _pause() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	nodCamera.bolLooking = false
+	get_tree().paused = true
+	nodPause.show()
+
+
+func _resume() -> void:
+	nodPause.hide()
+	get_tree().paused = false
+	nodPlayer.capture_mouse()
+
+
+## Back to the street you started on.
+func _to_start() -> void:
+	if nodPlayer.bolRiding:
+		nodPlayer.toggle_ride()
+	nodOrigin.teleport(vc3Start.x, vc3Start.z)
+	nodCamera.global_position.y = vc3Start.y
+	nodStreamer.clear_all()
+	nodPlayer.deploy(vc3Start.x, vc3Start.z)
