@@ -3,7 +3,7 @@ extends Control
 ## The mark in the middle of the screen. Hidden while you fly.
 
 const COL_MARK: Color = Color(0.85, 0.75, 1.0, 0.85)
-const COL_EDGE: Color = Color(0.0, 0.0, 0.0, 0.5)
+const COL_EDGE: Color = Color(0.0, 0.0, 0.0, 0.85)
 const FLT_GAP: float = 5.0
 const FLT_LONG: float = 7.0
 

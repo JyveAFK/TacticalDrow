@@ -23,8 +23,8 @@ func setup(nodNewOrigin: CityOrigin, nodNewStreamer: CityStreamer, nodNewCamera:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_theme_font_size_override("font_size", 15)
 	add_theme_color_override("font_color", Ui.COL_TEXT)
-	add_theme_color_override("font_outline_color", Color.BLACK)
-	add_theme_constant_override("outline_size", 5)
+	# Dark behind it: the windows glow white.
+	add_theme_stylebox_override("normal", Ui.box(Color(0.0, 0.0, 0.0, 0.75), Color.TRANSPARENT, 0, 8.0))
 	hide()
 
 

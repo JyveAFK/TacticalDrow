@@ -4,8 +4,9 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
 
 ## Status
 
-- **Stage 1, city without the courier** (2026-12-30): title, the city at midnight, walking in first person. Every script loads without warnings in
-  Godot 4.8. **Not run yet**: how it looks and feels, and the frame rate.
+- **Stage 1, city without the courier** (2026-12-30): title, the city at midnight, walking in first person. Run in Godot 4.8 in the cloud: walking,
+  running, jumping, looking, the menu, flying, back to the start and to the title, with traffic and craft in the air. Not tested: real frame rate (no
+  graphics card there), how the mouse feels, a gamepad, how it sounds, swimming, manholes.
 - Next: 2 gun feel, 3 bots that get around, 4 a firefight, 5 the whole loop (drop, mission, evac), 6 a city that reacts, 7 breadth.
 
 Keys: W A S D and mouse, Shift run, Space jump, E manhole, Esc menu, F3 frame rate, F fly over the city and back.
