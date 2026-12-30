@@ -7,7 +7,7 @@ extends Node3D
 ## lighter picture for web and phones, and touch controls, are not set up here.
 ##
 ## You start on the street nearest vc3Start, in the middle of a night that never ends. Keys: W A S D, mouse, Shift to run, Space to jump,
-## E for a manhole, Esc for the menu, F3 for the frame rate, F to fly over the city and back.
+## E for a manhole, left mouse to fire, right to aim, R to reload, T for a subway train, Esc for the menu, F3 for the frame rate, F to fly over the city and back.
 
 const STR_TITLE_SCENE: String = "res://drow/title/drow_title.tscn"
 
@@ -31,6 +31,8 @@ var nodRain: CityRain
 var nodSound: CitySound
 var nodTrains: CityTrains
 var nodPlayer: DrowPlayer
+var nodCombat: Combat
+var nodTargets: StreetTargets
 var nodTraffic: CityTraffic
 var nodAir: AirTraffic
 var nodLoading: CityLoading
@@ -43,6 +45,7 @@ var intShownReflections: int = -1
 var fltLampWait: float = 0.0
 ## The city is built and you have been sent to your street.
 var bolDeployed: bool = false
+var bolWantsTargets: bool = false
 
 
 func _enter_tree() -> void:
@@ -50,6 +53,7 @@ func _enter_tree() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	get_tree().physics_interpolation = true
 	GameSettings.setup()
+	DrowControls.ensure()
 	resCitySettings = LandSurvey.settings_now(resCitySettings)
 	CityChunk.fltRangeShare = 1.0
 
@@ -158,6 +162,13 @@ func _make_life() -> void:
 	nodPlayer = DrowPlayer.new()
 	_add(nodPlayer, "Player")
 	nodPlayer.setup(objLayout, nodOrigin, nodCamera, nodStreamer, nodTrains)
+	nodCombat = Combat.new()
+	_add(nodCombat, "Combat")
+	nodOrigin.origin_shifted.connect(nodCombat.shift)
+	nodPlayer.arm(nodCombat)
+	nodTargets = StreetTargets.new()
+	_add(nodTargets, "Targets")
+	nodOrigin.origin_shifted.connect(nodTargets.shift)
 	var nodThings: StreetThings = StreetThings.new()
 	_add(nodThings, "StreetThings")
 	nodThings.setup(resStreet, nodCamera, nodOrigin, nodStreamer, nodPlayer)
@@ -181,7 +192,11 @@ func _make_ui() -> void:
 	var nodCrosshair: Crosshair = Crosshair.new()
 	nodCrosshair.name = "Crosshair"
 	nodLayer.add_child(nodCrosshair)
-	nodCrosshair.setup(nodPlayer)
+	nodCrosshair.setup(nodPlayer.nodRifle)
+	var nodAmmo: AmmoLabel = AmmoLabel.new()
+	nodAmmo.name = "Ammo"
+	nodLayer.add_child(nodAmmo)
+	nodAmmo.setup(nodPlayer.nodRifle)
 	var nodCompass: Compass = Compass.new()
 	nodCompass.name = "Compass"
 	nodCompass.setup(nodCamera, nodOrigin)
@@ -221,7 +236,7 @@ func _is_ready() -> bool:
 		if not nodLoading.is_ready():
 			return false
 		bolDeployed = true
-		nodPlayer.deploy(nodOrigin.world_x(vc3Start.x), nodOrigin.world_z(vc3Start.z))
+		_deploy(nodOrigin.world_x(vc3Start.x), nodOrigin.world_z(vc3Start.z))
 	return not nodPlayer.bolWaiting
 
 
@@ -261,7 +276,7 @@ func _unhandled_input(evInput: InputEvent) -> void:
 		nodFrames.visible = not nodFrames.visible
 	elif evInput.is_action_pressed("city_play"):
 		nodPlayer.toggle_play()
-	elif evInput.is_action_pressed("city_ride") and nodPlayer.bolPlaying:
+	elif evInput.is_action_pressed("drow_ride") and nodPlayer.bolPlaying:
 		nodPlayer.toggle_ride()
 
 
@@ -285,4 +300,17 @@ func _to_start() -> void:
 	nodOrigin.teleport(vc3Start.x, vc3Start.z)
 	nodCamera.global_position.y = vc3Start.y
 	nodStreamer.clear_all()
-	nodPlayer.deploy(vc3Start.x, vc3Start.z)
+	_deploy(vc3Start.x, vc3Start.z)
+
+
+func _deploy(fltX: float, fltZ: float) -> void:
+	nodPlayer.deploy(fltX, fltZ)
+	nodTargets.clear()
+	bolWantsTargets = true
+
+
+## Until there are missions: something to shoot at, up the street from where you start.
+func _physics_process(_fltDelta: float) -> void:
+	if bolWantsTargets and nodPlayer.can_shoot() and nodPlayer.nodWalker.is_on_floor():
+		bolWantsTargets = false
+		nodTargets.put(nodPlayer.nodWalker.global_position, nodPlayer.fltCamYaw)

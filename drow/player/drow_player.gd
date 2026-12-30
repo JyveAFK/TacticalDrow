@@ -19,6 +19,16 @@ const FLT_STEP: float = 1.7
 
 var fltStepped: float = 0.0
 var fltSwayShare: float = 0.0
+var nodRifle: Rifle
+
+
+## Your rifle, on the camera. nodCombat: where its bullets go.
+func arm(nodCombat: Combat) -> void:
+	nodRifle = Rifle.new()
+	nodRifle.name = "Rifle"
+	nodCamera.add_child(nodRifle)
+	nodRifle.setup(nodCamera, nodCombat)
+	nodRifle.kicked.connect(_on_kicked)
 
 
 func make_bodies() -> void:
@@ -54,9 +64,35 @@ func owns(_intWhich: int) -> bool:
 	return false
 
 
+## On your feet, with both hands free.
+func can_shoot() -> bool:
+	return bolPlaying and bolInputEnabled and intMode == Mode.FOOT and not (bolRiding or bolWaiting or bolHeld or nodWalker.bolSwimming or nodWalker.bolClimbing)
+
+
+func _process(fltDelta: float) -> void:
+	super(fltDelta)
+	if nodRifle != null:
+		nodRifle.nodWalker = nodWalker
+		nodRifle.bolReady = can_shoot()
+
+
+## Aiming slows you down, and so does firing: no running then.
+func _drive() -> void:
+	super()
+	if nodRifle != null:
+		nodWalker.bolRun = nodWalker.bolRun and not nodRifle.is_busy()
+		nodWalker.vc3Move *= nodRifle.walk_share()
+
+
+func _on_kicked(vc2Turn: Vector2) -> void:
+	fltCamYaw = wrapf(fltCamYaw + vc2Turn.x, -PI, PI)
+	fltCamPitch = clampf(fltCamPitch + vc2Turn.y, -FLT_LOOK_LIMIT, FLT_LOOK_LIMIT)
+
+
 func _look(fltYaw: float, fltPitch: float) -> void:
-	fltCamYaw = wrapf(fltCamYaw + fltYaw, -PI, PI)
-	fltCamPitch = clampf(fltCamPitch + fltPitch * (-1.0 if GameSettings.bolInvertY else 1.0), -FLT_LOOK_LIMIT, FLT_LOOK_LIMIT)
+	var fltShare: float = nodRifle.look_share() if nodRifle != null else 1.0
+	fltCamYaw = wrapf(fltCamYaw + fltYaw * fltShare, -PI, PI)
+	fltCamPitch = clampf(fltCamPitch + fltPitch * fltShare * (-1.0 if GameSettings.bolInvertY else 1.0), -FLT_LOOK_LIMIT, FLT_LOOK_LIMIT)
 
 
 func _set_view(fltHeading: float) -> void:
@@ -74,8 +110,9 @@ func _follow(fltDelta: float) -> void:
 	if nodWalker.bolSwimming and not nodWalker.bolClimbing:
 		vc3Eye.y = nodWalker.fltWaterY + FLT_CAM_OVER_WATER
 	nodCamera.global_position = vc3Eye
-	nodCamera.fltYaw = fltCamYaw
-	nodCamera.fltPitch = fltCamPitch
+	var vc2Kick: Vector2 = nodRifle.vc2Kick if nodRifle != null else Vector2.ZERO
+	nodCamera.fltYaw = fltCamYaw + vc2Kick.x
+	nodCamera.fltPitch = clampf(fltCamPitch + vc2Kick.y, -FLT_LOOK_LIMIT, FLT_LOOK_LIMIT)
 	nodCamera._apply_rotation()
 
 
