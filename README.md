@@ -1,3 +1,8 @@
+# Tactical Drow
+
+A Godot 4.8 first-person shooter: a dark elf tactical team, dropped into trouble spots in an endless neon city. In progress; see
+[drow/README.md](drow/README.md). The city is [BubbleCity](https://github.com/JyveAFK/BubbleCity), whose own readme follows.
+
 # BubbleCity
 
 A procedurally generated, endless cyberpunk city for a night-shift pizza courier game, built

@@ -1,3 +1,11 @@
+# Tactical Drow: notes for Claude
+
+- This is the shooter, not BubbleCity. Read [drow/README.md](drow/README.md) first: status, what each script in `drow/` does, and how city updates come in.
+- Our code goes in `drow/`. Everything else is BubbleCity's, merged in from its own repo: change it only when there is no other way, and list the change
+  in drow/README.md, "Changed outside drow/".
+- A PR that adds, moves, renames or repurposes a script in `drow/` updates drow/README.md in the same PR (not CODEMAP.md, which is the city's).
+- BubbleCity's rules below hold here too.
+
 # BubbleCity: notes for Claude
 
 - Read [CODEMAP.md](CODEMAP.md) first: what each script does and how they connect. Open only the scripts it points to.
