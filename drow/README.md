@@ -12,9 +12,15 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   100 m, no running while firing, and marks and targets staying put when the floating origin moves. Not tested: how it feels at a real frame rate, how it
   sounds, a gamepad. The rifle, targets and sounds are placeholders.
 - Played by Jyve on a GTX 1070: the recoil and the feel are good. The first 3 to 4 seconds in the city lagged; fixed (see `DrowWorld._make_next`).
-- Next: 3 bots that get around, 4 a firefight, 5 the whole loop (drop, mission, evac), 6 a city that reacts, 7 breadth.
+- **Stage 3, team mates who get around** (2026-12-30): three placeholder dark elves who follow you in a loose wedge, find their way over a walkable
+  map made in the background round you, wait for cars, run when you run, and are fetched to behind your back when they are lost. They don't shoot yet.
+  Run in Godot 4.8 in the cloud: walks through three parts of the city (585 m in all, some walking, some running), where none got stuck or fell more than
+  10 m behind; one walled in on purpose is fetched after 7 seconds; starting over, flying off and back, and the floating origin moving. Drawn once.
+  Not tested: long stairs, bridges, subway stations and drains; what it costs on a real machine. Cars don't brake for the team; the team waits for them.
+- Next: 4 a firefight, 5 the whole loop (drop, mission, evac), 6 a city that reacts, 7 breadth.
 
-Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run, Space jump, E manhole, T subway train, Esc menu, F3 frame rate, F fly over the city and back.
+Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run, Space jump, E manhole, T subway train, Esc menu, F3 frame rate, F4 where bots can walk, F fly over the city and back.
+Puddles and reflections: Esc, Options.
 
 ## What is where
 
@@ -30,6 +36,10 @@ Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run, 
 - `combat/combat.gd` (`Combat`): where bullets go: the ray, tracers, sparks, marks. Whoever can be shot is on `Combat.INT_LAYER` and has
   `take_hit(ShotHit)` (`combat/shot_hit.gd`).
 - `combat/shooting_target.gd`, `combat/street_targets.gd`: a target, and putting some up along the street you start on.
+- `nav/nav_tiles.gd` (`NavTiles`): the walkable map: 40 m tiles within 100 m of you, baked from the districts' own collision. `path()`, `walk()`,
+  `nearest()`, `has_tile()`. Street level only, and it knows nothing of moving cars.
+- `squad/squad.gd` (`Squad`): the team: where each should be, who has to be fetched, which cars are coming.
+  `squad/team_mate.gd` (`TeamMate`): one of them: a `WalkController` that finds its own way. `squad/mate_model.gd`: how it looks.
 - `test/range.tscn` (+ `range.gd`, `range_player.gd`): the test range. Open it and press F6; it loads at once, without the city.
 - `sound/`: placeholder sounds, made by `tools/make_sounds.py`.
 - `ui/crosshair.gd` (as wide as the spread, and the hit mark), `ui/ammo_label.gd`, `ui/frame_label.gd` (F3), `ui/drow_cover.gd` (the loading cover without the pizza).

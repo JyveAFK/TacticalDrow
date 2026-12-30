@@ -7,7 +7,8 @@ extends Node3D
 ## lighter picture for web and phones, and touch controls, are not set up here.
 ##
 ## You start on the street nearest vc3Start, in the middle of a night that never ends. Keys: W A S D, mouse, Shift to run, Space to jump,
-## E for a manhole, left mouse to fire, right to aim, R to reload, T for a subway train, Esc for the menu, F3 for the frame rate, F to fly over the city and back.
+## E for a manhole, left mouse to fire, right to aim, R to reload, T for a subway train, Esc for the menu, F3 for the
+## frame rate, F4 for where bots can walk, F to fly over the city and back.
 
 const STR_TITLE_SCENE: String = "res://drow/title/drow_title.tscn"
 
@@ -33,6 +34,8 @@ var nodTrains: CityTrains
 var nodPlayer: DrowPlayer
 var nodCombat: Combat
 var nodTargets: StreetTargets
+var nodNav: NavTiles
+var nodSquad: Squad
 var nodTraffic: CityTraffic
 var nodAir: AirTraffic
 var nodAirports: AirportTraffic
@@ -177,6 +180,12 @@ func _make_life() -> void:
 	nodTraffic = CityTraffic.new()
 	_add(nodTraffic, "Traffic")
 	nodTraffic.setup(TrafficSettings.load_shared(), nodOrigin, nodCamera, nodStreamer, nodPlayer, nodClock)
+	nodNav = NavTiles.new()
+	_add(nodNav, "NavTiles")
+	nodNav.setup(nodOrigin, nodStreamer, nodCamera)
+	nodSquad = Squad.new()
+	_add(nodSquad, "Squad")
+	nodSquad.setup(nodPlayer, nodNav, nodTraffic, nodOrigin)
 	nodAir = AirTraffic.new()
 	_add(nodAir, "AirTraffic")
 	nodAir.setup(AirSettings.load_shared(), nodOrigin, nodCamera, nodStreamer, nodPlayer, nodTraffic, resCitySettings.intMasterSeed)
@@ -292,6 +301,8 @@ func _unhandled_input(evInput: InputEvent) -> void:
 		_pause()
 	elif evInput.is_action_pressed("city_hud"):
 		nodFrames.visible = not nodFrames.visible
+	elif evInput.is_action_pressed("drow_nav"):
+		nodNav.set_debug(not nodNav.bolDebug)
 	elif evInput.is_action_pressed("city_play"):
 		nodPlayer.toggle_play()
 	elif evInput.is_action_pressed("drow_ride") and nodPlayer.bolPlaying:
@@ -324,6 +335,7 @@ func _to_start() -> void:
 func _deploy(fltX: float, fltZ: float) -> void:
 	nodPlayer.deploy(fltX, fltZ)
 	nodTargets.clear()
+	nodSquad.recall()
 	bolWantsTargets = true
 
 

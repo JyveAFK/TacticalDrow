@@ -3,6 +3,7 @@ extends RefCounted
 ## The shooter's own keys and buttons, beside BubbleCity's (CityControls). Call ensure() after GameSettings.setup().
 ##   Left mouse / right trigger  fire        Right mouse / left trigger  aim        R / X on the pad  reload
 ##   T                           board or leave a subway train (R in BubbleCity)
+##   F4                          show where bots can walk
 
 static func ensure() -> void:
 	CityControls.ensure()
@@ -26,6 +27,10 @@ static func ensure() -> void:
 	var evRide: InputEventKey = InputEventKey.new()
 	evRide.physical_keycode = KEY_T
 	InputMap.action_add_event("drow_ride", evRide)
+	InputMap.add_action("drow_nav")
+	var evNav: InputEventKey = InputEventKey.new()
+	evNav.physical_keycode = KEY_F4
+	InputMap.action_add_event("drow_nav", evNav)
 
 
 static func _add(strAction: String, intMouse: MouseButton, intTrigger: JoyAxis) -> void:
