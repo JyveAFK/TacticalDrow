@@ -35,6 +35,8 @@ var nodCombat: Combat
 var nodTargets: StreetTargets
 var nodTraffic: CityTraffic
 var nodAir: AirTraffic
+var nodAirports: AirportTraffic
+var nodThings: StreetThings
 var nodLoading: CityLoading
 var nodCover: DrowCover
 var nodPause: PauseMenu
@@ -169,7 +171,7 @@ func _make_life() -> void:
 	nodTargets = StreetTargets.new()
 	_add(nodTargets, "Targets")
 	nodOrigin.origin_shifted.connect(nodTargets.shift)
-	var nodThings: StreetThings = StreetThings.new()
+	nodThings = StreetThings.new()
 	_add(nodThings, "StreetThings")
 	nodThings.setup(resStreet, nodCamera, nodOrigin, nodStreamer, nodPlayer)
 	nodTraffic = CityTraffic.new()
@@ -178,7 +180,7 @@ func _make_life() -> void:
 	nodAir = AirTraffic.new()
 	_add(nodAir, "AirTraffic")
 	nodAir.setup(AirSettings.load_shared(), nodOrigin, nodCamera, nodStreamer, nodPlayer, nodTraffic, resCitySettings.intMasterSeed)
-	var nodAirports: AirportTraffic = AirportTraffic.new()
+	nodAirports = AirportTraffic.new()
 	_add(nodAirports, "AirportTraffic")
 	nodAirports.setup(AirportSettings.load_shared(), nodAir, objLayout)
 	var nodBlimps: Blimps = Blimps.new()
@@ -225,15 +227,31 @@ func _make_ui() -> void:
 	nodLoading = CityLoading.new()
 	nodLoading.setup(self, nodCover, nodStreamer, objLayout, nodOrigin.world_x(vc3Start.x), nodOrigin.world_z(vc3Start.z), nodSound, null)
 	nodCover.cbIsReady = _is_ready
+	# Then until the frames are steady: what the graphics card does for the first time is done behind the cover too.
+	nodCover.fltSettle = 0.5
+	nodCover.fltSettleMax = 3.0
 	nodCover.cleared.connect(nodClock.start)
 	nodCoverLayer.add_child(nodCover)
 	_add(nodLoading, "Loading")
 
 
+## Makes the next model of what flies or stands about the streets. BubbleCity makes them one a frame once you play; the craft take up to a
+## tenth of a second each, and there are dozens, so the first seconds stuttered. False once all are made.
+func _make_next() -> bool:
+	if nodAir.nodDraw.make_next():
+		return true
+	if not nodAirports.nodDraw.arrTodo.is_empty():
+		nodAirports.nodDraw.make_next(true)
+		return true
+	nodThings.make_ready()
+	return false
+
+
 ## For the cover: the city is built, and you stand in it.
 func _is_ready() -> bool:
 	if not bolDeployed:
-		if not nodLoading.is_ready():
+		# One a call, while the districts are being built on other threads.
+		if _make_next() or not nodLoading.is_ready():
 			return false
 		bolDeployed = true
 		_deploy(nodOrigin.world_x(vc3Start.x), nodOrigin.world_z(vc3Start.z))

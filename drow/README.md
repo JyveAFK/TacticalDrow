@@ -11,6 +11,7 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   Run in Godot 4.8 in the cloud, on the range and on a street: single and held fire, reloading, three shots to the body or one to the head at up to
   100 m, no running while firing, and marks and targets staying put when the floating origin moves. Not tested: how it feels at a real frame rate, how it
   sounds, a gamepad. The rifle, targets and sounds are placeholders.
+- Played by Jyve on a GTX 1070: the recoil and the feel are good. The first 3 to 4 seconds in the city lagged; fixed (see `DrowWorld._make_next`).
 - Next: 3 bots that get around, 4 a firefight, 5 the whole loop (drop, mission, evac), 6 a city that reacts, 7 breadth.
 
 Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run, Space jump, E manhole, T subway train, Esc menu, F3 frame rate, F fly over the city and back.
@@ -19,7 +20,8 @@ Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run, 
 
 - `title/drow_title.tscn` (+ `drow_title.gd`): the main scene. Deploy, Options (BubbleCity's card, courier options included), Quit.
 - `world/drow_world.tscn` (+ `drow_world.gd`, `DrowWorld`): starts the city and puts you on a street. Follows `game/world/world.gd` with the courier's
-  steps left out. The time of night is `enmTime`, the starting spot `vc3Start`.
+  steps left out. While the cover is up it also makes the models of what flies and stands about the streets, which BubbleCity does as you play.
+  The time of night is `enmTime`, the starting spot `vc3Start`.
 - `player/drow_player.gd` (`DrowPlayer`): you. A `CityPlayer` on foot with the view at the eyes; walking itself is `game/player/walk_controller.gd`.
 - `player/drow_controls.gd` (`DrowControls`): the shooter's keys and pad buttons. The triggers fire and aim here instead of driving.
 - `combat/rifle.tres` (`RifleSettings`, `rifle_settings.gd`): **every number of the rifle's feel**, for the Inspector.
