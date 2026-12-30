@@ -10,7 +10,8 @@ const COL_LINE: Color = Color(0.55, 0.15, 1.0)
 const INT_RENDER_LAYER: int = 1 << 2
 
 
-static func make() -> Node3D:
+## intLayers: the render layers it is on.
+static func make(intLayers: int = INT_RENDER_LAYER) -> Node3D:
 	var nodOut: Node3D = Node3D.new()
 	nodOut.name = "Model"
 	var matSteel: StandardMaterial3D = _metal(COL_STEEL, 0.35)
@@ -34,6 +35,8 @@ static func make() -> Node3D:
 	_box(nodOut, matDark, Vector3(0.028, 0.012, 0.008), Vector3(0.0, 0.081, 0.0))
 	_box(nodOut, matDark, Vector3(0.003, 0.05, 0.006), Vector3(0.0, 0.079, -0.44)) # Front sight, and its bright tip.
 	_box(nodOut, matLine, Vector3(0.004, 0.004, 0.006), Vector3(0.0, 0.106, -0.44))
+	for nodBox: Node in nodOut.get_children():
+		(nodBox as MeshInstance3D).layers = intLayers
 	return nodOut
 
 
@@ -45,7 +48,6 @@ static func _box(nodIn: Node3D, matLook: Material, vc3Size: Vector3, vc3At: Vect
 	nodBox.mesh = mshBox
 	nodBox.position = vc3At
 	nodBox.rotation.x = fltLean
-	nodBox.layers = INT_RENDER_LAYER
 	nodBox.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	nodIn.add_child(nodBox)
 
