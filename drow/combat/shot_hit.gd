@@ -1,0 +1,17 @@
+class_name ShotHit
+extends RefCounted
+## One bullet that hit something. Whatever can be hurt has a method take_hit(objHit: ShotHit) and is on layer Combat.INT_LAYER; it says
+## what became of it in enmResult, for the mark in the middle of the screen.
+
+enum Result { NOTHING, HURT, DOWN }
+
+var vc3At: Vector3 = Vector3.ZERO
+var vc3Normal: Vector3 = Vector3.UP
+## The way the bullet was going.
+var vc3Way: Vector3 = Vector3.FORWARD
+var fltDamage: float = 0.0
+## The damage to a head is this many times more.
+var fltHeadTimes: float = 1.0
+## Which of the body's shapes it hit.
+var intShape: int = 0
+var enmResult: Result = Result.NOTHING

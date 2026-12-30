@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://drow/test/range.gd" id="1_range"]
+[ext_resource type="Environment" path="res://game/world/night_environment.tres" id="2_env"]
+
+[node name="Range" type="Node3D"]
+script = ExtResource("1_range")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = ExtResource("2_env")
+
+[node name="Lamp" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866, -0.354, 0.354, 0, 0.707, 0.707, -0.5, -0.612, 0.612, 0, 10, 0)
+light_color = Color(0.75, 0.8, 1, 1)
+light_energy = 0.9
+shadow_enabled = true

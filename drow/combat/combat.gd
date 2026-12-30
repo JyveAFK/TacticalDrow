@@ -1,0 +1,229 @@
+class_name Combat
+extends Node3D
+## What bullets leave in the world: tracers, sparks and marks on the walls, and who they hurt. One in each world (DrowWorld, the test range).
+## Everything is made at the start and used in turn, so nothing is made in the middle of a fight.
+
+## The physics layer of whoever can be shot (targets, and later enemies and team mates).
+const INT_LAYER: int = 1 << 4
+## The city, the traffic (TrafficDraw.INT_LAYER) and the above.
+const INT_SHOT_MASK: int = 1 | 4 | INT_LAYER
+const INT_TRACERS: int = 24
+const INT_SPARKS: int = 16
+const INT_MARKS: int = 160
+const INT_SOUNDS: int = 8
+const FLT_TRACER_LONG: float = 5.0
+const FLT_TRACER_THICK: float = 0.022
+const FLT_MARK: float = 0.09
+
+
+class Tracer:
+	extends RefCounted
+	var nodStreak: MeshInstance3D
+	var vc3From: Vector3 = Vector3.ZERO
+	var vc3Way: Vector3 = Vector3.FORWARD
+	var fltFar: float = 0.0
+	var fltGone: float = 0.0
+	var fltSpeed: float = 1.0
+
+
+var arrTracers: Array[Tracer] = []
+var arrSparks: Array[GPUParticles3D] = []
+var arrSounds: Array[AudioStreamPlayer3D] = []
+var nodMarks: MultiMeshInstance3D
+var matTracer: StandardMaterial3D
+var intTracer: int = 0
+var intSpark: int = 0
+var intMark: int = 0
+var intSound: int = 0
+
+
+func _ready() -> void:
+	matTracer = StandardMaterial3D.new()
+	matTracer.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	matTracer.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	var mshStreak: BoxMesh = BoxMesh.new()
+	mshStreak.size = Vector3(FLT_TRACER_THICK, FLT_TRACER_THICK, 1.0)
+	mshStreak.material = matTracer
+	for intI: int in range(INT_TRACERS):
+		var objTracer: Tracer = Tracer.new()
+		objTracer.nodStreak = MeshInstance3D.new()
+		objTracer.nodStreak.mesh = mshStreak
+		objTracer.nodStreak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		objTracer.nodStreak.visible = false
+		add_child(objTracer.nodStreak)
+		arrTracers.append(objTracer)
+	var nodFirst: GPUParticles3D = _make_sparks()
+	for intI: int in range(INT_SPARKS):
+		var nodSpark: GPUParticles3D = nodFirst if intI == 0 else nodFirst.duplicate() as GPUParticles3D
+		add_child(nodSpark)
+		arrSparks.append(nodSpark)
+	_make_marks()
+	for intI: int in range(INT_SOUNDS):
+		var nodSound: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
+		nodSound.stream = load("res://drow/sound/impact.wav") as AudioStream
+		nodSound.bus = &"Effects"
+		nodSound.unit_size = 6.0
+		nodSound.max_distance = 120.0
+		add_child(nodSound)
+		arrSounds.append(nodSound)
+
+
+## The floating origin moved everything by -vc3Offset.
+func shift(vc3Offset: Vector3) -> void:
+	for objTracer: Tracer in arrTracers:
+		objTracer.vc3From -= vc3Offset
+		objTracer.nodStreak.position -= vc3Offset
+	for nodSpark: GPUParticles3D in arrSparks:
+		nodSpark.position -= vc3Offset
+	for nodSound: AudioStreamPlayer3D in arrSounds:
+		nodSound.position -= vc3Offset
+	for intI: int in range(INT_MARKS):
+		nodMarks.multimesh.set_instance_transform(intI, nodMarks.multimesh.get_instance_transform(intI).translated(-vc3Offset))
+
+
+## One bullet from vc3From along vc3Way. The tracer starts at vc3Muzzle. Returns what it hit, or null.
+func shoot(vc3From: Vector3, vc3Way: Vector3, vc3Muzzle: Vector3, resRifle: RifleSettings, arrSkip: Array[RID]) -> ShotHit:
+	var prmRay: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(vc3From, vc3From + vc3Way * resRifle.fltRange, INT_SHOT_MASK, arrSkip)
+	var dicHit: Dictionary = get_world_3d().direct_space_state.intersect_ray(prmRay)
+	var vc3End: Vector3 = dicHit["position"] if not dicHit.is_empty() else prmRay.to
+	_trace(vc3Muzzle, vc3End, resRifle)
+	if dicHit.is_empty():
+		return null
+	var objHit: ShotHit = ShotHit.new()
+	objHit.vc3At = vc3End
+	objHit.vc3Normal = dicHit["normal"]
+	objHit.vc3Way = vc3Way
+	objHit.fltDamage = resRifle.fltDamage
+	objHit.fltHeadTimes = resRifle.fltHeadTimes
+	objHit.intShape = int(dicHit["shape"])
+	var objStruck: Object = dicHit["collider"]
+	if objStruck.has_method("take_hit"):
+		objStruck.call("take_hit", objHit)
+	elif objStruck is StaticBody3D and not objStruck is AnimatableBody3D:
+		_mark(objHit)
+	_spark(objHit)
+	return objHit
+
+
+func _process(fltDelta: float) -> void:
+	for objTracer: Tracer in arrTracers:
+		if not objTracer.nodStreak.visible:
+			continue
+		objTracer.fltGone += objTracer.fltSpeed * fltDelta
+		_place(objTracer)
+
+
+func _trace(vc3Muzzle: Vector3, vc3End: Vector3, resRifle: RifleSettings) -> void:
+	matTracer.albedo_color = resRifle.colTracer * 2.5
+	var objTracer: Tracer = arrTracers[intTracer]
+	intTracer = (intTracer + 1) % arrTracers.size()
+	objTracer.vc3From = to_local(vc3Muzzle)
+	objTracer.fltFar = vc3Muzzle.distance_to(vc3End)
+	objTracer.vc3Way = vc3Muzzle.direction_to(vc3End)
+	objTracer.fltSpeed = resRifle.fltTracerSpeed
+	objTracer.fltGone = 1.0
+	_place(objTracer)
+
+
+## The streak between where its tail and its head have got to; gone once the tail is there too.
+func _place(objTracer: Tracer) -> void:
+	var fltHead: float = minf(objTracer.fltGone, objTracer.fltFar)
+	var fltTail: float = maxf(objTracer.fltGone - FLT_TRACER_LONG, 0.0)
+	objTracer.nodStreak.visible = fltTail < fltHead - 0.05
+	if not objTracer.nodStreak.visible:
+		return
+	var vc3Up: Vector3 = Vector3.RIGHT if absf(objTracer.vc3Way.y) > 0.99 else Vector3.UP
+	objTracer.nodStreak.transform = Transform3D(Basis.looking_at(objTracer.vc3Way, vc3Up) * Basis.from_scale(Vector3(1.0, 1.0, fltHead - fltTail)),
+		objTracer.vc3From + objTracer.vc3Way * (fltHead + fltTail) * 0.5)
+
+
+func _spark(objHit: ShotHit) -> void:
+	var nodSpark: GPUParticles3D = arrSparks[intSpark]
+	intSpark = (intSpark + 1) % arrSparks.size()
+	# Mostly off the wall, partly the way it would bounce. Up (y) is the way they fly.
+	var vc3Out: Vector3 = (objHit.vc3Normal + objHit.vc3Way.bounce(objHit.vc3Normal) * 0.6).normalized()
+	nodSpark.transform = Transform3D(Basis(Quaternion(Vector3.UP, vc3Out) if vc3Out.y > -0.999 else Quaternion(Vector3.RIGHT, PI)),
+		to_local(objHit.vc3At + objHit.vc3Normal * 0.02))
+	nodSpark.restart()
+	nodSpark.emitting = true
+	var nodSound: AudioStreamPlayer3D = arrSounds[intSound]
+	intSound = (intSound + 1) % arrSounds.size()
+	nodSound.position = nodSpark.position
+	nodSound.pitch_scale = randf_range(0.85, 1.2)
+	nodSound.play()
+
+
+## A dark spot on the wall. Not a Decal: those don't darken the windows, which glow.
+func _mark(objHit: ShotHit) -> void:
+	var vc3Up: Vector3 = Vector3.RIGHT if absf(objHit.vc3Normal.y) > 0.99 else Vector3.UP
+	var basMark: Basis = Basis.looking_at(-objHit.vc3Normal, vc3Up).rotated(objHit.vc3Normal, randf() * TAU) * Basis.from_scale(Vector3.ONE * randf_range(0.8, 1.3))
+	nodMarks.multimesh.set_instance_transform(intMark, Transform3D(basMark, to_local(objHit.vc3At + objHit.vc3Normal * 0.012)))
+	intMark = (intMark + 1) % INT_MARKS
+
+
+func _make_marks() -> void:
+	var resFade: Gradient = Gradient.new()
+	resFade.offsets = PackedFloat32Array([0.0, 0.35, 0.55, 1.0])
+	resFade.colors = PackedColorArray([Color(0.0, 0.0, 0.0, 1.0), Color(0.01, 0.01, 0.01, 1.0), Color(0.05, 0.045, 0.045, 0.55), Color(0.05, 0.05, 0.05, 0.0)])
+	var texSpot: GradientTexture2D = GradientTexture2D.new()
+	texSpot.gradient = resFade
+	texSpot.fill = GradientTexture2D.FILL_RADIAL
+	texSpot.fill_from = Vector2(0.5, 0.5)
+	texSpot.fill_to = Vector2(1.0, 0.5)
+	var matMark: StandardMaterial3D = StandardMaterial3D.new()
+	matMark.albedo_texture = texSpot
+	matMark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	matMark.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	matMark.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mshMark: QuadMesh = QuadMesh.new()
+	mshMark.size = Vector2(FLT_MARK, FLT_MARK)
+	mshMark.material = matMark
+	var resMarks: MultiMesh = MultiMesh.new()
+	resMarks.transform_format = MultiMesh.TRANSFORM_3D
+	resMarks.mesh = mshMark
+	resMarks.instance_count = INT_MARKS
+	for intI: int in range(INT_MARKS):
+		resMarks.set_instance_transform(intI, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO)) # None yet.
+	nodMarks = MultiMeshInstance3D.new()
+	nodMarks.multimesh = resMarks
+	nodMarks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Never culled: they are spread over the whole fight.
+	nodMarks.custom_aabb = AABB(Vector3.ONE * -5000.0, Vector3.ONE * 10000.0)
+	add_child(nodMarks)
+
+
+static func _make_sparks() -> GPUParticles3D:
+	var matFlow: ParticleProcessMaterial = ParticleProcessMaterial.new()
+	matFlow.direction = Vector3.UP
+	matFlow.spread = 38.0
+	matFlow.initial_velocity_min = 1.5
+	matFlow.initial_velocity_max = 8.0
+	matFlow.gravity = Vector3(0.0, -9.8, 0.0)
+	matFlow.particle_flag_align_y = true
+	matFlow.scale_min = 0.4
+	matFlow.scale_max = 1.2
+	var resFade: Gradient = Gradient.new()
+	resFade.colors = PackedColorArray([Color(1.0, 0.95, 0.8), Color(1.0, 0.45, 0.1, 0.0)])
+	var texFade: GradientTexture1D = GradientTexture1D.new()
+	texFade.gradient = resFade
+	matFlow.color_ramp = texFade
+	var matGlow: StandardMaterial3D = StandardMaterial3D.new()
+	matGlow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	matGlow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	matGlow.vertex_color_use_as_albedo = true
+	matGlow.albedo_color = Color(2.5, 2.5, 2.5)
+	var mshStreak: BoxMesh = BoxMesh.new()
+	mshStreak.size = Vector3(0.012, 0.13, 0.012)
+	mshStreak.material = matGlow
+	var nodOut: GPUParticles3D = GPUParticles3D.new()
+	nodOut.process_material = matFlow
+	nodOut.draw_pass_1 = mshStreak
+	nodOut.amount = 14
+	nodOut.lifetime = 0.35
+	nodOut.explosiveness = 1.0
+	nodOut.one_shot = true
+	nodOut.emitting = false
+	nodOut.local_coords = true
+	nodOut.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	nodOut.visibility_aabb = AABB(Vector3.ONE * -4.0, Vector3.ONE * 8.0)
+	return nodOut
