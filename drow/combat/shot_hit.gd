@@ -1,6 +1,6 @@
 class_name ShotHit
 extends RefCounted
-## One bullet that hit something. Whatever can be hurt has a method take_hit(objHit: ShotHit) and is on layer Combat.INT_LAYER; it says
+## One bullet that hit something. Whatever can be hurt has a method take_hit(objHit: ShotHit) and is on layer Combat.INT_LAYER or INT_TEAM_LAYER; it says
 ## what became of it in enmResult, for the mark in the middle of the screen.
 
 enum Result { NOTHING, HURT, DOWN }
@@ -14,4 +14,6 @@ var fltDamage: float = 0.0
 var fltHeadTimes: float = 1.0
 ## Which of the body's shapes it hit.
 var intShape: int = 0
+## Who fired it, or null.
+var nodBy: HitBody
 var enmResult: Result = Result.NOTHING

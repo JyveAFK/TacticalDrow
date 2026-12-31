@@ -6,8 +6,9 @@ extends Node3D
 ## city updates merge in cleanly. When BubbleCity's world.gd gains a new part of the city, add it to _make_city() too. For the desktop: the
 ## lighter picture for web and phones, and touch controls, are not set up here.
 ##
-## You start on the street nearest vc3Start, in the middle of a night that never ends. Keys: W A S D, mouse, Shift to run, Space to jump,
-## E for a manhole, left mouse to fire, right to aim, R to reload, T for a subway train, Esc for the menu, F3 for the
+## The city is built round a skyscraper near vc3Start (DrowStreamer finds it) with the Tower on top, and you start on its roof, in the middle of a
+## night that never ends; what happens there is TowerMission's. Keys: W A S D, mouse, Shift to run, Space to jump, C or Ctrl to crouch,
+## left mouse to fire, right to aim, R to reload, E for the computer or a manhole, 1 2 3 for the team, Esc for the menu, F3 for the
 ## frame rate, F4 for where bots can walk, F to fly over the city and back.
 
 const STR_TITLE_SCENE: String = "res://drow/title/drow_title.tscn"
@@ -17,7 +18,7 @@ const STR_TITLE_SCENE: String = "res://drow/title/drow_title.tscn"
 @export var nodEnvironment: WorldEnvironment
 ## Which of CityNight's times it is. One of the frozen ones: a full night has the courier's shifts.
 @export var enmTime: CityNight.TimeOfNight = CityNight.TimeOfNight.MIDNIGHT
-## Where the camera starts while the city is built; you stand on the nearest street.
+## The skyscraper is looked for from here outwards.
 @export var vc3Start: Vector3 = LandSurvey.VC3_START
 
 var objLayout: CityLayout
@@ -25,7 +26,7 @@ var resEnv: Environment
 var resStreet: StreetSettings
 var nodCamera: FlyCamera
 var nodOrigin: CityOrigin
-var nodStreamer: CityStreamer
+var nodStreamer: DrowStreamer
 var nodClock: NightClock
 var nodWeather: CityWeather
 var nodRain: CityRain
@@ -33,7 +34,12 @@ var nodSound: CitySound
 var nodTrains: CityTrains
 var nodPlayer: DrowPlayer
 var nodCombat: Combat
-var nodTargets: StreetTargets
+var nodFight: Fight
+var resMission: TowerMissionSettings
+var nodTower: Tower
+var nodMission: TowerMission
+var nodView: MissionView
+var nodUi: CanvasLayer
 var nodNav: NavTiles
 var nodSquad: Squad
 var nodTraffic: CityTraffic
@@ -50,7 +56,8 @@ var intShownReflections: int = -1
 var fltLampWait: float = 0.0
 ## The city is built and you have been sent to your street.
 var bolDeployed: bool = false
-var bolWantsTargets: bool = false
+var bolWantsMission: bool = false
+var fltOver: float = 0.0
 
 
 func _enter_tree() -> void:
@@ -135,7 +142,10 @@ func _make_city() -> void:
 	CityChunk.set_clock(nodClock.hour())
 	resStreet = StreetSettings.load_shared()
 	CityClutter.resSettings = resStreet
-	nodStreamer = CityStreamer.new()
+	resMission = load("res://drow/mission/mission.tres") as TowerMissionSettings
+	nodStreamer = DrowStreamer.new()
+	nodStreamer.fltTowerHigh = _plan().top()
+	nodStreamer.tower_found.connect(_on_tower_found)
 	_add(nodStreamer, "City")
 	CityTrees.setup(resCitySettings, get_tree().root)
 	nodStreamer.setup(objLayout, nodOrigin, nodCamera)
@@ -171,9 +181,7 @@ func _make_life() -> void:
 	_add(nodCombat, "Combat")
 	nodOrigin.origin_shifted.connect(nodCombat.shift)
 	nodPlayer.arm(nodCombat)
-	nodTargets = StreetTargets.new()
-	_add(nodTargets, "Targets")
-	nodOrigin.origin_shifted.connect(nodTargets.shift)
+	nodPlayer.lost_way.connect(_to_start)
 	nodThings = StreetThings.new()
 	_add(nodThings, "StreetThings")
 	nodThings.setup(resStreet, nodCamera, nodOrigin, nodStreamer, nodPlayer)
@@ -183,9 +191,14 @@ func _make_life() -> void:
 	nodNav = NavTiles.new()
 	_add(nodNav, "NavTiles")
 	nodNav.setup(nodOrigin, nodStreamer, nodCamera)
+	nodFight = Fight.new()
+	_add(nodFight, "Fight")
+	nodFight.setup(nodNav, nodTraffic, nodOrigin, nodCombat)
+	nodFight.join(nodPlayer.nodBody)
+	nodOrigin.origin_shifted.connect(nodFight.shift)
 	nodSquad = Squad.new()
 	_add(nodSquad, "Squad")
-	nodSquad.setup(nodPlayer, nodNav, nodTraffic, nodOrigin)
+	nodSquad.setup(nodPlayer, nodNav, nodFight, nodOrigin)
 	nodAir = AirTraffic.new()
 	_add(nodAir, "AirTraffic")
 	nodAir.setup(AirSettings.load_shared(), nodOrigin, nodCamera, nodStreamer, nodPlayer, nodTraffic, resCitySettings.intMasterSeed)
@@ -200,6 +213,7 @@ func _make_life() -> void:
 func _make_ui() -> void:
 	var nodLayer: CanvasLayer = CanvasLayer.new()
 	_add(nodLayer, "Ui")
+	nodUi = nodLayer
 	var nodCrosshair: Crosshair = Crosshair.new()
 	nodCrosshair.name = "Crosshair"
 	nodLayer.add_child(nodCrosshair)
@@ -256,18 +270,77 @@ func _make_next() -> bool:
 	return false
 
 
+## The skyscraper is known: the city is built round it.
+func _on_tower_found() -> void:
+	var objSite: DrowStreamer.Site = nodStreamer.objSite
+	if objSite == null:
+		return
+	vc3Start = Vector3(objSite.fltX, 0.0, objSite.fltZ)
+	nodOrigin.teleport(objSite.fltX, objSite.fltZ)
+	nodCamera.global_position.y = CityGen.ground_height(objSite.fltX, objSite.fltZ) + objSite.fltHeight + 30.0
+	print("[DrowWorld] The tower: %s, x %.0f z %.0f, %.0f m high" % [objSite.strAddress, objSite.fltX, objSite.fltZ, objSite.fltHeight])
+
+
+func _plan() -> TowerPlan:
+	return TowerPlan.make(resMission.intSeed if resMission.intSeed != 0 else randi(), resMission.intFloors)
+
+
+## Stands the Tower on the building's roof, once that is solid. False until then.
+func _make_tower() -> bool:
+	var objSite: DrowStreamer.Site = nodStreamer.objSite
+	if objSite == null or not nodPlayer._ground_ready(objSite.fltX, objSite.fltZ):
+		return false
+	var vc3High: Vector3 = Vector3(nodOrigin.scene_x(objSite.fltX), CityGen.ground_height(objSite.fltX, objSite.fltZ) + 500.0, nodOrigin.scene_z(objSite.fltZ))
+	var dicRoof: Dictionary = get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(vc3High, vc3High + Vector3.DOWN * 600.0, 1))
+	if dicRoof.is_empty():
+		return false
+	nodTower = Tower.new()
+	nodTower.name = "Tower"
+	add_child(nodTower)
+	nodTower.transform = Transform3D(Basis(Vector3.UP, objSite.fltTurn), dicRoof["position"] as Vector3)
+	nodTower.setup(_plan(), nodNav, nodCamera)
+	nodOrigin.origin_shifted.connect(nodTower.shift)
+	nodMission = TowerMission.new()
+	_add(nodMission, "Mission")
+	nodMission.setup(resMission, nodTower, nodPlayer, nodSquad, nodFight, nodNav)
+	nodOrigin.origin_shifted.connect(nodMission.shift)
+	nodView = MissionView.new()
+	nodView.name = "Mission"
+	nodUi.add_child(nodView)
+	nodUi.move_child(nodView, 0)
+	nodView.setup(nodMission)
+	return true
+
+
+## For another go: other rooms, other guards.
+func _drop_tower() -> void:
+	nodMission.clear()
+	for nodOld: Node in [nodView, nodMission, nodTower] as Array[Node]:
+		nodOld.queue_free()
+	nodTower.get_parent().remove_child(nodTower) # Its walls are gone at once.
+	nodTower = null
+	nodMission = null
+	nodView = null
+
+
 ## For the cover: the city is built, and you stand in it.
 func _is_ready() -> bool:
 	if not bolDeployed:
 		# One a call, while the districts are being built on other threads.
 		if _make_next() or not nodLoading.is_ready():
 			return false
+		if nodTower == null:
+			_make_tower()
+			return false
+		if not nodTower.bolNavReady:
+			return false
 		bolDeployed = true
-		_deploy(nodOrigin.world_x(vc3Start.x), nodOrigin.world_z(vc3Start.z))
+		_deploy()
 	return not nodPlayer.bolWaiting
 
 
 func _process(fltDelta: float) -> void:
+	_go_again(fltDelta)
 	_update_look()
 	_update_headlamp(fltDelta)
 	LandSurvey.save(objLayout.objAirports) # Those found on the way, if any.
@@ -322,25 +395,51 @@ func _resume() -> void:
 	nodPlayer.capture_mouse()
 
 
-## Back to the street you started on.
+## After the end: fire to start over, but not with the shot that ended it.
+func _go_again(fltDelta: float) -> void:
+	fltOver = fltOver + fltDelta if nodMission != null and nodMission.is_over() else 0.0
+	nodPlayer.bolArmed = fltOver <= 0.0
+	if fltOver > 1.5 and Input.is_action_just_pressed("drow_fire") and not get_tree().paused:
+		_to_start()
+
+
+## Back to the roof, with everything as at the start.
 func _to_start() -> void:
 	if nodPlayer.bolRiding:
 		nodPlayer.toggle_ride()
-	nodOrigin.teleport(vc3Start.x, vc3Start.z)
-	nodCamera.global_position.y = vc3Start.y
-	nodStreamer.clear_all()
-	_deploy(vc3Start.x, vc3Start.z)
-
-
-func _deploy(fltX: float, fltZ: float) -> void:
-	nodPlayer.deploy(fltX, fltZ)
-	nodTargets.clear()
+	if not bolDeployed:
+		return
+	bolDeployed = false
 	nodSquad.recall()
-	bolWantsTargets = true
+	nodPlayer.nodBody.get_up(1.0)
+	nodPlayer.bolRooted = true
+	var bolFar: bool = nodCamera.global_position.distance_to(nodTower.global_position) > 400.0
+	_drop_tower()
+	if bolFar:
+		nodOrigin.teleport(vc3Start.x, vc3Start.z)
+		nodCamera.global_position.y = CityGen.ground_height(vc3Start.x, vc3Start.z) + 300.0
+		nodStreamer.clear_all()
 
 
-## Until there are missions: something to shoot at, up the street from where you start.
+## On the pad, looking at the way down.
+func _deploy() -> void:
+	var vc3Pad: Vector3 = nodTower.pad().origin
+	var vc3To: Vector3 = nodTower.stairs_top(0) - vc3Pad
+	nodPlayer.fltCamYaw = atan2(-vc3To.x, -vc3To.z)
+	nodPlayer.deploy(nodOrigin.world_x(vc3Pad.x), nodOrigin.world_z(vc3Pad.z), vc3Pad.y + 1.5)
+	nodPlayer.bolRooted = false
+	nodSquad.recall()
+	bolWantsMission = true
+
+
 func _physics_process(_fltDelta: float) -> void:
-	if bolWantsTargets and nodPlayer.can_shoot() and nodPlayer.nodWalker.is_on_floor():
-		bolWantsTargets = false
-		nodTargets.put(nodPlayer.nodWalker.global_position, nodPlayer.fltCamYaw)
+	# Starting over, the cover is gone; the same steps again without it.
+	if not bolDeployed and nodCover.bolIsCleared:
+		if nodTower == null:
+			_make_tower()
+		elif nodTower.bolNavReady:
+			bolDeployed = true
+			_deploy()
+	if bolWantsMission and nodSquad.bolOut:
+		bolWantsMission = false
+		nodMission.begin()

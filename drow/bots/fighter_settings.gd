@@ -1,0 +1,50 @@
+class_name FighterSettings
+extends Resource
+## How well a kind of bot fights. Edit drow/guards/guard.tres and drow/squad/mate.tres in the Inspector. What their rifle does (damage, rate,
+## tracer) is in resRifle.
+
+@export var resRifle: RifleSettings
+
+@export_group("Body")
+@export var fltHealth: float = 100.0
+## Health that comes back a second, a while after the last hit (0: none).
+@export var fltRestores: float = 0.0
+@export var fltWalk: float = 2.4
+@export var fltRun: float = 4.6
+
+@export_group("Noticing")
+## How far they see, metres, and how far to either side of where they look, degrees, until they know you are there.
+@export var fltSees: float = 60.0
+@export var fltSeesAside: float = 65.0
+## Seconds to notice somebody at 5 m and at the end of their sight.
+@export var fltNoticeNear: float = 0.25
+@export var fltNoticeFar: float = 1.6
+## How far off they hear a shot, metres.
+@export var fltHears: float = 45.0
+
+@export_group("Shooting")
+## How far off the shots go, degrees: when they have only just seen somebody, and once they have had them in sight for fltSettles seconds.
+@export var fltFirst: float = 5.5
+@export var fltBest: float = 1.7
+@export var fltSettles: float = 2.2
+## Added at somebody running, and while walking themselves, degrees.
+@export var fltAtRunner: float = 1.5
+@export var fltWalking: float = 1.8
+## From seeing somebody to the first shot, seconds.
+@export var fltReacts: float = 0.45
+@export var intBurstLeast: int = 3
+@export var intBurstMost: int = 5
+@export var fltPauseLeast: float = 0.5
+@export var fltPauseMost: float = 1.2
+
+@export_group("Cover")
+## How far away they like whoever they fight, metres.
+@export var fltLikes: float = 14.0
+## Seconds out of cover, and back in it, at a time.
+@export var fltOutLeast: float = 1.4
+@export var fltOutMost: float = 2.8
+@export var fltInLeast: float = 0.7
+@export var fltInMost: float = 1.8
+## How long they keep to one place before looking for another.
+@export var fltStayLeast: float = 6.0
+@export var fltStayMost: float = 12.0

@@ -1,0 +1,307 @@
+class_name TowerMission
+extends Node3D
+## One mission in the Tower: clear the roof, fight your way down floor by floor, take what is in the vault, which unlocks the lift; up again, and out
+## from the pad. Puts the guards on each floor as you get near it, says what to do next, and decides when it is won or lost.
+
+signal ended(bolWon: bool)
+
+enum Stage { WAITING, DOWN, LIFT, RIDING, TOP, WON, LOST }
+
+## Guards don't start nearer to where you come in than this, metres.
+const FLT_NEAR: float = 9.0
+const FLT_GOAL_NEAR: float = 2.2
+const FLT_PAD_NEAR: float = 5.5
+## The guards who come after you once you have it, seconds later.
+const FLT_CHASE_AFTER: float = 5.0
+
+var resSettings: TowerMissionSettings
+var nodTower: Tower
+var nodPlayer: DrowPlayer
+var nodSquad: Squad
+var nodFight: Fight
+var nodNav: NavTiles
+var enmStage: Stage = Stage.WAITING
+## The guards by floor. Freed ones are taken out.
+var dicGuards: Dictionary[int, Array] = {}
+## The floor you are on, the lowest you have been on, and the lowest that has its guards.
+var intHere: int = 0
+var intLowest: int = 0
+var intFilled: int = -1
+## How far you are with the computer, or with leaving: 0 to 1.
+var fltDone: float = 0.0
+var fltDownFor: float = 0.0
+var fltSince: float = 0.0
+var bolChased: bool = false
+var intKilled: int = 0
+var nodAlarm: AudioStreamPlayer
+var nodDone: AudioStreamPlayer
+
+
+func setup(resNewSettings: TowerMissionSettings, nodNewTower: Tower, nodNewPlayer: DrowPlayer, nodNewSquad: Squad, nodNewFight: Fight, nodNewNav: NavTiles) -> void:
+	resSettings = resNewSettings
+	nodTower = nodNewTower
+	nodPlayer = nodNewPlayer
+	nodSquad = nodNewSquad
+	nodFight = nodNewFight
+	nodNav = nodNewNav
+	nodTower.nodLift.cbRiders = _riders
+	nodTower.nodLift.left.connect(_on_lift_left)
+	nodTower.nodLift.arrived.connect(_on_lift_arrived)
+	nodAlarm = _sound("res://drow/sound/alarm.wav", -14.0)
+	nodDone = _sound("res://drow/sound/done.wav", -4.0)
+
+
+func _sound(strPath: String, fltLoud: float) -> AudioStreamPlayer:
+	var nodOut: AudioStreamPlayer = AudioStreamPlayer.new()
+	nodOut.stream = load(strPath) as AudioStream
+	nodOut.bus = &"Effects"
+	nodOut.volume_db = fltLoud
+	add_child(nodOut)
+	return nodOut
+
+
+func shift(vc3Offset: Vector3) -> void:
+	for intLevel: int in dicGuards:
+		for nodGuard: CorpGuard in dicGuards[intLevel]:
+			nodGuard.shift(vc3Offset)
+
+
+## From the start. The lift is a new one each time (DrowWorld makes the Tower again).
+func begin() -> void:
+	clear()
+	enmStage = Stage.DOWN
+	_fill(0)
+
+
+func clear() -> void:
+	for intLevel: int in dicGuards:
+		for nodGuard: CorpGuard in dicGuards[intLevel]:
+			nodGuard.queue_free()
+	dicGuards.clear()
+	nodFight.forget_all()
+	enmStage = Stage.WAITING
+	intHere = 0
+	intLowest = 0
+	intFilled = -1
+	intKilled = 0
+	fltDone = 0.0
+	fltDownFor = 0.0
+	fltSince = 0.0
+	bolChased = false
+
+
+func is_over() -> bool:
+	return enmStage == Stage.WON or enmStage == Stage.LOST
+
+
+# ---------------------------------------------------------------- guards
+
+func _fill(intLevel: int) -> void:
+	intFilled = maxi(intFilled, intLevel)
+	var intMany: int = resSettings.arrGuards[mini(intLevel, resSettings.arrGuards.size() - 1)]
+	# On the roof you land in the middle of the pad; on the others you come down the stairs.
+	var vc3Way: Vector3 = nodTower.pad().origin if intLevel == 0 else nodTower.stairs_foot(intLevel - 1)
+	_put(intLevel, intMany, vc3Way, FLT_NEAR, 100.0)
+
+
+## Puts guards on a floor, between fltLeast and fltMost from vc3From. Returns them.
+func _put(intLevel: int, intMany: int, vc3From: Vector3, fltLeast: float, fltMost: float) -> Array[CorpGuard]:
+	var arrOut: Array[CorpGuard] = []
+	var arrAt: Array[Vector3] = []
+	var intTries: int = 0
+	while arrOut.size() < intMany and intTries < intMany * 30:
+		intTries += 1
+		var vc3At: Vector3 = nodTower.random_spot(intLevel)
+		if vc3At == Vector3.INF or vc3At.distance_to(vc3From) < fltLeast or vc3At.distance_to(vc3From) > fltMost:
+			continue
+		var bolFree: bool = true
+		for vc3Other: Vector3 in arrAt:
+			bolFree = bolFree and vc3Other.distance_to(vc3At) > (2.5 if fltMost > 50.0 else 1.1)
+		if not bolFree:
+			continue
+		arrAt.append(vc3At)
+		var nodGuard: CorpGuard = CorpGuard.new()
+		nodGuard.setup_guard(nodTower, intLevel, nodFight, nodNav)
+		add_child(nodGuard)
+		nodGuard.put_at(vc3At, randf() * TAU)
+		nodGuard.nodBody.downed.connect(func(_objHit: ShotHit) -> void: intKilled += 1)
+		if not dicGuards.has(intLevel):
+			dicGuards[intLevel] = []
+		dicGuards[intLevel].append(nodGuard)
+		arrOut.append(nodGuard)
+	return arrOut
+
+
+## How many are still up on a floor.
+func left_on(intLevel: int) -> int:
+	var intOut: int = 0
+	for nodGuard: CorpGuard in dicGuards.get(intLevel, []):
+		if not nodGuard.nodBody.bolDown:
+			intOut += 1
+	return intOut
+
+
+## Takes away the guards of floors you won't see again.
+func _forget_above(intLevel: int) -> void:
+	for intOther: int in dicGuards.keys():
+		if intOther < intLevel - 1:
+			for nodGuard: CorpGuard in dicGuards[intOther]:
+				nodGuard.queue_free()
+			dicGuards.erase(intOther)
+
+
+# ---------------------------------------------------------------- each tick
+
+func _physics_process(fltDelta: float) -> void:
+	if enmStage == Stage.WAITING or is_over():
+		return
+	if not nodPlayer.is_afoot():
+		return
+	fltSince += fltDelta
+	_watch_you(fltDelta)
+	if is_over():
+		return
+	var intNow: int = nodTower.level_of(nodPlayer.nodWalker.global_position)
+	if intNow >= 0:
+		intHere = intNow
+	match enmStage:
+		Stage.DOWN:
+			_go_down(fltDelta)
+		Stage.LIFT:
+			if not bolChased and fltSince > FLT_CHASE_AFTER:
+				bolChased = true
+				_chase()
+			_ring_alarm()
+		Stage.TOP:
+			_ring_alarm()
+			var vc3Off: Vector3 = nodPlayer.nodWalker.global_position - nodTower.pad().origin
+			var bolThere: bool = vc3Off.length() < FLT_PAD_NEAR and not nodPlayer.nodBody.bolDown
+			fltDone = clampf(fltDone + (fltDelta if bolThere else -fltDelta) / resSettings.fltLeaves, 0.0, 1.0)
+			if fltDone >= 1.0:
+				_end(true)
+
+
+func _go_down(fltDelta: float) -> void:
+	if intHere > intLowest:
+		intLowest = intHere
+		_forget_above(intLowest)
+	if intLowest + 1 > intFilled and intFilled < resSettings.intFloors:
+		_fill(intFilled + 1)
+	if intHere != resSettings.intFloors:
+		return
+	var bolAt: bool = is_at_goal() and nodPlayer.can_shoot() and Input.is_action_pressed("move_use")
+	nodPlayer.bolRooted = bolAt
+	fltDone = clampf(fltDone + (fltDelta / resSettings.fltTakes if bolAt else -fltDelta), 0.0, 1.0)
+	if fltDone < 1.0:
+		return
+	nodPlayer.bolRooted = false
+	fltDone = 0.0
+	fltSince = 0.0
+	enmStage = Stage.LIFT
+	nodDone.play()
+	nodTower.nodLift.unlock()
+
+
+func is_at_goal() -> bool:
+	return enmStage == Stage.DOWN and nodPlayer.nodWalker.global_position.distance_to(nodTower.goal()) < FLT_GOAL_NEAR
+
+
+## You are down: somebody has to get you up before it is too late.
+func _watch_you(fltDelta: float) -> void:
+	if not nodPlayer.nodBody.bolDown:
+		fltDownFor = 0.0
+		return
+	fltDownFor += fltDelta
+	if fltDownFor > (resSettings.fltBleeds if nodSquad.standing() > 0 else 2.0):
+		_end(false)
+
+
+func _chase() -> void:
+	for nodGuard: CorpGuard in _put(resSettings.intFloors, resSettings.intChase, nodTower.stairs_foot(resSettings.intFloors - 1), 0.0, 8.0):
+		_send(nodGuard)
+
+
+func _send(nodGuard: CorpGuard) -> void:
+	nodGuard.bolHunts = true
+	nodGuard.alarm()
+	nodFight.report(HitBody.Party.GUARDS, nodPlayer.nodBody, nodPlayer.nodWalker.global_position)
+
+
+func _ring_alarm() -> void:
+	if not nodAlarm.playing:
+		nodAlarm.play()
+
+
+# ---------------------------------------------------------------- the lift
+
+func _riders() -> Array[WalkController]:
+	var arrOut: Array[WalkController] = []
+	if nodPlayer.is_afoot():
+		arrOut.append(nodPlayer.nodWalker)
+		for nodMate: TeamMate in nodSquad.arrMates:
+			arrOut.append(nodMate)
+	return arrOut
+
+
+func _on_lift_left() -> void:
+	enmStage = Stage.RIDING
+
+
+func _on_lift_arrived() -> void:
+	enmStage = Stage.TOP
+	fltDone = 0.0
+	intHere = 0
+	nodFight.forget_all()
+	nodSquad.order(Squad.Order.FOLLOW)
+	for nodMate: TeamMate in nodSquad.arrMates:
+		nodMate.forget_way()
+		nodMate.drop_cover()
+		nodMate.nodBody.get_up(0.7)
+	for intLevel: int in dicGuards:
+		for nodGuard: CorpGuard in dicGuards[intLevel]:
+			nodGuard.queue_free()
+	dicGuards.clear()
+	for nodGuard: CorpGuard in _put(0, resSettings.intTopGuards, nodTower.nodLift.entrance() + Vector3.UP * (nodTower.objPlan.top() - TowerPlan.FLT_FOOT), 11.0, 100.0):
+		_send(nodGuard)
+
+
+func _end(bolWon: bool) -> void:
+	enmStage = Stage.WON if bolWon else Stage.LOST
+	nodAlarm.stop()
+	nodPlayer.bolRooted = not bolWon
+	ended.emit(bolWon)
+
+
+# ---------------------------------------------------------------- what to do next
+
+## In a few words, for the top of the screen.
+func task() -> String:
+	var intLeft: int = left_on(intHere)
+	var strGuards: String = "1 guard left" if intLeft == 1 else "%d guards left" % intLeft
+	match enmStage:
+		Stage.DOWN:
+			var strFloor: String = "Roof" if intHere == 0 else "Floor %d of %d: %s" % [intHere, resSettings.intFloors, nodTower.name_of(intHere).to_lower()]
+			if intHere == resSettings.intFloors:
+				return "%s   ·   %s" % [strFloor, "Take the data" if intLeft == 0 else strGuards + ", then take the data"]
+			return "%s   ·   %s" % [strFloor, "clear, go down the stairs" if intLeft == 0 else strGuards]
+		Stage.LIFT:
+			return "You have it. Get to the lift"
+		Stage.RIDING:
+			return "Going up"
+		Stage.TOP:
+			return "Get to the pad and get out" if fltDone <= 0.0 else "Leaving"
+	return ""
+
+
+## Where that is, or Vector3.INF for nowhere in particular.
+func target() -> Vector3:
+	match enmStage:
+		Stage.DOWN:
+			if intHere == resSettings.intFloors:
+				return nodTower.goal() + Vector3.UP * 1.2
+			return nodTower.stairs_top(intHere) + Vector3.UP * 1.2 if left_on(intHere) == 0 else Vector3.INF
+		Stage.LIFT:
+			return nodTower.nodLift.entrance() + Vector3.UP * 1.4
+		Stage.TOP:
+			return nodTower.pad().origin + Vector3.UP * 1.0
+	return Vector3.INF

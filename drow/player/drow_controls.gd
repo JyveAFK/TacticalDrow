@@ -3,6 +3,8 @@ extends RefCounted
 ## The shooter's own keys and buttons, beside BubbleCity's (CityControls). Call ensure() after GameSettings.setup().
 ##   Left mouse / right trigger  fire        Right mouse / left trigger  aim        R / X on the pad  reload
 ##   T                           board or leave a subway train (R in BubbleCity)
+##   C / B on the pad            crouch, until pressed again or you run      Ctrl   crouch while held
+##   1, 2, 3 / D-pad left, right, up   the team: follow me, hold where I look, attack
 ##   F4                          show where bots can walk
 
 static func ensure() -> void:
@@ -16,21 +18,25 @@ static func ensure() -> void:
 		return
 	_add("drow_fire", MOUSE_BUTTON_LEFT, JOY_AXIS_TRIGGER_RIGHT)
 	_add("drow_aim", MOUSE_BUTTON_RIGHT, JOY_AXIS_TRIGGER_LEFT)
-	InputMap.add_action("drow_reload")
+	_add_keys("drow_reload", KEY_R, JOY_BUTTON_X)
+	_add_keys("drow_ride", KEY_T)
+	_add_keys("drow_nav", KEY_F4)
+	_add_keys("drow_crouch", KEY_C, JOY_BUTTON_B)
+	_add_keys("drow_duck", KEY_CTRL)
+	_add_keys("drow_follow", KEY_1, JOY_BUTTON_DPAD_LEFT)
+	_add_keys("drow_hold", KEY_2, JOY_BUTTON_DPAD_RIGHT)
+	_add_keys("drow_attack", KEY_3, JOY_BUTTON_DPAD_UP)
+
+
+static func _add_keys(strAction: String, intKey: Key, intButton: JoyButton = JOY_BUTTON_INVALID) -> void:
+	InputMap.add_action(strAction)
 	var evKey: InputEventKey = InputEventKey.new()
-	evKey.physical_keycode = KEY_R
-	InputMap.action_add_event("drow_reload", evKey)
-	var evPad: InputEventJoypadButton = InputEventJoypadButton.new()
-	evPad.button_index = JOY_BUTTON_X
-	InputMap.action_add_event("drow_reload", evPad)
-	InputMap.add_action("drow_ride")
-	var evRide: InputEventKey = InputEventKey.new()
-	evRide.physical_keycode = KEY_T
-	InputMap.action_add_event("drow_ride", evRide)
-	InputMap.add_action("drow_nav")
-	var evNav: InputEventKey = InputEventKey.new()
-	evNav.physical_keycode = KEY_F4
-	InputMap.action_add_event("drow_nav", evNav)
+	evKey.physical_keycode = intKey
+	InputMap.action_add_event(strAction, evKey)
+	if intButton != JOY_BUTTON_INVALID:
+		var evPad: InputEventJoypadButton = InputEventJoypadButton.new()
+		evPad.button_index = intButton
+		InputMap.action_add_event(strAction, evPad)
 
 
 static func _add(strAction: String, intMouse: MouseButton, intTrigger: JoyAxis) -> void:

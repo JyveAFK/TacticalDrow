@@ -52,6 +52,7 @@ var dicTiles: Dictionary[Vector2i, NavigationRegion3D] = {}
 var dicBaking: Dictionary[Vector2i, int] = {}
 ## Which districts each tile near you lies in (_districts_of).
 var dicDistricts: Dictionary[Vector2i, Array] = {}
+var dicPlaces: Dictionary[NavigationRegion3D, AABB] = {}
 var bolSorting: bool = false
 var fltWait: float = 0.0
 var bolDebug: bool = false
@@ -96,7 +97,25 @@ func tile_at(vc3At: Vector3) -> Vector2i:
 
 
 func has_tile(vc3At: Vector3) -> bool:
-	return dicTiles.has(tile_at(vc3At))
+	return is_in_place(vc3At) or dicTiles.has(tile_at(vc3At))
+
+
+## Whether a spot is in one of the places with a map of their own (add_place).
+func is_in_place(vc3At: Vector3) -> bool:
+	for nodRegion: NavigationRegion3D in dicPlaces:
+		if is_instance_valid(nodRegion) and dicPlaces[nodRegion].has_point(nodRegion.to_local(vc3At)):
+			return true
+	return false
+
+
+## A place that comes with its own walkable map (Tower), in the box aabbIn of its region. While nodAround is in it, no tiles are made: the
+## streets are far below.
+func add_place(nodRegion: NavigationRegion3D, aabbIn: AABB) -> void:
+	dicPlaces[nodRegion] = aabbIn
+
+
+func drop_place(nodRegion: NavigationRegion3D) -> void:
+	dicPlaces.erase(nodRegion)
 
 
 ## The nearest spot to vc3At that can be walked on.
@@ -134,7 +153,7 @@ static func length_of(pckPath: PackedVector3Array) -> float:
 
 func _process(fltDelta: float) -> void:
 	fltWait -= fltDelta
-	if fltWait > 0.0 or nodAround == null:
+	if fltWait > 0.0 or nodAround == null or is_in_place(nodAround.global_position):
 		return
 	fltWait = FLT_EVERY
 	var vc2At: Vector2 = Vector2(nodOrigin.world_x(nodAround.global_position.x), nodOrigin.world_z(nodAround.global_position.z))
