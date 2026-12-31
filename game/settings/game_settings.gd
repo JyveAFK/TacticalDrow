@@ -15,12 +15,16 @@ enum Reflections { OFF, LOW, HIGH }
 ## The picture as a whole: AUTO is LIGHT on the web and on phones and FULL on a desktop. LIGHT is a far
 ## smaller city in fog, for browsers and phones (QualitySettings).
 enum Quality { AUTO, FULL, LIGHT }
+## What the buildings are painted with, if your texture sheet is there (SharedSheet): the plain look, or the sheet with your own
+## metallic and roughness maps or the clean ones.
+enum Sheet { OFF, MINE, CLEAN }
 ## The buttons on the screen: AUTO shows them once the screen is touched (TouchControls).
 enum Touch { AUTO, ON, OFF }
 
 const STR_QUALITY_NAMES: Array[String] = ["Automatic", "Full: the desktop's", "Light: for web and phones"]
 const STR_TOUCH_NAMES: Array[String] = ["When the screen is touched", "Always shown", "Off"]
 const STR_DETAIL_NAMES: Array[String] = ["Low: nearer view, fewer details", "Medium", "High: far view, full detail"]
+const STR_SHEET_NAMES: Array[String] = ["Off: plain", "Your sheet, your own maps", "Your sheet, the clean maps"]
 const STR_TRAFFIC_NAMES: Array[String] = ["Off", "Fewer cars", "Normal"]
 const STR_VEHICLE_ERA_NAMES: Array[String] = ["Mixed", "Old", "Contemporary", "Futuristic"]
 ## How much the view shakes when you hit something, and what that leaves of JuiceSettings.fltShakeDeg.
@@ -76,6 +80,9 @@ static var bolFullscreen: bool = false
 ## Puddles on the roads (CityChunk.set_puddles); the options card turns them off.
 static var bolPuddles: bool = true
 static var intReflections: int = Reflections.LOW
+static var intSheet: int = Sheet.CLEAN
+## The nearest searchlights throw shadows (AirSearch). Not on phones and the web, whatever this says.
+static var bolSearchShadows: bool = false
 ## The minimap, switched on the phone's map.
 static var bolMinimap: bool = true
 ## The other cars on the road (CityTraffic.ARR_AMOUNTS): 0 off, 1 fewer, 2 as in the traffic settings.
@@ -223,7 +230,9 @@ static func save_settings() -> void:
 	objConfig.set_value("view", "detail", intDetail)
 	objConfig.set_value("view", "fullscreen", bolFullscreen)
 	objConfig.set_value("view", "puddles", bolPuddles)
+	objConfig.set_value("view", "search_shadows", bolSearchShadows)
 	objConfig.set_value("view", "reflections", intReflections)
+	objConfig.set_value("view", "sheet", intSheet)
 	objConfig.set_value("view", "traffic", intTraffic)
 	objConfig.set_value("view", "vehicle_era", intVehicleEra)
 	objConfig.set_value("view", "traffic_picked", bolTrafficPicked)
@@ -263,7 +272,9 @@ static func load_settings() -> void:
 	intDetail = clampi(int(objConfig.get_value("view", "detail", intDetail)), 0, STR_DETAIL_NAMES.size() - 1)
 	bolFullscreen = bool(objConfig.get_value("view", "fullscreen", bolFullscreen))
 	bolPuddles = bool(objConfig.get_value("view", "puddles", bolPuddles))
+	bolSearchShadows = bool(objConfig.get_value("view", "search_shadows", bolSearchShadows))
 	intReflections = clampi(int(objConfig.get_value("view", "reflections", intReflections)), 0, STR_REFLECTION_NAMES.size() - 1)
+	intSheet = clampi(int(objConfig.get_value("view", "sheet", intSheet)), 0, STR_SHEET_NAMES.size() - 1)
 	intTraffic = clampi(int(objConfig.get_value("view", "traffic", intTraffic)), 0, STR_TRAFFIC_NAMES.size() - 1)
 	intVehicleEra = clampi(int(objConfig.get_value("view", "vehicle_era", intVehicleEra)), 0, STR_VEHICLE_ERA_NAMES.size() - 1)
 	# Older versions did not save these: anything but the usual was picked.
@@ -288,7 +299,7 @@ static func load_settings() -> void:
 		intPreviousSeed = clampi(int(objConfig.get_value("city", "seed", intPreviousSeed)), -1, INT_MAX_SEED)
 	intTimeOfNight = clampi(int(objConfig.get_value("city", "time_of_night", intTimeOfNight)), 0, CityNight.STR_TIME_NAMES.size() - 1)
 	intWeather = clampi(int(objConfig.get_value("city", "weather", intWeather)), 0, CityWeather.STR_CHOICE_NAMES.size() - 1)
-	intRegionPreset = clampi(int(objConfig.get_value("city", "region_preset", intRegionPreset)), 0, CityRegionPreset.STR_PRESET_NAMES.size() - 1)
+	intRegionPreset = OwnMaps.known(int(objConfig.get_value("city", "region_preset", intRegionPreset)))
 	read_loops(objConfig)
 	bolOldWalls = false
 	if int(objConfig.get_value("meta", "version", 1)) >= 2:
