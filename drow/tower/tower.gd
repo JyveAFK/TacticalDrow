@@ -14,6 +14,11 @@ const ARR_RENDER_LAYERS: Array[int] = [1 << 10, 1 << 11]
 const FLT_LAMP_REACH: float = 10.0
 ## Lamps are lit this many floors away from the camera.
 const INT_LIT: int = 1
+## In a wide building, the lamps of the floors next to yours are lit only this near: all you see of those floors is what the stairs show.
+const FLT_LIT_NEAR: float = 16.0
+## The corridors' lamps.
+const FLT_DIM_REACH: float = 7.0
+const FLT_DIM: float = 2.2
 
 var objPlan: TowerPlan
 var nodNav: NavTiles
@@ -178,6 +183,10 @@ func _process(fltDelta: float) -> void:
 	nodDoors.intHere = maxi(intHere, 0)
 	for intLevel: int in range(arrLamps.size()):
 		arrLamps[intLevel].visible = intHere < 0 or absi(intLevel - intHere) <= INT_LIT
+		if objPlan is WidePlan:
+			for nodLamp: OmniLight3D in arrLamps[intLevel].get_children():
+				var vc3Off: Vector3 = nodLamp.global_position - nodCamera.global_position
+				nodLamp.visible = intHere < 0 or intLevel == intHere or Vector2(vc3Off.x, vc3Off.z).length() < FLT_LIT_NEAR
 
 
 ## Godot takes a baked floor into its map in the background, some frames later. Asks for this tower's own: one just taken down may still be on it.
@@ -272,13 +281,14 @@ func _hang_lamps(objLevel: TowerPlan.Level, intLayer: int) -> void:
 	var nodAll: Node3D = Node3D.new()
 	add_child(nodAll)
 	arrLamps.append(nodAll)
-	for vc3At: Vector3 in objLevel.arrLamps:
+	for vc3At: Vector3 in objLevel.arrLamps + objLevel.arrDim:
+		var bolDim: bool = objLevel.arrDim.has(vc3At)
 		var nodLamp: OmniLight3D = OmniLight3D.new()
 		nodLamp.position = vc3At
 		nodLamp.light_color = objLevel.colLamp
-		nodLamp.light_energy = 4.0
+		nodLamp.light_energy = FLT_DIM if bolDim else 4.0
 		nodLamp.omni_attenuation = 0.8
-		nodLamp.omni_range = FLT_LAMP_REACH
+		nodLamp.omni_range = FLT_DIM_REACH if bolDim else FLT_LAMP_REACH
 		nodLamp.light_specular = 0.3
 		nodLamp.light_cull_mask = 1 | RifleModel.INT_RENDER_LAYER | intLayer
 		nodAll.add_child(nodLamp)
@@ -367,6 +377,7 @@ func _on_floor_baked() -> void:
 		return
 	var objWide: WidePlan = objPlan as WidePlan
 	for resFloor: NavigationMesh in arrMaps:
+		WideMap.keep_biggest(resFloor)
 		arrFloorMaps.append(_put_map(resFloor))
 	_put_map(WideMap.stairs_map(objWide))
 	for pckJoin: PackedVector3Array in WideMap.joins(objWide):

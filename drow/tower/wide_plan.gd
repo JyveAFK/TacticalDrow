@@ -465,6 +465,7 @@ func _build_corridors(objIn: Link, bolEye: bool) -> void:
 				_camera(fltX + objIn.fltEnd * 0.5, fltRow * FLT_CORRIDOR, -PI * 0.5 * objIn.fltEnd, 0.35)
 		for intI: int in range(INT_COLUMNS):
 			_add(Vector3(_column_x(intI), FLT_HIGH - 0.03, fltRow * FLT_CORRIDOR), Vector3(4.0, 0.05, 0.16), Look.LAMP, false)
+			objNow.arrDim.append(Vector3(_column_x(intI), objNow.fltY + FLT_HIGH - 0.6, fltRow * FLT_CORRIDOR))
 			if objRandom.randf() < 0.55:
 				_corridor_cover(_column_x(intI) + objRandom.randf_range(-3.5, 3.5), fltRow)
 

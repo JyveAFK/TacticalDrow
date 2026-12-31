@@ -65,6 +65,8 @@ class Level:
 	var fltY: float = 0.0
 	var arrParts: Array[Part] = []
 	var arrLamps: Array[Vector3] = []
+	## Smaller ones, in corridors.
+	var arrDim: Array[Vector3] = []
 	var colLamp: Color = Color.WHITE
 	## Only for the quiet way in: the cameras, and where you stand at the switch for them (Vector3.INF: there is none).
 	var arrEyes: Array[Eye] = []

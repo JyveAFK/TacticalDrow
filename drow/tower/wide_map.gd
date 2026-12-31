@@ -46,6 +46,54 @@ static func floor_map(objPlan: WidePlan, intLevel: int) -> NavigationMesh:
 	return resOut
 
 
+## Takes out what nobody gets to from the biggest part: the top of a wide table, a corner behind a cupboard. Looking for a way to such a spot takes long and ends nowhere.
+static func keep_biggest(resMap: NavigationMesh) -> void:
+	var pckCorners: PackedVector3Array = resMap.get_vertices()
+	var arrShapes: Array[PackedInt32Array] = []
+	var dicEdges: Dictionary[String, Array] = {}
+	for intShape: int in range(resMap.get_polygon_count()):
+		var pckShape: PackedInt32Array = resMap.get_polygon(intShape)
+		arrShapes.append(pckShape)
+		for strEdge: String in _edges(pckCorners, pckShape):
+			dicEdges.get_or_add(strEdge, []).append(intShape)
+	var dicSeen: Dictionary[int, bool] = {}
+	var arrBest: Array[int] = []
+	var fltBest: float = 0.0
+	for intFirst: int in range(arrShapes.size()):
+		if dicSeen.has(intFirst):
+			continue
+		var arrPart: Array[int] = [intFirst]
+		var fltPart: float = 0.0
+		dicSeen[intFirst] = true
+		var intNext: int = 0
+		while intNext < arrPart.size():
+			var pckHere: PackedInt32Array = arrShapes[arrPart[intNext]]
+			intNext += 1
+			for intI: int in range(2, pckHere.size()):
+				fltPart += (pckCorners[pckHere[intI - 1]] - pckCorners[pckHere[0]]).cross(pckCorners[pckHere[intI]] - pckCorners[pckHere[0]]).length() * 0.5
+			for strEdge: String in _edges(pckCorners, pckHere):
+				for intOther: int in dicEdges[strEdge]:
+					if not dicSeen.has(intOther):
+						dicSeen[intOther] = true
+						arrPart.append(intOther)
+		if fltPart > fltBest:
+			fltBest = fltPart
+			arrBest = arrPart
+	resMap.clear_polygons()
+	for intShape: int in arrBest:
+		resMap.add_polygon(arrShapes[intShape])
+
+
+## The sides of a shape, named by where they are, the same from both sides.
+static func _edges(pckCorners: PackedVector3Array, pckShape: PackedInt32Array) -> Array[String]:
+	var arrOut: Array[String] = []
+	for intI: int in range(pckShape.size()):
+		var strA: String = str(Vector3i((pckCorners[pckShape[intI]] * 20.0).round()))
+		var strB: String = str(Vector3i((pckCorners[pckShape[(intI + 1) % pckShape.size()]] * 20.0).round()))
+		arrOut.append(strA + strB if strA < strB else strB + strA)
+	return arrOut
+
+
 ## All the stairs: a strip down each flight, and on the long ones the two landings.
 static func stairs_map(objPlan: WidePlan) -> NavigationMesh:
 	var pckCorners: PackedVector3Array = PackedVector3Array()

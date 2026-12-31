@@ -8,6 +8,8 @@ enum Way { AS_SET, QUIET, LOUD }
 static var enmAsked: Way = Way.AS_SET
 ## The building chosen on the title: the wide one (WidePlan) or the Tower. Each has a file of these settings.
 static var bolWideAsked: bool = true
+## Kept here: a file nobody holds is read again, and what was changed in it is lost.
+static var dicHeld: Dictionary[String, TowerMissionSettings] = {}
 
 const STR_TOWER: String = "res://drow/mission/mission.tres"
 const STR_WIDE: String = "res://drow/mission/wide.tres"
@@ -40,7 +42,10 @@ const STR_WIDE: String = "res://drow/mission/wide.tres"
 
 
 static func chosen() -> TowerMissionSettings:
-	return load(STR_WIDE if bolWideAsked else STR_TOWER) as TowerMissionSettings
+	var strFile: String = STR_WIDE if bolWideAsked else STR_TOWER
+	if not dicHeld.has(strFile):
+		dicHeld[strFile] = load(strFile) as TowerMissionSettings
+	return dicHeld[strFile]
 
 
 func is_quiet() -> bool:

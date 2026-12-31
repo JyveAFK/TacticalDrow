@@ -88,6 +88,7 @@ func _check_building(intSeed: int) -> void:
 	for intLevel: int in range(INT_FLOORS + 1):
 		var resFloor: NavigationMesh = WideMap.floor_map(objPlan, intLevel)
 		NavigationServer3D.bake_from_source_geometry_data(resFloor, WideMap.floor_solid(objPlan, intLevel))
+		WideMap.keep_biggest(resFloor)
 		arrMeshes.append(resFloor)
 	intMostTime = maxi(intMostTime, Time.get_ticks_msec() - intFrom)
 	for resMesh: NavigationMesh in arrMeshes:
