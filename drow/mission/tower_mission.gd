@@ -1,18 +1,21 @@
 class_name TowerMission
 extends Node3D
-## One mission in the Tower: clear the roof, fight your way down floor by floor, take what is in the vault, which unlocks the lift; up again, and out
-## from the pad. Puts the guards on each floor as you get near it, says what to do next, and decides when it is won or lost.
+## One mission in the Tower: in on the gunship (GunshipRide), clear the roof, fight your way down floor by floor, take what is in the vault, which unlocks the lift; up again, and out
+## on the gunship. Puts the guards on each floor as you get near it, says what to do next, and decides when it is won or lost.
 
 signal ended(bolWon: bool)
 
-enum Stage { WAITING, DOWN, LIFT, RIDING, TOP, WON, LOST }
+enum Stage { WAITING, ARRIVING, DOWN, LIFT, RIDING, TOP, LEAVING, WON, LOST }
 
 ## Guards don't start nearer to where you come in than this, metres.
 const FLT_NEAR: float = 9.0
 const FLT_GOAL_NEAR: float = 2.2
-const FLT_PAD_NEAR: float = 5.5
+## More of them come up to the roof this long after you are off, seconds.
+const FLT_LATE_AFTER: float = 5.0
+## The guards on the roof know you are coming when the gunship is this near, metres.
+const FLT_HEARD: float = 75.0
 ## The guards who come after you once you have it, seconds later.
-const FLT_CHASE_AFTER: float = 5.0
+const FLT_CHASE_AFTER: float = 1.5
 
 var resSettings: TowerMissionSettings
 var nodTower: Tower
@@ -20,6 +23,7 @@ var nodPlayer: DrowPlayer
 var nodSquad: Squad
 var nodFight: Fight
 var nodNav: NavTiles
+var nodRide: GunshipRide
 var enmStage: Stage = Stage.WAITING
 ## The guards by floor. Freed ones are taken out.
 var dicGuards: Dictionary[int, Array] = {}
@@ -32,6 +36,8 @@ var fltDone: float = 0.0
 var fltDownFor: float = 0.0
 var fltSince: float = 0.0
 var bolChased: bool = false
+var bolWarned: bool = false
+var bolLate: bool = false
 var intKilled: int = 0
 var nodAlarm: AudioStreamPlayer
 var nodDone: AudioStreamPlayer
@@ -47,6 +53,12 @@ func setup(resNewSettings: TowerMissionSettings, nodNewTower: Tower, nodNewPlaye
 	nodTower.nodLift.cbRiders = _riders
 	nodTower.nodLift.left.connect(_on_lift_left)
 	nodTower.nodLift.arrived.connect(_on_lift_arrived)
+	nodRide = GunshipRide.new()
+	nodRide.name = "GunshipRide"
+	add_child(nodRide)
+	nodRide.setup(nodTower, nodPlayer, nodSquad)
+	nodRide.set_down.connect(_on_set_down)
+	nodRide.picked_up.connect(_on_picked_up)
 	nodAlarm = _sound("res://drow/sound/alarm.wav", -14.0)
 	nodDone = _sound("res://drow/sound/done.wav", -4.0)
 
@@ -64,16 +76,19 @@ func shift(vc3Offset: Vector3) -> void:
 	for intLevel: int in dicGuards:
 		for nodGuard: CorpGuard in dicGuards[intLevel]:
 			nodGuard.shift(vc3Offset)
+	nodRide.shift(vc3Offset)
 
 
 ## From the start. The lift is a new one each time (DrowWorld makes the Tower again).
 func begin() -> void:
 	clear()
-	enmStage = Stage.DOWN
+	enmStage = Stage.ARRIVING
 	_fill(0)
+	nodRide.bring()
 
 
 func clear() -> void:
+	nodRide.clear()
 	for intLevel: int in dicGuards:
 		for nodGuard: CorpGuard in dicGuards[intLevel]:
 			nodGuard.queue_free()
@@ -88,6 +103,8 @@ func clear() -> void:
 	fltDownFor = 0.0
 	fltSince = 0.0
 	bolChased = false
+	bolWarned = false
+	bolLate = false
 
 
 func is_over() -> bool:
@@ -158,6 +175,13 @@ func _physics_process(fltDelta: float) -> void:
 	if not nodPlayer.is_afoot():
 		return
 	fltSince += fltDelta
+	if enmStage == Stage.ARRIVING:
+		_warn_roof()
+		return
+	if enmStage == Stage.LEAVING:
+		if fltSince > resSettings.fltLeaves:
+			_end(true)
+		return
 	_watch_you(fltDelta)
 	if is_over():
 		return
@@ -166,6 +190,7 @@ func _physics_process(fltDelta: float) -> void:
 		intHere = intNow
 	match enmStage:
 		Stage.DOWN:
+			_send_late()
 			_go_down(fltDelta)
 		Stage.LIFT:
 			if not bolChased and fltSince > FLT_CHASE_AFTER:
@@ -174,11 +199,35 @@ func _physics_process(fltDelta: float) -> void:
 			_ring_alarm()
 		Stage.TOP:
 			_ring_alarm()
-			var vc3Off: Vector3 = nodPlayer.nodWalker.global_position - nodTower.pad().origin
-			var bolThere: bool = vc3Off.length() < FLT_PAD_NEAR and not nodPlayer.nodBody.bolDown
-			fltDone = clampf(fltDone + (fltDelta if bolThere else -fltDelta) / resSettings.fltLeaves, 0.0, 1.0)
-			if fltDone >= 1.0:
-				_end(true)
+
+
+## They hear it coming, and look up.
+func _warn_roof() -> void:
+	if bolWarned or nodRide.nodShip == null or nodRide.nodShip.global_position.distance_to(nodTower.pad().origin) > FLT_HEARD:
+		return
+	bolWarned = true
+	for nodGuard: CorpGuard in dicGuards.get(0, []):
+		nodGuard.alarm()
+
+
+func _on_set_down() -> void:
+	enmStage = Stage.DOWN
+	fltSince = 0.0
+
+
+## They heard you land: more come up.
+func _send_late() -> void:
+	if bolLate or fltSince < FLT_LATE_AFTER or intHere != 0:
+		return
+	bolLate = true
+	for nodGuard: CorpGuard in _put(0, resSettings.intLate, nodTower.stairs_top(0), 0.0, 8.0):
+		_send(nodGuard)
+
+
+func _on_picked_up() -> void:
+	enmStage = Stage.LEAVING
+	fltSince = 0.0
+	nodAlarm.stop()
 
 
 func _go_down(fltDelta: float) -> void:
@@ -251,6 +300,7 @@ func _on_lift_arrived() -> void:
 	enmStage = Stage.TOP
 	fltDone = 0.0
 	intHere = 0
+	nodRide.fetch()
 	nodFight.forget_all()
 	nodSquad.order(Squad.Order.FOLLOW)
 	for nodMate: TeamMate in nodSquad.arrMates:
@@ -279,6 +329,8 @@ func task() -> String:
 	var intLeft: int = left_on(intHere)
 	var strGuards: String = "1 guard left" if intLeft == 1 else "%d guards left" % intLeft
 	match enmStage:
+		Stage.ARRIVING:
+			return "Going in: clear the roof"
 		Stage.DOWN:
 			var strFloor: String = "Roof" if intHere == 0 else "Floor %d of %d: %s" % [intHere, resSettings.intFloors, nodTower.name_of(intHere).to_lower()]
 			if intHere == resSettings.intFloors:
@@ -289,7 +341,9 @@ func task() -> String:
 		Stage.RIDING:
 			return "Going up"
 		Stage.TOP:
-			return "Get to the pad and get out" if fltDone <= 0.0 else "Leaving"
+			return "Get aboard" if nodRide.is_landed() else "The gunship is coming. Hold the roof"
+		Stage.LEAVING:
+			return "Everybody is out"
 	return ""
 
 

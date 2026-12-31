@@ -48,6 +48,8 @@ var vc3Turned: Vector3 = Vector3.INF
 ## Whose turn it was last.
 var intNext: int = 0
 var bolOut: bool = false
+## In the gunship: nobody is sent anywhere.
+var bolSeated: bool = false
 ## How many times one was fetched (F4 and the checks).
 var intFetched: int = 0
 var enmOrder: Order = Order.FOLLOW
@@ -85,6 +87,7 @@ func recall() -> void:
 	arrMates.clear()
 	bolOut = false
 	bolLoose = false
+	bolSeated = false
 	order(Order.FOLLOW)
 
 
@@ -121,7 +124,7 @@ func pointed_at() -> Vector3:
 
 ## Whether you can give orders now.
 func is_ready() -> bool:
-	return bolOut and nodPlayer.can_shoot()
+	return bolOut and not bolSeated and nodPlayer.can_shoot()
 
 
 func _unhandled_input(evInput: InputEvent) -> void:
@@ -193,6 +196,9 @@ func _physics_process(fltDelta: float) -> void:
 	if not bolOut:
 		if nodPlayer.nodWalker.is_on_floor() and nodNav.nearest(vc3You).distance_to(vc3You) < 1.0:
 			_bring_out(vc3You)
+		return
+	if bolSeated:
+		vc3Turned = vc3You
 		return
 	_turn(vc3You)
 	if enmOrder == Order.ATTACK and _next_foe(arrMates[intNext].global_position) == null and arrMates[intNext].global_position.distance_to(vc3Point) < 4.0:

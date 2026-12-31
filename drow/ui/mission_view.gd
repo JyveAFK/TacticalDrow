@@ -139,8 +139,6 @@ func _draw_busy() -> void:
 		strText = "You are down. Help is on its way (%d s)" % maxi(ceili(nodMission.resSettings.fltBleeds - nodMission.fltDownFor), 0) if nodSquad.standing() > 0 else "You are down, and so is the team"
 	elif nodMission.enmStage == TowerMission.Stage.DOWN and nodMission.is_at_goal():
 		strText = "Hold %s: take the data" % GameSettings.prompt_text("move_use")
-	elif nodMission.enmStage == TowerMission.Stage.TOP and fltShare > 0.0:
-		strText = "Getting out"
 	else:
 		for nodMate: TeamMate in nodSquad.arrMates:
 			if nodMate.nodBody.bolDown and nodMate.global_position.distance_to(nodPlayer.nodWalker.global_position) < Squad.FLT_HELP_NEAR:

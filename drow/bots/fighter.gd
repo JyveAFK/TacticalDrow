@@ -6,6 +6,8 @@ extends Bot
 const FLT_LOOK_EVERY: float = 0.16
 ## It fires when it looks this nearly the right way, radians.
 const FLT_FACING: float = 0.22
+## How far to either side of its door it can shoot, radians.
+const FLT_SEAT_ARC: float = 1.2
 const FLT_CROUCH_SECONDS: float = 0.22
 const COL_FLASH: Color = Color(1.0, 0.8, 0.6)
 
@@ -39,6 +41,9 @@ var intRounds: int = 0
 var intBurst: int = 0
 var fltShotWait: float = 0.0
 var fltReload: float = 0.0
+## In the gunship, which moves it (GunshipRide): it looks and shoots out of its door, and doesn't walk. fltSeatYaw: the way out.
+var bolSeated: bool = false
+var fltSeatYaw: float = 0.0
 
 
 func setup_fighter(nodNewFight: Fight, nodNewNav: NavTiles, resNewFighter: FighterSettings, enmSide: HitBody.Party, nodLook: Node3D) -> void:
@@ -119,6 +124,9 @@ func _physics_process(fltDelta: float) -> void:
 	nodPose.scale.y = lerpf(1.0, HitBody.FLT_CROUCHED / HitBody.FLT_TALL, fltCrouch)
 	nodPose.rotation.x = fltFallen * fltFallen * PI * 0.5
 	nodPose.position.y = fltFallen * 0.16
+	if bolSeated:
+		_sit(fltDelta)
+		return
 	if nodBody.bolDown:
 		bolHasGoal = false
 		bolGoing = false
@@ -139,6 +147,24 @@ func _physics_process(fltDelta: float) -> void:
 		_idle(fltDelta)
 	_shoot(fltDelta)
 	super(fltDelta)
+
+
+func _sit(fltDelta: float) -> void:
+	bolCrouch = true
+	fltFace = fltSeatYaw
+	if not nodBody.bolDown:
+		fltLookWait -= fltDelta
+		if fltLookWait <= 0.0:
+			_look(FLT_LOOK_EVERY - fltLookWait)
+			fltLookWait = FLT_LOOK_EVERY
+		if bolAlert and bolSees:
+			var vc3Off: Vector3 = _flat(nodFoe.global_position)
+			var fltTurn: float = angle_difference(fltSeatYaw, atan2(-vc3Off.x, -vc3Off.z))
+			if absf(fltTurn) < FLT_SEAT_ARC:
+				fltFace = fltSeatYaw + fltTurn
+				_shoot(fltDelta)
+	fltHeading = lerp_angle(fltHeading, fltFace, 1.0 - exp(-9.0 * fltDelta))
+	rotation = Vector3(0.0, fltHeading, 0.0)
 
 
 ## Nobody to fight.
@@ -309,7 +335,7 @@ func _fire() -> void:
 	var nodWalks: WalkController = nodFoe.get_parent() as WalkController
 	if nodWalks != null:
 		fltOff += resFighter.fltAtRunner * clampf(nodWalks.fltSpeed / 6.0, 0.0, 1.0)
-	fltOff += resFighter.fltWalking * clampf(fltSpeed / fltRunSpeed, 0.0, 1.0) + fltPressed * 1.5
+	fltOff += resFighter.fltWalking * clampf(fltSpeed / fltRunSpeed, 0.0, 1.0) + fltPressed * 1.5 + nodFoe.fltHarder + nodBody.fltHarder * 0.5
 	var vc3At: Vector3 = nodFoe.chest() if nodFight.is_clear(vc3Eye, nodFoe.chest()) else nodFoe.eye()
 	var vc2Off: Vector2 = Vector2.from_angle(randf() * TAU) * sqrt(randf()) * tan(deg_to_rad(fltOff))
 	var vc3To: Vector3 = vc3Eye.direction_to(vc3At)

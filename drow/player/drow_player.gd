@@ -42,6 +42,8 @@ var fltFallen: float = 0.0
 var bolArmed: bool = true
 ## You can't walk now (busy at the computer, in a seat).
 var bolRooted: bool = false
+## In the gunship, which moves you (GunshipRide).
+var bolSeated: bool = false
 
 
 func _ready() -> void:
@@ -131,7 +133,7 @@ func _process(fltDelta: float) -> void:
 		bolCrouch = not bolCrouch
 	if nodBody.bolDown or (bolCrouch and Input.is_action_just_pressed("move_fast")):
 		bolCrouch = false
-	var bolLow: bool = bolCrouch or (bolInputEnabled and Input.is_action_pressed("drow_duck"))
+	var bolLow: bool = bolCrouch or bolSeated or (bolInputEnabled and Input.is_action_pressed("drow_duck"))
 	fltLow = move_toward(fltLow, 1.0 if bolLow else 0.0, fltDelta / FLT_CROUCH_SECONDS)
 	fltFallen = move_toward(fltFallen, 1.0 if nodBody.bolDown else 0.0, fltDelta * 2.5)
 	nodBody.set_high(lerpf(HitBody.FLT_TALL, HitBody.FLT_CROUCHED, fltLow))

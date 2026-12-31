@@ -6,8 +6,8 @@ extends Node3D
 ## city updates merge in cleanly. When BubbleCity's world.gd gains a new part of the city, add it to _make_city() too. For the desktop: the
 ## lighter picture for web and phones, and touch controls, are not set up here.
 ##
-## The city is built round a skyscraper near vc3Start (DrowStreamer finds it) with the Tower on top, and you start on its roof, in the middle of a
-## night that never ends; what happens there is TowerMission's. Keys: W A S D, mouse, Shift to run, Space to jump, C or Ctrl to crouch,
+## The city is built round a skyscraper near vc3Start (DrowStreamer finds it) with the Tower on top, and you come in on the gunship, in the middle
+## of a night that never ends; what happens there is TowerMission's. Keys: W A S D, mouse, Shift to run, Space to jump, C or Ctrl to crouch,
 ## left mouse to fire, right to aim, R to reload, E for the computer or a manhole, 1 2 3 for the team, Esc for the menu, F3 for the
 ## frame rate, F4 for where bots can walk, F to fly over the city and back.
 
@@ -57,6 +57,8 @@ var fltLampWait: float = 0.0
 ## The city is built and you have been sent to your street.
 var bolDeployed: bool = false
 var bolWantsMission: bool = false
+## Black until you sit in the gunship.
+var nodDark: ColorRect
 var fltOver: float = 0.0
 
 
@@ -214,6 +216,11 @@ func _make_ui() -> void:
 	var nodLayer: CanvasLayer = CanvasLayer.new()
 	_add(nodLayer, "Ui")
 	nodUi = nodLayer
+	nodDark = ColorRect.new()
+	nodDark.name = "Dark"
+	nodDark.color = Color.BLACK
+	nodDark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	nodDark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var nodCrosshair: Crosshair = Crosshair.new()
 	nodCrosshair.name = "Crosshair"
 	nodLayer.add_child(nodCrosshair)
@@ -231,6 +238,7 @@ func _make_ui() -> void:
 	nodFrames.name = "Frames"
 	nodFrames.setup(nodOrigin, nodStreamer, nodCamera, resCitySettings.intMasterSeed)
 	nodLayer.add_child(nodFrames)
+	nodLayer.add_child(nodDark)
 	nodPause = PauseMenu.new()
 	nodPause.name = "PauseMenu"
 	nodLayer.add_child(nodPause)
@@ -314,7 +322,6 @@ func _make_tower() -> bool:
 
 ## For another go: other rooms, other guards.
 func _drop_tower() -> void:
-	nodMission.clear()
 	for nodOld: Node in [nodView, nodMission, nodTower] as Array[Node]:
 		nodOld.queue_free()
 	nodTower.get_parent().remove_child(nodTower) # Its walls are gone at once.
@@ -336,10 +343,12 @@ func _is_ready() -> bool:
 			return false
 		bolDeployed = true
 		_deploy()
-	return not nodPlayer.bolWaiting
+	return nodMission.enmStage != TowerMission.Stage.WAITING
 
 
 func _process(fltDelta: float) -> void:
+	if nodMission != null:
+		nodMission.nodRide.bolHolds = not nodCover.bolIsCleared
 	_go_again(fltDelta)
 	_update_look()
 	_update_headlamp(fltDelta)
@@ -376,7 +385,7 @@ func _unhandled_input(evInput: InputEvent) -> void:
 		nodFrames.visible = not nodFrames.visible
 	elif evInput.is_action_pressed("drow_nav"):
 		nodNav.set_debug(not nodNav.bolDebug)
-	elif evInput.is_action_pressed("city_play"):
+	elif evInput.is_action_pressed("city_play") and not nodPlayer.bolSeated:
 		nodPlayer.toggle_play()
 	elif evInput.is_action_pressed("drow_ride") and nodPlayer.bolPlaying:
 		nodPlayer.toggle_ride()
@@ -410,6 +419,8 @@ func _to_start() -> void:
 	if not bolDeployed:
 		return
 	bolDeployed = false
+	nodDark.show()
+	nodMission.clear()
 	nodSquad.recall()
 	nodPlayer.nodBody.get_up(1.0)
 	nodPlayer.bolRooted = true
@@ -421,7 +432,7 @@ func _to_start() -> void:
 		nodStreamer.clear_all()
 
 
-## On the pad, looking at the way down.
+## On the pad first: the squad comes out where you stand, and then all are put in the gunship (TowerMission).
 func _deploy() -> void:
 	var vc3Pad: Vector3 = nodTower.pad().origin
 	var vc3To: Vector3 = nodTower.stairs_top(0) - vc3Pad
@@ -443,3 +454,4 @@ func _physics_process(_fltDelta: float) -> void:
 	if bolWantsMission and nodSquad.bolOut:
 		bolWantsMission = false
 		nodMission.begin()
+		nodDark.hide()

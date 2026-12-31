@@ -11,7 +11,7 @@ signal nav_ready
 const INT_GLASS_LAYER: int = 1 << 7
 ## The floors' own render layers, taken in turn, so that a floor's lamps don't light the next one through the slab.
 const ARR_RENDER_LAYERS: Array[int] = [1 << 10, 1 << 11]
-const FLT_LAMP_REACH: float = 8.5
+const FLT_LAMP_REACH: float = 10.0
 ## Lamps are lit this many floors away from the camera.
 const INT_LIT: int = 1
 
@@ -190,7 +190,8 @@ func _hang_lamps(objLevel: TowerPlan.Level, intLayer: int) -> void:
 		var nodLamp: OmniLight3D = OmniLight3D.new()
 		nodLamp.position = vc3At
 		nodLamp.light_color = objLevel.colLamp
-		nodLamp.light_energy = 1.6
+		nodLamp.light_energy = 4.0
+		nodLamp.omni_attenuation = 0.8
 		nodLamp.omni_range = FLT_LAMP_REACH
 		nodLamp.light_specular = 0.3
 		nodLamp.light_cull_mask = 1 | RifleModel.INT_RENDER_LAYER | intLayer
@@ -199,14 +200,14 @@ func _hang_lamps(objLevel: TowerPlan.Level, intLayer: int) -> void:
 
 func _make_looks() -> void:
 	arrLooks.resize(TowerPlan.Look.size())
-	arrLooks[TowerPlan.Look.FLOOR] = _look(Color(0.11, 0.11, 0.14), 0.28, 0.1)
-	arrLooks[TowerPlan.Look.WALL] = _look(Color(0.34, 0.35, 0.4), 0.8)
-	arrLooks[TowerPlan.Look.DARK] = _look(Color(0.09, 0.09, 0.12), 0.55, 0.3)
+	arrLooks[TowerPlan.Look.FLOOR] = _look(Color(0.2, 0.2, 0.24), 0.35, 0.1)
+	arrLooks[TowerPlan.Look.WALL] = _look(Color(0.48, 0.49, 0.55), 0.8)
+	arrLooks[TowerPlan.Look.DARK] = _look(Color(0.16, 0.16, 0.2), 0.55, 0.3)
 	arrLooks[TowerPlan.Look.METAL] = _look(Color(0.27, 0.29, 0.33), 0.45, 0.6)
 	arrLooks[TowerPlan.Look.WOOD] = _look(Color(0.24, 0.15, 0.1), 0.5)
 	arrLooks[TowerPlan.Look.PLANT] = _look(Color(0.1, 0.26, 0.16), 0.9)
-	arrLooks[TowerPlan.Look.CEILING] = _look(Color(0.2, 0.2, 0.24), 0.9)
-	arrLooks[TowerPlan.Look.PAD] = _look(Color(0.17, 0.17, 0.19), 0.8)
+	arrLooks[TowerPlan.Look.CEILING] = _look(Color(0.42, 0.42, 0.47), 0.9)
+	arrLooks[TowerPlan.Look.PAD] = _look(Color(0.26, 0.26, 0.29), 0.8)
 	arrLooks[TowerPlan.Look.LAMP] = _glow(Color(0.85, 0.92, 1.0), 2.2)
 	arrLooks[TowerPlan.Look.TRIM] = _glow(Color(0.1, 0.75, 1.0), 2.0)
 	arrLooks[TowerPlan.Look.ALARM] = _glow(Color(1.0, 0.16, 0.1), 2.5)

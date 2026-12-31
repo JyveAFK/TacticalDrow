@@ -102,6 +102,26 @@ def done():
     save("done", out, 0.4)
 
 
+def rotor():
+    """The gunship: 12 beats of its blades and the engine's whine, as long as the whole turns, so that it loops."""
+    beats, every = 12, 0.0875
+    n = int(beats * every * RATE)
+    t = np.arange(n) / RATE
+    into = (t % every) / every
+    beat = np.exp(-into * 5.0) * np.minimum(1, into * 25)
+    rush = noise(n / RATE + 0.01, 80, 900)[:n]
+    k = int(0.05 * RATE)
+    ramp = np.linspace(0, 1, k)
+    rush[:k] = rush[:k] * ramp + rush[-k:] * (1 - ramp)
+    whine = sum(np.sin(2 * np.pi * round(f * n / RATE) / (n / RATE) * t) * a for f, a in ((410, 0.06), (823, 0.04), (1650, 0.02)))
+    sound = np.tanh(rush * (0.25 + 1.6 * beat) + np.sin(2 * np.pi * round(46 * n / RATE) / (n / RATE) * t) * beat * 0.9 + whine)
+    with wave.open(os.path.join(OUT, "rotor.wav"), "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(RATE)
+        out.writeframes((sound / np.max(np.abs(sound)) * 0.6 * 32767).astype("<i2").tobytes())
+
+
 os.makedirs(OUT, exist_ok=True)
 rifle()
 impact()
@@ -110,3 +130,4 @@ lift()
 hurt()
 alarm()
 done()
+rotor()

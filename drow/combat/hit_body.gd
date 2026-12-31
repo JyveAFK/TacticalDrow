@@ -24,6 +24,8 @@ var fltRestores: float = 0.0
 var bolDown: bool = false
 ## Not in the world now (you, flying over the city): nobody looks for them.
 var bolAbsent: bool = false
+## Shots at them go this much wider, degrees (in the gunship).
+var fltHarder: float = 0.0
 var fltSinceHurt: float = 100.0
 ## How far somebody is with getting them up, 0 to 1.
 var fltHelped: float = 0.0
