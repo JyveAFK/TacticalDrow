@@ -22,7 +22,7 @@ extends Node3D
 ##      func(x: float, z: float) -> float. Otherwise rays find the ground on intGroundMask.
 ##   4. Passengers: put them at seat_transform(i) each frame while it flies. They face out of the doors.
 ##   5. The door gun: aim_at(), then set bolTrigger. It needs half a second to spin up, and overheats after
-##      twelve seconds of firing. Rounds hit on intShotMask and call take_damage(amount, position, direction,
+##      twelve seconds of firing. Hot, it steams (bolSteam) and its rounds go wider (fltHotSpreadDeg, spread_deg()). Rounds hit on intShotMask and call take_damage(amount, position, direction,
 ##      source) on the collider or its first parent with that method. For your own bullets turn bolOwnRounds
 ##      off and use the signal round_fired.
 ##      With bolPlayerControlled you sit in it: it makes the view and reads the keys below.
@@ -172,6 +172,12 @@ const FLT_CABIN_FLOOR: float = 0.6
 @export var fltCoolSeconds: float = 5.0
 ## Overheated, it fires again once its heat (0 to 1) is down to this.
 @export_range(0.0, 1.0) var fltResumeHeat: float = 0.35
+## Hotter than this it steams, and its rounds go wider and wider.
+@export_range(0.0, 0.99) var fltHotFrom: float = 0.4
+## How much wider they go when it is about to overheat, degrees (0: heat doesn't touch the aim).
+@export var fltHotSpreadDeg: float = 1.6
+## Steam from the barrel while it is hot.
+@export var bolSteam: bool = true
 ## How far it swings either side of straight out, down and up, degrees.
 @export var vc3GunArcDeg: Vector3 = Vector3(80.0, 80.0, 25.0)
 ## Its rounds are rays that call take_damage(). Off: only the signal round_fired.
@@ -271,6 +277,8 @@ var _nodMainBlades: Node3D
 var _nodTailBlades: Node3D
 var _nodHull: Hull
 var _nodSmoke: CPUParticles3D
+## The steam at each gun's muzzle.
+var _dicSteam: Dictionary[String, CPUParticles3D] = {}
 
 
 ## The body others hit; hands the hits on.
@@ -823,10 +831,31 @@ func _work_gun(fltDelta: float) -> void:
 		bolFiring = false
 
 
+## How hot it is of what matters: 0 up to fltHotFrom, 1 about to overheat. Overheated it stays above 0 until it fires again.
+func hot_share() -> float:
+	var fltHot: float = clampf(inverse_lerp(fltHotFrom, 1.0, fltHeat), 0.0, 1.0)
+	return maxf(fltHot, 0.25) if bolOverheated else fltHot
+
+
+## How far off the middle a round can go now, degrees.
+func spread_deg() -> float:
+	return fltSpreadDeg + fltHotSpreadDeg * hot_share()
+
+
+## Thin at first, thick when it is about to overheat and while it can't fire.
+func _update_steam() -> void:
+	for strDoor: String in _dicSteam:
+		var nodSteam: CPUParticles3D = _dicSteam[strDoor]
+		var fltThick: float = hot_share() if strDoor == strSide and not is_down() else 0.0
+		nodSteam.emitting = fltThick > 0.0
+		if nodSteam.emitting:
+			nodSteam.color.a = lerpf(0.02, 0.15, 1.0 if bolOverheated else fltThick)
+
+
 func _fire_round() -> void:
 	var vc3Muzzle: Vector3 = muzzle()
 	var basGun: Basis = _dicGuns[strSide].global_transform.basis.orthonormalized()
-	var fltOff: float = deg_to_rad(fltSpreadDeg) * sqrt(randf())
+	var fltOff: float = deg_to_rad(spread_deg()) * sqrt(randf())
 	var vc3Way: Vector3 = (basGun * (Basis(Vector3.BACK, randf() * TAU) * Basis(Vector3.RIGHT, fltOff)) * Vector3.FORWARD).normalized()
 	round_fired.emit(vc3Muzzle, vc3Way)
 	if not bolOwnRounds:
@@ -879,6 +908,7 @@ func _process(fltDelta: float) -> void:
 		_nodMainBlades.rotate_object_local(Vector3.UP, fltDelta * 28.0 * fltRotor)
 	if _nodTailBlades != null:
 		_nodTailBlades.rotate_object_local(Vector3.RIGHT, fltDelta * 40.0 * fltRotor)
+	_update_steam()
 	# Flying on, the pilot's look comes back to straight ahead once the mouse rests.
 	_fltStill += fltDelta
 	if _fltStill > 1.5 and vc3Velocity.length() > 5.0:
@@ -1061,6 +1091,59 @@ func _make_guns() -> void:
 		nodMuzzle.position = Vector3(0.0, 0.03, -1.15)
 		nodGun.add_child(nodMuzzle)
 		_dicGuns[strDoor] = nodGun
+		if bolSteam:
+			_dicSteam[strDoor] = _make_steam(nodMuzzle)
+
+
+func _make_steam(nodMuzzle: Node3D) -> CPUParticles3D:
+	var nodSteam: CPUParticles3D = CPUParticles3D.new()
+	nodSteam.name = "Steam"
+	nodSteam.emitting = false
+	nodSteam.amount = 48
+	nodSteam.lifetime = 0.9
+	# It stays with the barrel however fast it flies, and drifts off to the side, out of the gunner's aim.
+	nodSteam.local_coords = true
+	nodSteam.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	nodSteam.emission_box_extents = Vector3(0.02, 0.02, 0.2)
+	nodSteam.position = Vector3(0.0, 0.03, 0.2)
+	nodSteam.direction = Vector3(1.0, 0.3, 0.0)
+	nodSteam.spread = 16.0
+	nodSteam.gravity = Vector3(0.9, 0.1, 0.0)
+	nodSteam.initial_velocity_min = 0.25
+	nodSteam.initial_velocity_max = 0.6
+	nodSteam.scale_amount_min = 0.7
+	nodSteam.scale_amount_max = 1.3
+	# Each puff grows and fades.
+	var crvGrows: Curve = Curve.new()
+	crvGrows.add_point(Vector2(0.0, 0.25))
+	crvGrows.add_point(Vector2(1.0, 1.0))
+	nodSteam.scale_amount_curve = crvGrows
+	var resFade: Gradient = Gradient.new()
+	resFade.colors = PackedColorArray([Color.WHITE, Color(1.0, 1.0, 1.0, 0.0)])
+	nodSteam.color_ramp = resFade
+	nodSteam.color = Color(0.85, 0.88, 0.95, 0.1)
+	var resSoft: Gradient = Gradient.new()
+	resSoft.colors = PackedColorArray([Color.WHITE, Color(1.0, 1.0, 1.0, 0.0)])
+	var texPuff: GradientTexture2D = GradientTexture2D.new()
+	texPuff.width = 64
+	texPuff.height = 64
+	texPuff.gradient = resSoft
+	texPuff.fill = GradientTexture2D.FILL_RADIAL
+	texPuff.fill_from = Vector2(0.5, 0.5)
+	texPuff.fill_to = Vector2(1.0, 0.5)
+	var matSteam: StandardMaterial3D = StandardMaterial3D.new()
+	matSteam.albedo_texture = texPuff
+	matSteam.vertex_color_use_as_albedo = true
+	matSteam.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	matSteam.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	matSteam.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	var mshPuff: QuadMesh = QuadMesh.new()
+	mshPuff.size = Vector2(0.34, 0.34)
+	mshPuff.material = matSteam
+	nodSteam.mesh = mshPuff
+	nodSteam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	nodMuzzle.add_child(nodSteam)
+	return nodSteam
 
 
 func _make_hull() -> void:

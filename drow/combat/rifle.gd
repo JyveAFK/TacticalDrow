@@ -27,6 +27,8 @@ var nodBody: HitBody
 var bolReady: bool = false
 ## You are at a gun that is not this one: the crosshair stays, for it.
 var bolMounted: bool = false
+## How far off the middle that gun's shots can go, degrees.
+var fltMountedSpread: float = 0.0
 var intRounds: int = 0
 var fltReload: float = 0.0
 ## From the hip (0) to aiming (1).
@@ -86,6 +88,8 @@ func is_reloading() -> bool:
 
 ## How far off the middle a shot can go now, degrees.
 func spread() -> float:
+	if bolMounted:
+		return fltMountedSpread
 	var fltMoves: float = clampf(nodWalker.fltSpeed / nodWalker.fltRunSpeed, 0.0, 1.0) if nodWalker != null else 0.0
 	return lerpf(resSettings.fltHip, resSettings.fltAimed, fltAim) + (fltMoves * resSettings.fltMoving + fltBloom) * lerpf(1.0, 0.35, fltAim)
 

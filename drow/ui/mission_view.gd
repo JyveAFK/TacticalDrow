@@ -9,6 +9,10 @@ const COL_BAD: Color = Color(1.0, 0.25, 0.25)
 const COL_WAY: Color = Color(1.0, 0.8, 0.3)
 const FLT_BAR: float = 190.0
 const FLT_MARGIN: float = 24.0
+const COL_HOT: Color = Color(1.0, 0.45, 0.1)
+## The door gun's heat, under the crosshair: how far under the middle, and how big.
+const FLT_HEAT_UNDER: float = 62.0
+const VC2_HEAT: Vector2 = Vector2(170.0, 9.0)
 ## A hit shows for this long, seconds.
 const FLT_HIT: float = 1.4
 const ARR_ORDERS: Array[String] = ["Staying close", "Holding", "Attacking"]
@@ -155,7 +159,7 @@ func _draw_busy() -> void:
 	draw_rect(Rect2(vc2At.x - 130.0, vc2At.y + 22.0, 260.0 * clampf(fltShare, 0.0, 1.0), 8.0), COL_GOOD)
 
 
-## In the gunship: the keys, and how hot the gun is or how much the gunship can still take. Outside: how to call it, or get in.
+## In the gunship: the keys, and how hot the gun is (_draw_heat) or how much the gunship can still take. Outside: how to call it, or get in.
 func _draw_ride() -> void:
 	var nodRide: GunshipRide = nodMission.nodRide
 	var vc2At: Vector2 = Vector2(size.x * 0.5, size.y - 40.0)
@@ -174,24 +178,45 @@ func _draw_ride() -> void:
 	var nodShip: HelicopterController = nodRide.nodShip
 	var strLand: String = "%s  land on the roof" % GameSettings.prompt_text("helicopter_land")
 	var strKeys: String = ""
-	var fltShare: float = nodShip.fltHeat
-	var colBar: Color = COL_BAD if nodShip.bolOverheated else COL_WAY
-	var strBar: String = "Too hot" if nodShip.bolOverheated else "Heat"
 	if nodRide.is_pilot():
 		strKeys = "%s  to the gun     %s  view     %s     W S A D  fly     Q E  sideways     Space C  up, down" % [GameSettings.prompt_text("helicopter_seat"), GameSettings.prompt_text("helicopter_view"), strLand]
-		fltShare = clampf(nodShip.fltHealth / nodShip.fltMaxHealth, 0.0, 1.0)
-		colBar = COL_GOOD if fltShare > 0.35 else COL_BAD
-		strBar = "Gunship"
+		_draw_ship_health(clampf(nodShip.fltHealth / nodShip.fltMaxHealth, 0.0, 1.0))
 	else:
 		strKeys = "%s  other door     %s" % [GameSettings.prompt_text("helicopter_swap_side"), strLand]
 		if not nodShip.bolAutopilotOnly:
 			strKeys = "%s  fly it yourself     %s" % [GameSettings.prompt_text("helicopter_seat"), strKeys]
+		_draw_heat(nodShip)
 	_words(strKeys, vc2At, 15, Ui.COL_TEXT)
+
+
+## Right under the crosshair, where you look: the bar fills as the gun heats up, from yellow to red, with a mark where it starts to steam and shoot
+## wider. Overheated, it says so and empties; it fires again at the other mark. Gone while the gun is cold.
+func _draw_heat(nodShip: HelicopterController) -> void:
+	if nodShip.fltHeat < 0.02:
+		return
+	var bolHot: bool = nodShip.bolOverheated
+	var vc2Bar: Vector2 = size * 0.5 + Vector2(-VC2_HEAT.x * 0.5, FLT_HEAT_UNDER)
+	var colBar: Color = COL_WAY.lerp(COL_HOT, minf(nodShip.hot_share() * 2.0, 1.0)).lerp(COL_BAD, maxf(nodShip.hot_share() * 2.0 - 1.0, 0.0))
+	if bolHot:
+		colBar = COL_BAD
+	draw_rect(Rect2(vc2Bar, VC2_HEAT).grow(3.0), COL_BACK)
+	draw_rect(Rect2(vc2Bar, VC2_HEAT), Color(1.0, 1.0, 1.0, 0.14))
+	draw_rect(Rect2(vc2Bar, Vector2(VC2_HEAT.x * nodShip.fltHeat, VC2_HEAT.y)), colBar)
+	var fltMark: float = vc2Bar.x + VC2_HEAT.x * (nodShip.fltResumeHeat if bolHot else nodShip.fltHotFrom)
+	draw_line(Vector2(fltMark, vc2Bar.y - 3.0), Vector2(fltMark, vc2Bar.y + VC2_HEAT.y + 3.0), Color.WHITE, 2.0)
+	if bolHot:
+		_words("OVERHEATED", vc2Bar + Vector2(VC2_HEAT.x * 0.5, VC2_HEAT.y + 24.0), 20, Ui.COL_TEXT)
+	elif nodShip.hot_share() > 0.5:
+		_words("Running hot", vc2Bar + Vector2(VC2_HEAT.x * 0.5, VC2_HEAT.y + 22.0), 15, Ui.COL_TEXT)
+
+
+## What the gunship can still take, at the bottom right.
+func _draw_ship_health(fltShare: float) -> void:
 	var vc2Bar: Vector2 = Vector2(size.x - FLT_MARGIN - FLT_BAR, size.y - FLT_MARGIN - 14.0)
 	draw_rect(Rect2(vc2Bar - Vector2(14.0, 30.0), Vector2(FLT_BAR + 28.0, 56.0)), COL_BACK)
-	draw_string(resFont, vc2Bar - Vector2(0.0, 10.0), strBar, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 14, Ui.COL_TEXT)
+	draw_string(resFont, vc2Bar - Vector2(0.0, 10.0), "Gunship", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 14, Ui.COL_TEXT)
 	draw_rect(Rect2(vc2Bar, Vector2(FLT_BAR, 12.0)), Color(1.0, 1.0, 1.0, 0.14))
-	draw_rect(Rect2(vc2Bar, Vector2(FLT_BAR * fltShare, 12.0)), colBar)
+	draw_rect(Rect2(vc2Bar, Vector2(FLT_BAR * fltShare, 12.0)), COL_GOOD if fltShare > 0.35 else COL_BAD)
 
 
 func _draw_team() -> void:
