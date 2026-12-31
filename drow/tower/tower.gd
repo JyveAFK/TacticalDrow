@@ -117,6 +117,9 @@ func random_spot(intLevel: int) -> Vector3:
 
 
 func _process(fltDelta: float) -> void:
+	if not bolNavReady and nodRegion != null and _is_on_map():
+		bolNavReady = true
+		nav_ready.emit()
 	fltWait -= fltDelta
 	if fltWait > 0.0:
 		return
@@ -124,6 +127,11 @@ func _process(fltDelta: float) -> void:
 	var intHere: int = level_of(nodCamera.global_position)
 	for intLevel: int in range(arrLamps.size()):
 		arrLamps[intLevel].visible = intHere < 0 or absi(intLevel - intHere) <= INT_LIT
+
+
+## Godot takes a baked floor into its map in the background, some frames later. Asks for this tower's own: one just taken down may still be on it.
+func _is_on_map() -> bool:
+	return NavigationServer3D.map_get_closest_point_owner(get_world_3d().navigation_map, pad().origin) == nodRegion.get_rid()
 
 
 # ---------------------------------------------------------------- making
@@ -271,5 +279,3 @@ func _on_baked(resMesh: NavigationMesh) -> void:
 	add_child(nodRegion)
 	var vc3Half: Vector3 = Vector3(TowerPlan.FLT_LONG * 0.5 + 0.5, 0.0, TowerPlan.FLT_DEEP * 0.5 + 0.5)
 	nodNav.add_place(nodRegion, AABB(Vector3(-vc3Half.x, TowerPlan.FLT_FOOT - 1.0, -vc3Half.z), Vector3(vc3Half.x * 2.0, objPlan.top() - TowerPlan.FLT_FOOT + 9.0, vc3Half.z * 2.0)))
-	bolNavReady = true
-	nav_ready.emit()

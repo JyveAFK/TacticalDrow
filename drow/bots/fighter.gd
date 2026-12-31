@@ -14,6 +14,8 @@ const COL_FLASH: Color = Color(1.0, 0.8, 0.6)
 var resFighter: FighterSettings
 var nodBody: HitBody
 var nodCombat: Combat
+## The animated person, or null with FighterSettings.bolBoxes: then nodPose is the part of the boxes that bends and falls over.
+var nodPerson: PersonAnimator
 var nodPose: Node3D
 var intBulletMask: int = 0
 ## Knows there is a fight: looks for them, and shoots.
@@ -53,12 +55,18 @@ func setup_fighter(nodNewFight: Fight, nodNewNav: NavTiles, resNewFighter: Fight
 	fltWalkSpeed = resFighter.fltWalk
 	fltRunSpeed = resFighter.fltRun
 	intBulletMask = Combat.INT_GUARD_MASK if enmSide == HitBody.Party.GUARDS else Combat.INT_SHOT_MASK
-	nodPose = nodLook.get_node("Pose") as Node3D
+	nodPerson = nodLook as PersonAnimator
+	if nodPerson != null:
+		nodPerson.intGroundMask = collision_mask
+	else:
+		nodPose = nodLook.get_node("Pose") as Node3D
 	nodBody = HitBody.new()
 	nodBody.setup(enmSide, resFighter.fltHealth, resFighter.fltRestores)
 	add_child(nodBody)
 	nodBody.hurt.connect(_on_hurt)
 	nodBody.downed.connect(_on_downed)
+	if nodPerson != null:
+		nodBody.up_again.connect(nodPerson.rise)
 	intRounds = resFighter.resRifle.intMagazine
 	fltLookWait = randf() * FLT_LOOK_EVERY
 
@@ -103,12 +111,16 @@ func alarm() -> void:
 
 
 func _on_hurt(objHit: ShotHit) -> void:
+	if nodPerson != null and not nodBody.bolDown:
+		nodPerson.hurt(objHit.vc3Way)
 	keep_down(0.35)
 	if objHit.nodBy != null and not nodBody.bolDown:
 		hear(objHit.nodBy, objHit.nodBy.eye())
 
 
-func _on_downed(_objHit: ShotHit) -> void:
+func _on_downed(objHit: ShotHit) -> void:
+	if nodPerson != null:
+		nodPerson.fall(objHit.vc3Way)
 	bolHasGoal = false
 	drop_cover()
 	nodFoe = null
@@ -121,13 +133,16 @@ func _physics_process(fltDelta: float) -> void:
 	fltFallen = move_toward(fltFallen, 1.0 if nodBody.bolDown else 0.0, fltDelta * 3.5)
 	fltCrouch = move_toward(fltCrouch, 1.0 if bolCrouch and not nodBody.bolDown else 0.0, fltDelta / FLT_CROUCH_SECONDS)
 	nodBody.set_high(lerpf(HitBody.FLT_TALL, HitBody.FLT_CROUCHED, fltCrouch))
-	nodPose.scale.y = lerpf(1.0, HitBody.FLT_CROUCHED / HitBody.FLT_TALL, fltCrouch)
-	nodPose.rotation.x = fltFallen * fltFallen * PI * 0.5
-	nodPose.position.y = fltFallen * 0.16
+	if nodPerson != null:
+		_show()
+	else:
+		nodPose.scale.y = lerpf(1.0, HitBody.FLT_CROUCHED / HitBody.FLT_TALL, fltCrouch)
+		nodPose.rotation.x = fltFallen * fltFallen * PI * 0.5
+		nodPose.position.y = fltFallen * 0.16
 	if bolSeated:
 		_sit(fltDelta)
 		return
-	if nodBody.bolDown:
+	if nodBody.bolDown or (nodPerson != null and nodPerson.is_rising()): # On their feet first, then on.
 		bolHasGoal = false
 		bolGoing = false
 		bolAims = false
@@ -147,6 +162,20 @@ func _physics_process(fltDelta: float) -> void:
 		_idle(fltDelta)
 	_shoot(fltDelta)
 	super(fltDelta)
+
+
+## Tells the animated person what they do.
+func _show() -> void:
+	nodPerson.vc3Speed = velocity
+	nodPerson.bolOnFloor = is_on_floor()
+	nodPerson.bolSits = bolSeated
+	nodPerson.bolCrouch = bolCrouch and not bolSeated
+	nodPerson.fltHelped = nodBody.fltHelped
+	nodPerson.fltReload = 1.0 - fltReload / resFighter.resRifle.fltReloadSeconds if fltReload > 0.0 else -1.0
+	nodPerson.bolReady = bolAlert
+	nodPerson.bolAim = bolAlert and nodFoe != null and (bolSees or bolAims)
+	if nodPerson.bolAim:
+		nodPerson.vc3Aim = nodFoe.chest() if bolSees else nodFight.last_seen(nodBody.enmSide, nodFoe) + Vector3.UP * 1.3
 
 
 func _sit(fltDelta: float) -> void:
@@ -336,6 +365,8 @@ func _shoot(fltDelta: float) -> void:
 		return
 	if absf(angle_difference(fltHeading, fltFace)) > FLT_FACING or bolRun and vc3Move.length() > 0.5:
 		return
+	if nodPerson != null and nodPerson.is_signing(): # One hand on the rifle.
+		return
 	if intBurst <= 0:
 		intBurst = randi_range(resFighter.intBurstLeast, resFighter.intBurstMost)
 	_fire()
@@ -357,6 +388,10 @@ func _fire() -> void:
 	var basAim: Basis = Basis.looking_at(vc3To) if absf(vc3To.y) < 0.99 else Basis.IDENTITY
 	var vc3Way: Vector3 = (basAim * Vector3(vc2Off.x, vc2Off.y, -1.0)).normalized()
 	var vc3Muzzle: Vector3 = global_position + Vector3.UP * (nodBody.fltHigh - 0.45) + global_basis * Vector3(0.1, 0.0, -0.95)
+	if nodPerson != null:
+		if nodPerson.is_fresh():
+			vc3Muzzle = nodPerson.muzzle()
+		nodPerson.fire()
 	var arrSkip: Array[RID] = []
 	nodCombat.shoot(vc3Eye, vc3Way, vc3Muzzle, resFighter.resRifle, arrSkip, intBulletMask, nodBody)
 	nodCombat.bang(vc3Muzzle, COL_FLASH.lerp(resFighter.resRifle.colTracer, 0.5), 1.0 if nodBody.enmSide == HitBody.Party.TEAM else 0.82)

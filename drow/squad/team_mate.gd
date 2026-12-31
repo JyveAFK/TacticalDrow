@@ -29,7 +29,20 @@ var bolKneels: bool = false
 
 func setup_mate(nodNewSquad: Squad, nodNewFight: Fight, nodNewNav: NavTiles, colLine: Color) -> void:
 	nodSquad = nodNewSquad
-	setup_fighter(nodNewFight, nodNewNav, load("res://drow/squad/mate.tres") as FighterSettings, HitBody.Party.TEAM, PersonModel.drow(colLine))
+	var resMate: FighterSettings = load("res://drow/squad/mate.tres") as FighterSettings
+	setup_fighter(nodNewFight, nodNewNav, resMate, HitBody.Party.TEAM, PersonModel.drow(colLine) if resMate.bolBoxes else PersonModel.animated(false, colLine))
+
+
+func _show() -> void:
+	super()
+	nodPerson.bolHelps = nodHelps != null and global_position.distance_to(nodHelps.global_position) < Squad.FLT_HELP_NEAR
+	if nodPerson.bolHelps:
+		nodPerson.vc3Helps = nodHelps.global_position
+
+
+## Whether it has a hand free for a signal.
+func can_sign() -> bool:
+	return nodPerson != null and not nodBody.bolDown and not nodPerson.is_rising() and nodHelps == null and fltReload <= 0.0
 
 
 func shift(vc3Offset: Vector3) -> void:

@@ -1,7 +1,8 @@
 class_name PersonModel
 extends RefCounted
-## The placeholder people, built from boxes, with a rifle in both hands: a dark elf of your team (drow: grey-violet skin, white hair, long ears, dark
-## armour with lines that glow in colLine) and a corporate guard (guard: pale armour, closed helmet, orange visor). The feet are at the origin and
+## How people look. animated(): with a skeleton and moved by PersonAnimator: your own model where you have one, or else the Mannequin.
+##
+## drow() and guard() are the first placeholders, for FighterSettings.bolBoxes: built from boxes, with a rifle in both hands. The feet are at the origin and
 ## they face -z. WalkController swings LegL and LegR. What bends and falls over is the node "Pose" inside (Fighter).
 
 const COL_SKIN: Color = Color(0.3, 0.26, 0.4)
@@ -11,6 +12,30 @@ const COL_CLOTH: Color = Color(0.17, 0.14, 0.23)
 const COL_GUARD: Color = Color(0.5, 0.53, 0.58)
 const COL_GUARD_CLOTH: Color = Color(0.12, 0.14, 0.18)
 const COL_VISOR: Color = Color(1.0, 0.42, 0.08)
+
+## Your own models, for ModelOverride: user_models/scenes/people/team.glb and guard.glb (or .tscn), or picked in the Models dock.
+const STR_TEAM_ID: String = "people/team"
+const STR_GUARD_ID: String = "people/guard"
+
+static var _bolWarned: bool = false
+
+
+## colLine: what glows on the mannequin's armour, for one of the team.
+static func animated(bolGuard: bool, colLine: Color = Color.WHITE) -> PersonAnimator:
+	var strId: String = STR_GUARD_ID if bolGuard else STR_TEAM_ID
+	var nodOut: PersonAnimator = PersonAnimator.new()
+	nodOut.name = "Person"
+	nodOut.bolOnBack = not bolGuard
+	var nodOwn: Node3D = ModelOverride.instantiate_override(strId)
+	if nodOwn != null:
+		if nodOut.setup(nodOwn, RifleModel.make(1)):
+			return nodOut
+		nodOwn.free()
+		if not _bolWarned:
+			_bolWarned = true
+			push_warning("%s has no skeleton with humanoid bones (hips, head, arms, hands, legs and feet), so the mannequin is shown." % strId)
+	nodOut.setup(Mannequin.make(bolGuard, colLine), RifleModel.make(1))
+	return nodOut
 
 
 static func drow(colLine: Color) -> Node3D:

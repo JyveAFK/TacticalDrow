@@ -16,7 +16,8 @@ var bolHunts: bool = false
 func setup_guard(nodNewTower: Tower, intNewLevel: int, nodNewFight: Fight, nodNewNav: NavTiles) -> void:
 	nodTower = nodNewTower
 	intLevel = intNewLevel
-	setup_fighter(nodNewFight, nodNewNav, load("res://drow/guards/guard.tres") as FighterSettings, HitBody.Party.GUARDS, PersonModel.guard())
+	var resGuard: FighterSettings = load("res://drow/guards/guard.tres") as FighterSettings
+	setup_fighter(nodNewFight, nodNewNav, resGuard, HitBody.Party.GUARDS, PersonModel.guard() if resGuard.bolBoxes else PersonModel.animated(true))
 	fltIdle = randf_range(1.0, 8.0)
 
 

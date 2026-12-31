@@ -18,6 +18,13 @@ const DIC_KEYS: Dictionary[String, Array] = {
 	"drow_attack": [Order.ATTACK, Order.FALL_BACK],
 }
 
+## The hand signal one of them gives for each, and how soon, seconds.
+const DIC_SIGNS: Dictionary[Order, PersonAnimator.Sign] = {
+	Order.FOLLOW: PersonAnimator.Sign.FOLLOW, Order.COVER: PersonAnimator.Sign.COVER, Order.CLOSE: PersonAnimator.Sign.CLOSE,
+	Order.HOLD: PersonAnimator.Sign.HOLD, Order.ATTACK: PersonAnimator.Sign.ATTACK, Order.FALL_BACK: PersonAnimator.Sign.FALL_BACK,
+}
+const FLT_ANSWERS: float = 0.25
+
 const INT_MATES: int = 3
 const ARR_NAMES: Array[String] = ["Vhaeris", "Szael", "Ilphrin"]
 ## Where each keeps to: to the right and behind, metres.
@@ -198,7 +205,27 @@ func _unhandled_input(evInput: InputEvent) -> void:
 		if evInput.is_action_pressed(strAction):
 			var enmNew: Order = DIC_KEYS[strAction][1 if enmOrder == DIC_KEYS[strAction][0] else 0]
 			order(enmNew, pointed_at() if enmNew in [Order.HOLD, Order.ATTACK] else Vector3.INF)
+			answer(enmNew)
 			return
+
+
+## One of them passes your order on with a hand signal: whoever you see best, rather one who isn't shooting.
+func answer(enmNew: Order) -> TeamMate:
+	var vc3Eye: Vector3 = nodPlayer.nodCamera.global_position
+	var vc3Ahead: Vector3 = -nodPlayer.nodCamera.global_basis.z
+	var nodBest: TeamMate = null
+	var fltBest: float = INF
+	for nodMate: TeamMate in arrMates:
+		if not nodMate.can_sign():
+			continue
+		var vc3Off: Vector3 = nodMate.nodBody.eye() - vc3Eye
+		var fltCost: float = vc3Off.length() + vc3Off.angle_to(vc3Ahead) * 12.0 + (15.0 if nodMate.bolAlert and nodMate.bolSees else 0.0)
+		if fltCost < fltBest:
+			fltBest = fltCost
+			nodBest = nodMate
+	if nodBest != null:
+		nodBest.nodPerson.signal_with(DIC_SIGNS[enmNew], vc3Eye, FLT_ANSWERS)
+	return nodBest
 
 
 ## Whether the order keeps them with you, wherever you go.

@@ -35,6 +35,11 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
 - **Order keys** (2026-12-31): six orders on three keys, each key's second one by pressing it again; the team panel shows which is on. New: sticking
   close, falling back. Run in Godot 4.8 in the cloud: every order from its key, falling back in fights on most floors, a whole mission by twos and one
   sticking close. The panel looked at in a picture. Not tested: how it feels in a fight, the D-pad.
+- **Animated people** (2026-12-31): the team and the guards have a skeleton and move like people: they walk, run, sidestep, go backwards and turn with feet
+  that stay where they are put, kneel, aim up and down, reload with a magazine in the hand, flinch, fall, get each other up and sit in the gunship's door.
+  One of the team passes each order on with a hand signal. No recorded clips: it is all worked out in code. Your own models take the mannequins' place (see "Your own
+  characters"). Run in Godot 4.8 in the cloud: every movement checked for sliding feet, hands off the rifle and jumps, and looked at in pictures; whole missions
+  played in two towers. Not tested: the frame rate on a real machine, a bought or downloaded character.
 - Next: 5 more kinds of mission and the way in and out made richer, 6 a city that reacts, 7 breadth.
 
 Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run, Space jump, C crouch (Ctrl while held), E the computer or a manhole,
@@ -52,6 +57,19 @@ godot --headless --path . --fixed-fps 60 res://drow/test/check_mission.tscn
 It takes about a minute and must end in "ALL GOOD". Run it before every pull request, with `tools/check_warnings.gd`, and with `drow/tools/check_overlaps.gd`
 after changing the Tower. `-- seed=5` plays another tower; the start of `drow/test/check_mission.gd` says what is checked. To watch it play, open the scene and
 press F6. A milestone that adds something to the mission adds its part to this check.
+
+The people's movements have a check of their own, half a minute: `godot --headless --path . --fixed-fps 60 res://drow/test/people.tscn -- --check`.
+Opened in the editor (F6), the same scene shows all they do side by side, on your own models too.
+
+## Your own characters
+
+Save them as `user_models/scenes/people/team.glb` and `user_models/scenes/people/guard.glb` in the project's folder (or `.tscn`; or pick any file for `people/team` and
+`people/guard` in the Models dock, with a material if you like). Git ignores `user_models/`, so they never go to GitHub. Without one, the mannequin is shown.
+
+- They need a humanoid skeleton with the bone names of Mixamo, Unreal, Blender or Godot. No animations: their own are switched off.
+- Any size, facing either way, in a T or an A pose. One that is far from 1.8 m tall is made that tall. No more than 4 bones for each vertex; `.glb` rather than `.fbx`.
+- They hold the game's rifle, so a rifle that is part of the model has to go. Where the hands go on it are the `VC3_` numbers at the top of `people/person_animator.gd`.
+- To compare with the first placeholders: `bolBoxes` in `squad/mate.tres` and `guards/guard.tres`.
 
 ## What is where
 
@@ -78,11 +96,14 @@ press F6. A milestone that adds something to the mission adds its part to this c
 - `combat/shooting_target.gd`: a target, on the test range. `combat/guard_rifle.tres`, `combat/mate_rifle.tres`: their rifles.
 - `bots/bot.gd` (`Bot`): somebody who finds their own way (it was `squad/team_mate.gd`). `bots/fighter.gd` (`Fighter`): a Bot that notices, takes cover and
   shoots. `bots/fighter_settings.gd`: **how well**: `guards/guard.tres` and `squad/mate.tres`. `bots/fight.gd` (`Fight`): who is where, what each side
-  knows, shots heard, finding cover. `bots/person_model.gd` (`PersonModel`): how people look (it was `squad/mate_model.gd`).
+  knows, shots heard, finding cover. `bots/person_model.gd` (`PersonModel`): how people look: your own model, the mannequin, or the first boxes.
+- `people/person_animator.gd` (`PersonAnimator`): moves a person, whoever's model it is: all the poses, the hand signals (`_sign()`), falling and getting up. `people/person_pose.gd`
+  (`PersonPose`): one pose, and mixing them. `people/person_steps.gd` (`PersonSteps`): where the feet go. `people/human_bones.gd` (`HumanBones`): finds and turns
+  the bones of any humanoid skeleton. `people/mannequin.gd` (`Mannequin`): the dark elf and the guard the game comes with, made in code.
 - `guards/corp_guard.gd` (`CorpGuard`): a corporate security guard.
 - `nav/nav_tiles.gd` (`NavTiles`): the walkable map: 40 m tiles within 100 m of you, baked from the districts' own collision. `path()`, `walk()`,
   `nearest()`, `has_tile()`. It knows nothing of moving cars. `add_place()`: somewhere with a map of its own (the Tower).
-- `squad/squad.gd` (`Squad`): the team: the orders and their keys (`DIC_KEYS`), where each should be, who has to be fetched, who gets whom up.
+- `squad/squad.gd` (`Squad`): the team: the orders, their keys (`DIC_KEYS`) and hand signals (`DIC_SIGNS`), where each should be, who has to be fetched, who gets whom up.
   Following, you lead: they keep behind or beside you and out of your line of fire, and one at a time goes round the side of a group.
   The numbers are at the top of `squad.gd` and `team_mate.gd`.
   `squad/team_mate.gd` (`TeamMate`): one of them, a `Fighter`.
@@ -94,6 +115,7 @@ press F6. A milestone that adds something to the mission adds its part to this c
   The model is a placeholder. The script is the same file as in JyveAFK/VehicleControllers: make any fix in both.
 - `test/range.tscn` (+ `range.gd`, `range_player.gd`): the test range. Open it and press F6; it loads at once, without the city.
 - `test/check_mission.tscn` (+ `check_mission.gd`): plays a whole mission by itself; see "Checking a change".
+- `test/people.tscn` (+ `people.gd`): all the people do, side by side, and its check.
 - `sound/`: placeholder sounds, made by `tools/make_sounds.py`.
 - `tools/check_overlaps.gd`: finds faces of the Tower's boxes in the same place, which flicker. Run it after changing `tower_plan.gd`; the first lines of the
   file say how.
