@@ -72,6 +72,8 @@ Puddles and reflections: Esc, Options.
   The model is a placeholder. The script is the same file as in JyveAFK/VehicleControllers: make any fix in both.
 - `test/range.tscn` (+ `range.gd`, `range_player.gd`): the test range. Open it and press F6; it loads at once, without the city.
 - `sound/`: placeholder sounds, made by `tools/make_sounds.py`.
+- `tools/check_overlaps.gd`: finds faces of the Tower's boxes in the same place, which flicker. Run it after changing `tower_plan.gd`; the first lines of the
+  file say how.
 - `ui/mission_view.gd` (`MissionView`): the mission on your screen: what to do, the way, health, orders, hits, the end.
 - `ui/crosshair.gd` (as wide as the spread, and the hit mark), `ui/ammo_label.gd`, `ui/frame_label.gd` (F3), `ui/drow_cover.gd` (the loading cover without the pizza).
 

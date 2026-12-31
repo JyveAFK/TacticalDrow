@@ -1,0 +1,87 @@
+extends SceneTree
+## Lists where two boxes of the Tower with different looks have a face in the same place, both to be seen: those flicker (z-fighting).
+## godot --headless --path . -s drow/tools/check_overlaps.gd   It must end in "ALL GOOD".
+
+## Faces nearer together than this count as in the same place, metres.
+const FLT_NEAR: float = 0.004
+const INT_SEEDS: int = 4
+const INT_SAMPLES: int = 7
+
+
+class Box:
+	extends RefCounted
+	var vc3Low: Vector3
+	var vc3High: Vector3
+	var intLook: int
+	var strWhat: String
+
+
+func _initialize() -> void:
+	var dicFound: Dictionary[String, int] = {}
+	for intSeed: int in range(1, INT_SEEDS + 1):
+		var arrBoxes: Array[Box] = _boxes(TowerPlan.make(intSeed, 5))
+		for intI: int in range(arrBoxes.size()):
+			for intJ: int in range(intI + 1, arrBoxes.size()):
+				_compare(arrBoxes, arrBoxes[intI], arrBoxes[intJ], dicFound)
+	for strFound: String in dicFound:
+		print("%s   (x%d)" % [strFound, dicFound[strFound]])
+	print("ALL GOOD" if dicFound.is_empty() else "%d KINDS OF OVERLAP" % dicFound.size())
+	quit(0 if dicFound.is_empty() else 1)
+
+
+## All that is drawn and stands straight; of a leaning part no face can be in the same place as another's.
+func _boxes(objPlan: TowerPlan) -> Array[Box]:
+	var arrOut: Array[Box] = []
+	for intLevel: int in range(objPlan.arrLevels.size()):
+		for objPart: TowerPlan.Part in objPlan.arrLevels[intLevel].arrParts:
+			if objPart.intLook < 0 or objPart.fltLean != 0.0:
+				continue
+			var objBox: Box = Box.new()
+			objBox.vc3Low = objPart.vc3At - objPart.vc3Size * 0.5
+			objBox.vc3High = objPart.vc3At + objPart.vc3Size * 0.5
+			objBox.intLook = objPart.intLook
+			objBox.strWhat = "level %d %s %s to %s" % [intLevel, TowerPlan.Look.keys()[objPart.intLook], objBox.vc3Low.snappedf(0.01), objBox.vc3High.snappedf(0.01)]
+			arrOut.append(objBox)
+	return arrOut
+
+
+func _compare(arrBoxes: Array[Box], objA: Box, objB: Box, dicFound: Dictionary[String, int]) -> void:
+	if objA.intLook == objB.intLook:
+		return
+	var vc3Low: Vector3 = objA.vc3Low.max(objB.vc3Low)
+	var vc3High: Vector3 = objA.vc3High.min(objB.vc3High)
+	for intAxis: int in range(3):
+		var intU: int = (intAxis + 1) % 3
+		var intV: int = (intAxis + 2) % 3
+		if vc3High[intU] - vc3Low[intU] < 0.005 or vc3High[intV] - vc3Low[intV] < 0.005:
+			continue
+		for bolUp: bool in [true, false] as Array[bool]:
+			var fltA: float = objA.vc3High[intAxis] if bolUp else objA.vc3Low[intAxis]
+			var fltB: float = objB.vc3High[intAxis] if bolUp else objB.vc3Low[intAxis]
+			if absf(fltA - fltB) > FLT_NEAR:
+				continue
+			var vc3Out: Vector3 = Vector3.ZERO
+			vc3Out[intAxis] = 0.008 if bolUp else -0.008
+			if _is_seen(arrBoxes, vc3Low, vc3High, intAxis, fltA, vc3Out):
+				var strFound: String = "%s face:\n    %s\n    %s" % [("+" if bolUp else "-") + "xyz"[intAxis], objA.strWhat, objB.strWhat]
+				dicFound[strFound] = dicFound.get(strFound, 0) + 1
+
+
+## Whether some spot of the shared bit isn't inside another box.
+func _is_seen(arrBoxes: Array[Box], vc3Low: Vector3, vc3High: Vector3, intAxis: int, fltAt: float, vc3Out: Vector3) -> bool:
+	for intI: int in range(INT_SAMPLES):
+		for intJ: int in range(INT_SAMPLES):
+			var vc3At: Vector3 = Vector3.ZERO
+			vc3At[intAxis] = fltAt
+			vc3At[(intAxis + 1) % 3] = lerpf(vc3Low[(intAxis + 1) % 3], vc3High[(intAxis + 1) % 3], (float(intI) + 0.5) / float(INT_SAMPLES))
+			vc3At[(intAxis + 2) % 3] = lerpf(vc3Low[(intAxis + 2) % 3], vc3High[(intAxis + 2) % 3], (float(intJ) + 0.5) / float(INT_SAMPLES))
+			vc3At += vc3Out
+			var bolIn: bool = false
+			for objBox: Box in arrBoxes:
+				# A hair bigger, so that a seam between two of them hides too.
+				if objBox.intLook != TowerPlan.Look.GLASS and AABB(objBox.vc3Low, objBox.vc3High - objBox.vc3Low).grow(0.001).has_point(vc3At):
+					bolIn = true
+					break
+			if not bolIn:
+				return true
+	return false
