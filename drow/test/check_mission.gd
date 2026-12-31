@@ -6,7 +6,7 @@ extends Node
 ## play it jumping from body to body all the way; quiet for the quiet way in alone (check_quiet.gd); measure to see how easily you are noticed there.
 ## To watch it play, open the scene in the editor and press F6 (in real time then).
 ##
-## The parts: the door gun's zoom and heat; the gunship turns softly all the way; the gunship lands; roof, every floor, the data, the lift, the gunship home; another go, with the floating origin
+## The parts: the city is made gently once you play; the door gun's zoom and heat; the gunship turns softly all the way; the gunship lands; roof, every floor, the data, the lift, the gunship home; another go, with the floating origin
 ## moved in the air; the team's orders; whoever is down stays where they fell when you run over them; dreamwalking: into each mate and home, pushed out, whoever you are in going down, your own body going down; everybody down is lost; starting over in the air; nobody is put in the lift shaft; the quiet way in. Any error Godot reports on the way counts too.
 ## You can't go down here, so a run says nothing about how hard the mission is; it does print what you would have lost. Street and air traffic,
 ## trains, rain and the city's sound stand still, to be quicker.
@@ -61,6 +61,8 @@ var bolMeasures: bool = false
 var bolQuietHome: bool = false
 var intDreamt: int = 0
 var intTicks: int = 0
+## The rest of the city was made one district at a time.
+var bolGentle: bool = false
 var bolDone: bool = false
 ## You can't go down, unless a part of the check wants that.
 var bolSafe: bool = true
@@ -118,6 +120,8 @@ func _physics_process(_fltDelta: float) -> void:
 	if bolSafe and not nodBody.bolDown:
 		nodBody.fltHealth = nodBody.fltMost
 	fltHealthWas = nodBody.fltHealth
+	# Not all the time: this check's small city ends close by, and a district missing close by is made fast.
+	bolGentle = bolGentle or (nodWorld.nodStreamer.bolPlaying and nodWorld.nodStreamer.intMaxTasks == DrowStreamer.INT_PLAY_BUILDERS)
 	_watch_turns()
 
 
@@ -192,6 +196,7 @@ func _run() -> void:
 	if not _expect(await _wait_for(TowerMission.Stage.ARRIVING, 10.0), "You sit in the gunship"):
 		_finish()
 		return
+	_expect(nodWorld.nodStreamer.bolAhead, "The districts near are there")
 	var objQuiet: CheckQuiet = CheckQuiet.new(self, nodWorld)
 	if bolMeasures:
 		await objQuiet.measure(2)
@@ -208,6 +213,7 @@ func _run() -> void:
 		await _check_again()
 		_check_spots()
 		await objQuiet.run()
+	_expect(bolGentle, "The rest of the city is made gently")
 	_expect(fltSharpest > 0.0 and fltSharpest < deg_to_rad(60.0), "The gunship turns softly: its turning changes by at most %.0f degrees a second, each second" % rad_to_deg(fltSharpest))
 	_finish()
 

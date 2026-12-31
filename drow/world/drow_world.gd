@@ -350,6 +350,7 @@ func _is_ready() -> bool:
 func _process(fltDelta: float) -> void:
 	if nodMission != null:
 		nodMission.nodRide.bolHolds = not nodCover.bolIsCleared
+	nodStreamer.bolPlaying = nodCover.bolIsCleared and not nodDark.visible
 	_go_again(fltDelta)
 	_update_look()
 	_update_headlamp(fltDelta)
