@@ -2,6 +2,15 @@ class_name TowerMissionSettings
 extends Resource
 ## How hard the way down is. Edit drow/mission/mission.tres in the Inspector.
 
+## Chosen on the title: the quiet way in or storming the roof. AS_SET: as bolQuiet says (opening the world in the editor, F6).
+enum Way { AS_SET, QUIET, LOUD }
+
+static var enmAsked: Way = Way.AS_SET
+
+## The quiet way in: nobody on the roof, guards who don't know you are there, cameras and an alarm (drow/quiet). Off: you storm the roof.
+@export var bolQuiet: bool = false
+## Guards for the quiet way in, counted as arrGuards.
+@export var arrQuietGuards: Array[int] = [0, 3, 3, 3, 4, 4]
 ## How many floors under the roof; the objective is on the lowest.
 @export_range(1, 8) var intFloors: int = 5
 ## A number that decides what stands where. 0: another one each time the city is loaded.
@@ -20,3 +29,13 @@ extends Resource
 @export var fltLeaves: float = 5.0
 ## Only the autopilot flies the gunship: you can't take the pilot's seat.
 @export var bolAutopilotOnly: bool = false
+
+
+func is_quiet() -> bool:
+	return bolQuiet if enmAsked == Way.AS_SET else enmAsked == Way.QUIET
+
+
+## How many guards a floor has.
+func guards_on(intLevel: int) -> int:
+	var arrMany: Array[int] = arrQuietGuards if is_quiet() else arrGuards
+	return arrMany[mini(intLevel, arrMany.size() - 1)]

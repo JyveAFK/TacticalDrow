@@ -18,8 +18,8 @@ class Box:
 
 func _initialize() -> void:
 	var dicFound: Dictionary[String, int] = {}
-	for intSeed: int in range(1, INT_SEEDS + 1):
-		var arrBoxes: Array[Box] = _boxes(TowerPlan.make(intSeed, 5))
+	for intI2: int in range(INT_SEEDS * 2): # Each seed twice: to storm, and for the quiet way in.
+		var arrBoxes: Array[Box] = _boxes(TowerPlan.make((intI2 >> 1) + 1, 5, intI2 % 2 == 1))
 		for intI: int in range(arrBoxes.size()):
 			for intJ: int in range(intI + 1, arrBoxes.size()):
 				_compare(arrBoxes, arrBoxes[intI], arrBoxes[intJ], dicFound)

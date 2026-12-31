@@ -67,6 +67,10 @@ func leave(nodBody: HitBody) -> void:
 	arrBodies.erase(nodBody)
 	for dicKnown: Dictionary in arrKnown:
 		dicKnown.erase(nodBody)
+	for nodBot: Fighter in arrBots: # Or it might shoot at somebody who is gone, until it next looks.
+		if nodBot.nodFoe == nodBody:
+			nodBot.nodFoe = null
+			nodBot.bolSees = false
 
 
 func forget_all() -> void:

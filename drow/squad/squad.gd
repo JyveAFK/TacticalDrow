@@ -113,6 +113,8 @@ var vc3Back: Vector3 = Vector3.ZERO
 var vc3BackBy: Vector3 = Vector3.INF
 ## Shots have been fired: they shoot at will.
 var bolLoose: bool = false
+## The quiet way in: they crouch when you do, until the shooting starts.
+var bolSneaks: bool = false
 var nodMarker: MeshInstance3D
 var objPairs: SquadPairs = SquadPairs.new(self)
 ## You, going from one body to another.
@@ -196,6 +198,11 @@ func pointed_at() -> Vector3:
 		if nodNav.walk(vc3You, vc3On, 90.0) < INF:
 			return vc3On
 	return vc3You
+
+
+## Whether they keep low now, because you do.
+func is_sneaking() -> bool:
+	return bolSneaks and not bolLoose and nodPlayer.fltLow > 0.5
 
 
 ## Whether you can give orders now.

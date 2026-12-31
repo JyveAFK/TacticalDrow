@@ -44,6 +44,14 @@ class Part:
 	var fltLean: float = 0.0
 
 
+## A security camera: where it hangs, which way it looks (0: -z) and how far it turns to either side, radians.
+class Eye:
+	extends RefCounted
+	var vc3At: Vector3 = Vector3.ZERO
+	var fltYaw: float = 0.0
+	var fltSweep: float = 0.8
+
+
 class Level:
 	extends RefCounted
 	var strName: String = ""
@@ -52,9 +60,14 @@ class Level:
 	var arrParts: Array[Part] = []
 	var arrLamps: Array[Vector3] = []
 	var colLamp: Color = Color.WHITE
+	## Only for the quiet way in: the cameras, and where you stand at the switch for them (Vector3.INF: there is none).
+	var arrEyes: Array[Eye] = []
+	var vc3Switch: Vector3 = Vector3.INF
 
 
 var intFloors: int = 5
+## For the quiet way in, with cameras. The rooms are the same but for what would stand in front of them.
+var bolQuiet: bool = false
 var arrLevels: Array[Level] = []
 ## The objective: where you stand at it.
 var vc3Goal: Vector3 = Vector3.ZERO
@@ -64,10 +77,11 @@ var objNow: Level
 var arrTaken: Array[Rect2] = []
 
 
-static func make(intSeed: int, intNewFloors: int) -> TowerPlan:
+static func make(intSeed: int, intNewFloors: int, bolNewQuiet: bool = false) -> TowerPlan:
 	var objOut: TowerPlan = TowerPlan.new()
 	objOut.objRandom.seed = intSeed
 	objOut.intFloors = maxi(intNewFloors, 1)
+	objOut.bolQuiet = bolNewQuiet
 	for intLevel: int in range(objOut.intFloors + 1):
 		objOut._level(intLevel)
 	return objOut
@@ -284,6 +298,29 @@ func _wall_across(fltX: float, arrDoors: Array[float], intLook: int = Look.WALL)
 			fltFrom = fltDoor + 1.1
 
 
+# ---------------------------------------------------------------- cameras
+
+## A camera under the ceiling, with nothing tall right in front of it.
+func _camera(fltX: float, fltZ: float, fltYaw: float, fltSweep: float) -> void:
+	var objEye: Eye = Eye.new()
+	objEye.vc3At = Vector3(fltX, objNow.fltY + 3.3, fltZ)
+	objEye.fltYaw = fltYaw
+	objEye.fltSweep = fltSweep
+	objNow.arrEyes.append(objEye)
+	var vc3Ahead: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, fltYaw) * 2.2
+	arrTaken.append(Rect2(fltX + vc3Ahead.x - 2.0, fltZ + vc3Ahead.z - 2.0, 4.0, 4.0))
+
+
+## The switch for this floor's cameras: a cabinet against the wall on the +z side.
+func _switch(fltX: float) -> void:
+	var fltBack: float = FLT_DEEP * 0.5 - FLT_WALL - 0.12
+	_span(Vector3(fltX - 0.5, 0.0, fltBack - 0.42), Vector3(fltX + 0.5, 1.75, fltBack), Look.METAL)
+	_span(Vector3(fltX - 0.2, 1.2, fltBack - 0.45), Vector3(fltX + 0.2, 1.45, fltBack - 0.4), Look.SCREEN, false)
+	_span(Vector3(fltX - 0.52, 1.75, fltBack - 0.44), Vector3(fltX + 0.52, 1.8, fltBack), Look.ALARM, false)
+	objNow.vc3Switch = Vector3(fltX, objNow.fltY, fltBack - 1.1)
+	arrTaken.append(Rect2(fltX - 0.9, fltBack - 1.7, 1.8, 1.7))
+
+
 # ---------------------------------------------------------------- what is on the floors
 
 ## Two desks back to back, with a screen between them to hide behind.
@@ -336,6 +373,10 @@ func _servers() -> void:
 	objNow.strName = "Servers"
 	objNow.colLamp = Color(0.45, 0.75, 1.0)
 	_wall_across(0.0, [-8.0, 2.6])
+	if bolQuiet: # Over the two doors, on the side you come from.
+		var fltFrom: float = stairs_side(arrLevels.size() - 2)
+		_camera(fltFrom * 0.45, -2.7, -PI * 0.5 * fltFrom, 0.95)
+		_switch(fltFrom * 5.6)
 	for fltX: float in [-11.6, -8.4, -5.2, -2.6, 2.6, 5.2, 8.4, 11.6]:
 		for fltZ: float in [-8.0, -2.4, 3.2, 8.6]:
 			var fltAt: float = fltZ + objRandom.randf_range(-0.7, 0.7)
@@ -371,6 +412,10 @@ func _stores() -> void:
 	objNow.colLamp = Color(1.0, 0.85, 0.6)
 	_wall_across(-3.6, [-3.4, 8.2])
 	_wall_across(6.0, [-8.2, 3.6])
+	if bolQuiet: # On the second wall you come to.
+		var fltFrom: float = stairs_side(arrLevels.size() - 2)
+		_camera(-3.15 if fltFrom > 0.0 else 5.55, 2.4 if fltFrom > 0.0 else -2.3, -PI * 0.5 * fltFrom, 0.95)
+		_switch(fltFrom * 9.5)
 	for intI: int in range(34):
 		var fltHigh: float = 2.4 if objRandom.randf() < 0.3 else 1.15
 		_crate(objRandom.randf_range(-13.0, 13.0), objRandom.randf_range(-10.0, 10.0),
@@ -401,6 +446,9 @@ func _vault() -> void:
 	for fltSide: float in [-1.0, 1.0]:
 		_add(Vector3(fltSide * 2.28, 1.4, -2.2), Vector3(0.04, 1.2, 2.6), Look.ALARM, false)
 	vc3Goal = Vector3(0.0, objNow.fltY, -1.1)
+	if bolQuiet: # In the core, over the door at the back: it looks at the computer.
+		_camera(0.0, FLT_BACK - 0.5, 0.0, 0.25)
+		_switch(-stairs_side(intFloors - 1) * 9.5)
 	for fltX: float in [-11.4, -7.6, 7.6, 11.4]:
 		for fltZ: float in [-8.6, -4.2, 0.6, 5.0, 9.0]:
 			if objRandom.randf() < 0.75:
