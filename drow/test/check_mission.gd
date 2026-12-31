@@ -7,7 +7,7 @@ extends Node
 ## To watch it play, open the scene in the editor and press F6 (in real time then).
 ##
 ## The parts: the door gun's zoom and heat; the gunship turns softly all the way; the gunship lands; roof, every floor, the data, the lift, the gunship home; another go, with the floating origin
-## moved in the air; the team's orders; dreamwalking: into each mate and home, pushed out, whoever you are in going down, your own body going down; everybody down is lost; starting over in the air; nobody is put in the lift shaft; the quiet way in. Any error Godot reports on the way counts too.
+## moved in the air; the team's orders; whoever is down stays where they fell when you run over them; dreamwalking: into each mate and home, pushed out, whoever you are in going down, your own body going down; everybody down is lost; starting over in the air; nobody is put in the lift shaft; the quiet way in. Any error Godot reports on the way counts too.
 ## You can't go down here, so a run says nothing about how hard the mission is; it does print what you would have lost. Street and air traffic,
 ## trains, rain and the city's sound stand still, to be quicker.
 
@@ -15,7 +15,7 @@ extends Node
 const FLT_FALL_BACK: float = 15.0
 const STR_WORLD: String = "res://drow/world/drow_world.tscn"
 const ARR_STILL: Array[String] = ["AirTraffic", "AirportTraffic", "Blimps", "Trains", "Sound", "SoundSpots", "SignLights", "Rain", "Traffic", "StreetThings"]
-const ARR_KEYS: Array[String] = ["move_forward", "move_back", "move_left", "move_right", "move_use", "drow_fire", "drow_aim"]
+const ARR_KEYS: Array[String] = ["move_forward", "move_back", "move_left", "move_right", "move_use", "move_fast", "drow_fire", "drow_aim"]
 ## Longer than this for the whole check means something hangs: seconds on the clock.
 const INT_MOST_SECONDS: int = 540
 ## The mission itself: seconds in the game. It takes about 200.
@@ -345,6 +345,7 @@ func _check_again() -> void:
 		return
 	await _seconds(2.0)
 	await _check_orders()
+	await _check_fallen()
 	await _check_dream()
 	bolSafe = false
 	for nodMate: TeamMate in nodWorld.nodSquad.arrMates:
@@ -396,6 +397,41 @@ func _check_orders() -> void:
 					fltTook += 0.5
 				_expect(_least_behind() > 0.0, "They are behind you, by %.1f m at least, after %.1f s" % [_least_behind(), fltTook])
 	nodSquad.order(Squad.Order.COVER)
+
+
+## Runs over every guard lying on the roof: they stay where they fell, and as they lie.
+func _check_fallen() -> void:
+	var nodPlayer: DrowPlayer = nodWorld.nodPlayer
+	var arrFallen: Array[CorpGuard] = []
+	arrFallen.assign(nodWorld.nodMission.dicGuards[0])
+	for nodGuard: CorpGuard in arrFallen:
+		_put_down(nodGuard.nodBody)
+	await _seconds(3.0)
+	var intOver: int = 0
+	var fltMoved: float = 0.0
+	var fltTurned: float = 0.0
+	for nodGuard: CorpGuard in arrFallen:
+		var vc3Lay: Vector3 = nodGuard.global_position
+		var fltLay: float = nodGuard.rotation.y
+		for intI: int in range(8):
+			var vc3From: Vector3 = vc3Lay + Vector3.BACK.rotated(Vector3.UP, TAU * float(intI) / 8.0) * 2.5
+			if nodWorld.nodNav.nearest(vc3From).distance_to(vc3From) > 0.5 or not nodWorld.nodFight.is_clear(vc3From + Vector3.UP * 0.5, vc3Lay + Vector3.UP * 0.5):
+				continue
+			nodPlayer.nodWalker.teleport(Transform3D(Basis.IDENTITY, vc3From))
+			nodPlayer.fltCamYaw = TAU * float(intI) / 8.0
+			Input.action_press("move_forward")
+			Input.action_press("move_fast")
+			var fltNear: float = INF
+			for intTick: int in range(60):
+				await get_tree().physics_frame
+				fltNear = minf(fltNear, nodPlayer.nodWalker.global_position.distance_to(nodGuard.global_position))
+			_let_go()
+			intOver += int(fltNear < 0.5)
+			fltMoved = maxf(fltMoved, nodGuard.global_position.distance_to(vc3Lay))
+			fltTurned = maxf(fltTurned, absf(angle_difference(fltLay, nodGuard.rotation.y)))
+			break
+	_expect(intOver > 0, "Ran over %d of %d fallen guards" % [intOver, arrFallen.size()])
+	_expect(fltMoved < 0.02 and fltTurned < 0.02, "They stay as they fell: moved %.2f m, turned %.0f degrees at most" % [fltMoved, rad_to_deg(fltTurned)])
 
 
 ## Into each mate and home again, by the keys: you are where the mate was, with their health, and your body is where you were and fights on. Then being
