@@ -71,6 +71,13 @@ static func make(bolGuard: bool, colLine: Color) -> Node3D:
 	return nodOut
 
 
+## Changes what glows on the armour of a mannequin somewhere under nodIn. Your own models have no such lines, and stay as they are.
+static func set_line(nodIn: Node, colLine: Color) -> void:
+	var nodSkin: MeshInstance3D = nodIn.find_child("Skin", true, false) as MeshInstance3D
+	if nodSkin != null and nodSkin.get_parent().get_parent().name == &"Mannequin":
+		nodSkin.set_surface_override_material(1, _glow(colLine))
+
+
 static func _skeleton() -> Skeleton3D:
 	var nodOut: Skeleton3D = Skeleton3D.new()
 	nodOut.name = "Skeleton3D"

@@ -112,6 +112,20 @@ func reload() -> void:
 	nodHands.play()
 
 
+## You have somebody else's rifle now, with what is in it, and they have yours (DreamWalk).
+func swap_rounds_with(nodOther: Fighter) -> void:
+	var intMine: int = intRounds
+	var fltMine: float = fltReload
+	intRounds = mini(nodOther.intRounds, resSettings.intMagazine)
+	fltReload = minf(maxf(nodOther.fltReload, 0.0), resSettings.fltReloadSeconds)
+	nodOther.intRounds = intMine
+	nodOther.fltReload = fltMine
+	fltAim = 0.0
+	fltBloom = 0.0
+	fltWait = 0.0
+	vc2Kick = Vector2.ZERO
+
+
 ## Your left hand gives a signal, if it is free: not while you fire, aim or reload.
 func signal_with(enmSign: PersonAnimator.Sign) -> void:
 	if bolReady and not is_busy() and not is_reloading():

@@ -86,6 +86,7 @@ func shift(vc3Offset: Vector3) -> void:
 func begin() -> void:
 	clear()
 	enmStage = Stage.ARRIVING
+	nodSquad.nodDream.bolBarred = false
 	_fill(0)
 	nodRide.bring()
 
@@ -203,6 +204,10 @@ func _physics_process(fltDelta: float) -> void:
 				bolChased = true
 				_chase()
 			_ring_alarm()
+		Stage.RIDING:
+			if nodTower.nodLift.enmPhase == TowerLift.Phase.OPEN: # You slipped out again.
+				enmStage = Stage.LIFT
+				nodSquad.nodDream.bolBarred = false
 		Stage.TOP:
 			_ring_alarm()
 
@@ -304,10 +309,12 @@ func _riders() -> Array[WalkController]:
 
 func _on_lift_left() -> void:
 	enmStage = Stage.RIDING
+	nodSquad.nodDream.bolBarred = true # Whoever you jumped into may be outside, and the lift would wait for you again.
 
 
 func _on_lift_arrived() -> void:
 	enmStage = Stage.TOP
+	nodSquad.nodDream.bolBarred = false
 	fltDone = 0.0
 	intHere = 0
 	nodRide.fetch()
@@ -328,6 +335,7 @@ func _on_lift_arrived() -> void:
 func _end(bolWon: bool) -> void:
 	enmStage = Stage.WON if bolWon else Stage.LOST
 	nodAlarm.stop()
+	nodSquad.nodDream.bolBarred = true
 	nodPlayer.bolRooted = not bolWon
 	ended.emit(bolWon)
 

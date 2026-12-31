@@ -554,6 +554,8 @@ func _hop(objRider: Rider, vc3From: Vector3, vc3To: Vector3, fltWait: float) -> 
 ## You first, at the door you stand at; those who are further off come from beside it.
 func _board() -> void:
 	enmPhase = Phase.BOARDING
+	nodSquad.nodDream.come_home() # Whoever is down is carried aboard, your own body too.
+	nodPlayer.nodBody.get_up(0.4)
 	nodShip.strSide = "right" if nodShip.to_local(nodPlayer.nodWalker.global_position).x >= 0.0 else "left"
 	for nodMate: TeamMate in nodSquad.arrMates:
 		nodMate.nodBody.get_up(0.4)

@@ -83,6 +83,11 @@ func signal_with(enmNew: PersonAnimator.Sign) -> void:
 	_objBefore = _objShown if fltSigning > 0.01 else null
 
 
+## The colour of the lines on the sleeves: yours, or whose arms they are now.
+func set_line(colLine: Color) -> void:
+	Mannequin.set_line(self, colLine)
+
+
 func stop_signal() -> void:
 	enmSign = PersonAnimator.Sign.NONE
 

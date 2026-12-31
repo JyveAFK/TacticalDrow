@@ -26,6 +26,7 @@ static func animated(bolGuard: bool, colLine: Color = Color.WHITE) -> PersonAnim
 	var nodOut: PersonAnimator = PersonAnimator.new()
 	nodOut.name = "Person"
 	nodOut.bolOnBack = not bolGuard
+	nodOut.colLine = colLine
 	var nodOwn: Node3D = ModelOverride.instantiate_override(strId)
 	if nodOwn != null:
 		if nodOut.setup(nodOwn, RifleModel.make(1)):

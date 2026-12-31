@@ -56,6 +56,9 @@ var objBones: HumanBones
 var objSteps: PersonSteps = PersonSteps.new()
 var nodRifle: Node3D
 var nodMagazine: Node3D
+var nodMask: Node3D
+## What glows on their armour.
+var colLine: Color = Color.WHITE
 var nodOnScreen: VisibleOnScreenNotifier3D
 ## How far each has eased in, 0 to 1.
 var fltAiming: float = 0.0
@@ -164,6 +167,30 @@ func rise() -> void:
 	bolDown = false
 	_bolStill = false
 	fltRises = 0.0
+
+
+## Here from one moment to the next, on their feet or lying there already.
+func appear(bolLies: bool) -> void:
+	bolDown = false
+	_bolStill = false
+	_bolFresh = true
+	fltFell = -1.0
+	fltRises = -1.0
+	fltPropped = 0.0
+	enmSign = Sign.NONE
+	if bolLies:
+		fall(Vector3.ZERO)
+		fltFell = FLT_FALL_SECONDS
+
+
+## The mask of your own body (PersonMask), and its colour on the armour; or off again.
+func wear_mask(bolOn: bool) -> void:
+	if nodMask == null:
+		if not bolOn:
+			return
+		nodMask = PersonMask.make(objBones)
+	nodMask.visible = bolOn
+	Mannequin.set_line(self, PersonMask.COL_LINE if bolOn else colLine)
 
 
 ## Whether they are still getting to their feet.

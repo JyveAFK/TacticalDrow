@@ -102,6 +102,17 @@ def done():
     save("done", out, 0.4)
 
 
+def dream():
+    """You leave one body for another: a breath that rushes up, and a low bell where it lands."""
+    n = int(0.9 * RATE)
+    t = np.arange(n) / RATE
+    rush = noise(0.9, 250, 2600) * np.exp(-((t - 0.17) / 0.09) ** 2)
+    rise = np.sin(2 * np.pi * (140 * t + 420 * t ** 2)) * np.exp(-((t - 0.2) / 0.1) ** 2) * 0.6
+    s = (t - 0.27).clip(0)
+    bell = sum(np.sin(2 * np.pi * f * s) * np.exp(-s / d) * a for f, d, a in ((196, 0.22, 0.6), (293, 0.16, 0.35), (587, 0.08, 0.2)))
+    save("dream", rush * 0.9 + rise + bell, 0.5)
+
+
 def rotor():
     """The gunship: 12 beats of its blades and the engine's whine, as long as the whole turns, so that it loops."""
     beats, every = 12, 0.0875
@@ -131,3 +142,4 @@ hurt()
 alarm()
 done()
 rotor()
+dream()

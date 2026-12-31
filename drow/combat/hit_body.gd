@@ -118,6 +118,16 @@ func get_up(fltWith: float) -> void:
 		up_again.emit()
 
 
+## Whoever is in this body and whoever is in the other change places (DreamWalk): what each can take goes with them. Nobody is told: neither was hit.
+func swap_with(nodOther: HitBody) -> void:
+	for strPart: StringName in [&"fltMost", &"fltHealth", &"fltRestores", &"bolDown", &"fltSinceHurt", &"fltHelped"] as Array[StringName]:
+		var varMine: Variant = get(strPart)
+		set(strPart, nodOther.get(strPart))
+		nodOther.set(strPart, varMine)
+	_set_layer()
+	nodOther._set_layer()
+
+
 func _set_layer() -> void:
 	collision_layer = 0 if bolDown else (Combat.INT_TEAM_LAYER if enmSide == Party.TEAM else Combat.INT_LAYER)
 
