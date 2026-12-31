@@ -37,6 +37,8 @@ var bolGoing: bool = false
 ## Which way it looks while it stands, radians; while it walks too if bolAims.
 var fltFace: float = 0.0
 var bolAims: bool = false
+## Down, or getting up: it makes room for nobody, minds no cars and doesn't turn.
+var bolLies: bool = false
 var pckWay: PackedVector3Array = PackedVector3Array()
 var intCorner: int = 0
 var fltWayAge: float = 0.0
@@ -102,8 +104,12 @@ func _physics_process(fltDelta: float) -> void:
 	bolJump = false
 	if bolHasGoal:
 		_steer(fltDelta)
-	vc3Move += _keep_apart()
-	_mind_cars(fltDelta)
+	if bolLies:
+		fltFace = fltHeading
+		bolHoldsForCar = false
+	else:
+		vc3Move += _keep_apart()
+		_mind_cars(fltDelta)
 	var fltWas: float = fltHeading
 	super(fltDelta)
 	if bolAims or vc3Move.length() < 0.1:
