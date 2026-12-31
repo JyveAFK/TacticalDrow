@@ -10,6 +10,7 @@ extends Node3D
 ## The hand signals.
 enum Sign { NONE, FOLLOW, COVER, CLOSE, HOLD, ATTACK, FALL_BACK }
 
+const META_ARMS_OUT: StringName = &"arms_out"
 ## How long each takes, seconds.
 const ARR_SIGN_SECONDS: Array[float] = [0.0, 1.7, 2.0, 1.7, 1.8, 1.4, 1.8]
 const FLT_FALL_SECONDS: float = 1.0
@@ -22,6 +23,12 @@ const VC3_FORE: Vector3 = Vector3(-0.03, -0.045, -0.24)
 const VC3_AT_MAGAZINE: Vector3 = Vector3(-0.045, -0.19, -0.07)
 const VC3_MAGAZINE: Vector3 = Vector3(0.0, -0.075, -0.12)
 const VC3_MUZZLE: Vector3 = Vector3(0.0, 0.028, -0.62)
+## Carrying it, the left hand is this much further back than VC3_FORE, metres, and that elbow on this side.
+const FLT_FORE_BACK: float = 0.07
+const VC3_ELBOW_OUT: Vector3 = Vector3(-1.0, -0.6, 0.0)
+## The same with fltArmsOut at 1; and how far the rifle is moved then, towards the left arm so that it bends more, metres.
+const VC3_ELBOW_WIDE: Vector3 = Vector3(-1.0, -0.25, 0.0)
+const VC3_OUT_BY: Vector3 = Vector3(-0.08, 0.02, -0.02)
 ## From the ground to the hip joints: on one knee, crouched and walking, sitting, metres.
 const FLT_KNEEL: float = 0.5
 const FLT_CROUCH: float = 0.62
@@ -57,6 +64,10 @@ var objSteps: PersonSteps = PersonSteps.new()
 var nodRifle: Node3D
 var nodMagazine: Node3D
 var nodMask: Node3D
+## 0 to 1: how much further out they keep their elbows, for a bulky vest. A model says so itself, with META_ARMS_OUT on its root (the Characters tab's slider).
+var fltArmsOut: float = 0.0
+## Where on the rifle the left wrist is, when it holds it.
+var vc3ForeNow: Vector3 = VC3_FORE
 ## What glows on their armour.
 var colLine: Color = Color.WHITE
 var nodOnScreen: VisibleOnScreenNotifier3D
@@ -115,6 +126,7 @@ func setup(nodModel: Node3D, nodNewRifle: Node3D) -> bool:
 	objBones = HumanBones.fit(self, nodModel)
 	if objBones == null:
 		return false
+	fltArmsOut = clampf(float(nodModel.get_meta(META_ARMS_OUT, 0.0)), 0.0, 1.0)
 	nodRifle = nodNewRifle
 	if nodRifle != null:
 		add_child(nodRifle)
@@ -438,8 +450,12 @@ func _carry(objPose: PersonPose, _trnNow: Transform3D) -> void:
 	var fltSway: float = sin(objSteps.fltPhase * TAU) * fltMoving
 	var qtnChest: Quaternion = objPose.qtnChest
 	# Low: across the body, the muzzle down to the left. Ready: higher and straighter. Running: up across the chest.
-	var vc3At: Vector3 = Vector3(0.14, -0.27, -0.15).lerp(Vector3(0.12, -0.2, -0.16), fltReadied).lerp(Vector3(0.13, -0.27, -0.23), fltRunning)
-	var qtnAt: Quaternion = PersonPose.turned(-0.38, 0.85, 0.15).slerp(PersonPose.turned(-0.36, 0.22), fltReadied).slerp(PersonPose.turned(0.4, 0.85, 0.1), fltRunning)
+	# So near that the left arm stays well bent: nearly straight, its elbow could only lie against the body.
+	var vc3At: Vector3 = Vector3(0.1, -0.2, -0.24).lerp(Vector3(0.08, -0.17, -0.19), fltReadied).lerp(Vector3(0.13, -0.27, -0.23), fltRunning)
+	var qtnAt: Quaternion = PersonPose.turned(-0.3, 0.95, 0.15).slerp(PersonPose.turned(-0.34, 0.58), fltReadied).slerp(PersonPose.turned(0.4, 0.85, 0.1), fltRunning)
+	vc3At += VC3_OUT_BY * fltArmsOut
+	objPose.fltForeBack = lerpf(FLT_FORE_BACK, 0.0, fltRunning)
+	objPose.pckElbow = PackedVector3Array([VC3_ELBOW_OUT.lerp(VC3_ELBOW_WIDE, fltArmsOut), objPose.pckElbow[1].lerp(Vector3(1.0, -0.4, 0.2), fltArmsOut)])
 	vc3At += Vector3(fltSway * lerpf(0.008, 0.03, fltRunning), fltBob * lerpf(0.008, 0.022, fltRunning), 0.0)
 	qtnAt = PersonPose.turned(fltBob * 0.03, fltSway * lerpf(0.03, 0.1, fltRunning)) * qtnAt
 	objPose.vc3Rifle = qtnChest * vc3At
@@ -713,7 +729,8 @@ func _apply(objPose: PersonPose) -> void:
 	if nodRifle != null:
 		nodRifle.transform = trnRifle
 	_apply_arm(objPose, 1, trnRifle, VC3_GRIP, Vector3(-0.1, -0.35, -0.9), Vector3(-1.0, 0.0, 0.0), Vector2(0.55, 0.85), Vector2.ZERO)
-	_apply_arm(objPose, 0, trnRifle, VC3_FORE, Vector3(0.45, 0.25, -0.85), Vector3(0.35, 0.9, 0.2), Vector2(0.55, 0.6), _reload_hand())
+	vc3ForeNow = VC3_FORE + Vector3(0.0, 0.0, objPose.fltForeBack)
+	_apply_arm(objPose, 0, trnRifle, vc3ForeNow, Vector3(0.45, 0.25, -0.85), Vector3(0.35, 0.9, 0.2), Vector2(0.55, 0.6), _reload_hand())
 
 
 func _apply_leg(objPose: PersonPose, intI: int) -> void:

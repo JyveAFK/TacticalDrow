@@ -13,7 +13,7 @@ const COL_GUARD: Color = Color(0.5, 0.53, 0.58)
 const COL_GUARD_CLOTH: Color = Color(0.12, 0.14, 0.18)
 const COL_VISOR: Color = Color(1.0, 0.42, 0.08)
 
-## Your own models, for ModelOverride: user_models/scenes/people/team.glb and guard.glb (or .tscn), or picked in the Models dock.
+## Your own models, for ModelOverride: put in with the editor's Characters tab, or dropped in as user_models/scenes/people/team.glb and guard.glb (or .tscn).
 const STR_TEAM_ID: String = "people/team"
 const STR_GUARD_ID: String = "people/guard"
 
@@ -34,7 +34,7 @@ static func animated(bolGuard: bool, colLine: Color = Color.WHITE) -> PersonAnim
 		nodOwn.free()
 		if not _bolWarned:
 			_bolWarned = true
-			push_warning("%s has no skeleton with humanoid bones (hips, head, arms, hands, legs and feet), so the mannequin is shown." % strId)
+			push_warning("%s has no skeleton with humanoid bones (hips, head, arms, hands, legs and feet), so the mannequin is shown. The Characters tab, at the top of the editor, names the missing ones." % strId)
 	nodOut.setup(Mannequin.make(bolGuard, colLine), RifleModel.make(1))
 	return nodOut
 
