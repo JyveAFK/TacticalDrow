@@ -66,6 +66,8 @@ Puddles and reflections: Esc, Options.
 - `nav/nav_tiles.gd` (`NavTiles`): the walkable map: 40 m tiles within 100 m of you, baked from the districts' own collision. `path()`, `walk()`,
   `nearest()`, `has_tile()`. It knows nothing of moving cars. `add_place()`: somewhere with a map of its own (the Tower).
 - `squad/squad.gd` (`Squad`): the team: the orders, where each should be, who has to be fetched, who gets whom up.
+  Following, you lead: they keep behind or beside you and out of your line of fire, and one at a time goes round the side of a group.
+  The numbers are at the top of `squad.gd` and `team_mate.gd`.
   `squad/team_mate.gd` (`TeamMate`): one of them, a `Fighter`.
 - `gunship/gunship.tscn` (+ `helicopter_controller.gd`, `HelicopterController`): the helicopter for the drop and the pick-up. It flies
   itself: `fly_along()`, `land_at()`, `hold_at()`, `circle()`; or you do: `sit()`, `read_stick()`, `bolAutopilotOnly`; passengers go at `seat_transform(i)`; each side door has a gun. Solid only while it stands.

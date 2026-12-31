@@ -20,6 +20,11 @@ const ARR_LINES: Array[Color] = [Color(0.1, 0.9, 1.0), Color(1.0, 0.45, 0.1), Co
 const FLT_EVERY: float = 0.07
 ## The team only turns round with you once you have gone some way, metres.
 const FLT_TURN_AFTER: float = 1.2
+## Behind you is behind where you look: when you turn by more than this (radians; the second while you stand still, looking about) for so long,
+## seconds, they come round.
+const FLT_LOOKS_AWAY: float = 0.7
+const FLT_LOOKS_AWAY_STILL: float = 1.6
+const FLT_LOOKS_FOR: float = 0.6
 ## Fetched when further off than this, or this far under or over you, metres; or after being stuck so many times.
 const FLT_LOST: float = 60.0
 const FLT_LOST_HIGH: float = 12.0
@@ -27,11 +32,22 @@ const INT_LOST_STUCK: int = 5
 ## How long before the same one is fetched again, seconds.
 const FLT_FETCH_AGAIN: float = 3.0
 ## Following, they leave a fight to come along when you are this far off, or on another floor, metres; and are back in it when this near.
-const FLT_PULL: float = 16.0
-const FLT_PULLED: float = 7.0
+const FLT_PULL: float = 11.0
+const FLT_PULLED: float = 5.0
 const FLT_FLOOR: float = 2.5
 ## How far they look for cover from where they are to be.
-const ARR_ROAM: Array[float] = [9.0, 6.0, 10.0]
+const ARR_ROAM: Array[float] = [6.5, 6.0, 10.0]
+## Nobody has been seen for this long: they hold their fire again until somebody opens it, seconds.
+const FLT_CALM: float = 6.0
+## Following, one goes round the side of a group of at least INT_GROUP, at least this far from you, when it has gone on for so long; for a while, and
+## not again for a while. How far to the side of your way there, and how much of that way along.
+const INT_GROUP: int = 2
+const FLT_FLANK_FROM: float = 9.0
+const FLT_FLANK_AFTER: float = 5.0
+const FLT_FLANK_FOR: float = 12.0
+const FLT_FLANK_AGAIN: float = 14.0
+const FLT_FLANK_SIDE: float = 6.0
+const FLT_FLANK_ALONG: float = 0.45
 ## Getting somebody up: from how near, metres, and how long it takes, seconds.
 const FLT_HELP_NEAR: float = 1.7
 const FLT_HELP_SECONDS: float = 3.0
@@ -45,6 +61,13 @@ var arrFetched: Array[float] = [0.0, 0.0, 0.0]
 var fltWait: float = 0.0
 var fltYaw: float = 0.0
 var vc3Turned: Vector3 = Vector3.INF
+var fltLooksAway: float = 0.0
+## Who is going round the side now, or null; how long the fight has gone on, and how long until the next may go.
+var nodFlanker: TeamMate
+var fltFlank: float = 0.0
+var fltFlankWait: float = 0.0
+var fltFighting: float = 0.0
+var fltQuiet: float = 0.0
 ## Whose turn it was last.
 var intNext: int = 0
 var bolOut: bool = false
@@ -86,6 +109,7 @@ func recall() -> void:
 		nodMate.queue_free()
 	arrMates.clear()
 	bolOut = false
+	nodFlanker = null
 	bolLoose = false
 	bolSeated = false
 	order(Order.FOLLOW)
@@ -96,6 +120,7 @@ func recall() -> void:
 ## vc3At: the spot it is about, for HOLD and ATTACK.
 func order(enmNew: Order, vc3At: Vector3 = Vector3.INF) -> void:
 	enmOrder = enmNew
+	nodFlanker = null
 	if vc3At != Vector3.INF:
 		vc3Point = nodNav.nearest(vc3At)
 	if enmOrder == Order.ATTACK:
@@ -145,11 +170,23 @@ func round_for(nodMate: TeamMate) -> Vector3:
 			return vc3Point
 		Order.ATTACK:
 			return nodMate.global_position.lerp(nodFight.last_seen(HitBody.Party.TEAM, nodMate.nodFoe), 0.4) if nodMate.nodFoe != null else nodMate.global_position
+	if nodMate == nodFlanker and nodMate.nodFoe != null:
+		return _flank_spot(nodMate, nodFight.last_seen(HitBody.Party.TEAM, nodMate.nodFoe))
 	return nodPlayer.nodWalker.global_position
 
 
-func roam() -> float:
-	return ARR_ROAM[enmOrder]
+## To the side of your way to the foe, on the side it is on already.
+func _flank_spot(nodMate: TeamMate, vc3Foe: Vector3) -> Vector3:
+	var vc3You: Vector3 = nodPlayer.nodWalker.global_position
+	var vc3Way: Vector3 = Vector3(vc3Foe.x - vc3You.x, 0.0, vc3Foe.z - vc3You.z)
+	var vc3Side: Vector3 = Vector3(-vc3Way.z, 0.0, vc3Way.x).normalized()
+	if vc3Side.dot(nodMate.global_position - vc3You) < 0.0:
+		vc3Side = -vc3Side
+	return vc3You + vc3Way * FLT_FLANK_ALONG + vc3Side * FLT_FLANK_SIDE
+
+
+func roam_for(nodMate: TeamMate) -> float:
+	return 5.0 if nodMate == nodFlanker else ARR_ROAM[enmOrder]
 
 
 ## Where a mate is to be while there is nobody to fight.
@@ -201,6 +238,7 @@ func _physics_process(fltDelta: float) -> void:
 		vc3Turned = vc3You
 		return
 	_turn(vc3You)
+	_mind_fight(vc3You)
 	if enmOrder == Order.ATTACK and _next_foe(arrMates[intNext].global_position) == null and arrMates[intNext].global_position.distance_to(vc3Point) < 4.0:
 		order(Order.FOLLOW)
 	intNext = (intNext + 1) % arrMates.size()
@@ -222,7 +260,7 @@ func _think(nodMate: TeamMate, vc3You: Vector3) -> void:
 		return
 	var vc3Off: Vector3 = nodMate.global_position - vc3You
 	var bolAway: bool = absf(vc3Off.y) > FLT_FLOOR
-	nodMate.bolPulled = enmOrder == Order.FOLLOW and (bolAway or vc3Off.length() > (FLT_PULLED if nodMate.bolPulled else FLT_PULL))
+	nodMate.bolPulled = enmOrder == Order.FOLLOW and nodMate != nodFlanker and (bolAway or vc3Off.length() > (FLT_PULLED if nodMate.bolPulled else FLT_PULL))
 	if nodMate.is_fighting():
 		nodMate.vc3PlacedBy = Vector3.INF
 		return
@@ -302,15 +340,52 @@ func _bring_out(vc3You: Vector3) -> void:
 		nodMate.vc3PlacedBy = vc3You
 
 
-## The way the team faces: the way you have been going lately, not where you look.
+## The way the team faces, and so where behind you is: where you look, but not every glance. Walking backwards or sideways doesn't turn them round.
 func _turn(vc3You: Vector3) -> void:
-	var vc3Gone: Vector3 = vc3You - vc3Turned
-	vc3Gone.y = 0.0
-	if vc3Gone.length() < FLT_TURN_AFTER:
+	var fltOff: float = absf(angle_difference(fltYaw, nodPlayer.fltCamYaw))
+	var bolMoves: bool = nodPlayer.nodWalker.fltSpeed > 0.5
+	fltLooksAway = fltLooksAway + FLT_EVERY if fltOff > (FLT_LOOKS_AWAY if bolMoves else FLT_LOOKS_AWAY_STILL) else 0.0
+	if fltLooksAway > FLT_LOOKS_FOR:
+		fltLooksAway = 0.0
+		fltYaw = nodPlayer.fltCamYaw
+		for nodMate: TeamMate in arrMates:
+			nodMate.vc3PlacedBy = Vector3.INF
+	if vc3You.distance_to(vc3Turned) < FLT_TURN_AFTER:
 		return
 	vc3Turned = vc3You
-	if vc3Gone.length() < 10.0:
-		fltYaw = lerp_angle(fltYaw, atan2(-vc3Gone.x, -vc3Gone.z), 0.5)
+	fltYaw = lerp_angle(fltYaw, nodPlayer.fltCamYaw, 0.5)
+
+
+## How the fight goes: calm again, or time for one to go round the side.
+func _mind_fight(vc3You: Vector3) -> void:
+	var intKnown: int = 0
+	for nodFoe: HitBody in nodFight.arrKnown[HitBody.Party.TEAM]:
+		if absf(nodFight.last_seen(HitBody.Party.TEAM, nodFoe).y - vc3You.y) < FLT_FLOOR:
+			intKnown += 1
+	fltFighting = fltFighting + FLT_EVERY if intKnown > 0 else 0.0
+	fltQuiet = 0.0 if intKnown > 0 else fltQuiet + FLT_EVERY
+	if fltQuiet > FLT_CALM and enmOrder != Order.ATTACK:
+		bolLoose = false
+	fltFlankWait = maxf(fltFlankWait - FLT_EVERY, 0.0)
+	if nodFlanker != null:
+		fltFlank -= FLT_EVERY
+		if fltFlank <= 0.0 or intKnown == 0 or nodFlanker.nodBody.bolDown or nodFlanker.nodBody.share() < 0.4 or nodFlanker.nodHelps != null:
+			nodFlanker.drop_cover()
+			nodFlanker.vc3PlacedBy = Vector3.INF
+			nodFlanker = null
+			fltFlankWait = FLT_FLANK_AGAIN
+		return
+	if enmOrder != Order.FOLLOW or intKnown < INT_GROUP or fltFighting < FLT_FLANK_AFTER or fltFlankWait > 0.0 or standing() < 2 or nodPlayer.nodBody.bolDown:
+		return
+	var fltBest: float = 0.75
+	for nodMate: TeamMate in arrMates:
+		if nodMate.is_fighting() and nodMate.nodBody.share() > fltBest \
+				and nodFight.last_seen(HitBody.Party.TEAM, nodMate.nodFoe).distance_to(vc3You) > FLT_FLANK_FROM:
+			fltBest = nodMate.nodBody.share()
+			nodFlanker = nodMate
+	if nodFlanker != null:
+		fltFlank = FLT_FLANK_FOR
+		nodFlanker.drop_cover()
 
 
 ## Where the one with this number should be: its place in the wedge, or closer in where there is a wall in between.

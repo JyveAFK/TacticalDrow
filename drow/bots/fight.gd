@@ -166,7 +166,10 @@ func find_cover(nodFor: Fighter, vc3Foe: Vector3, vc3Round: Vector3, fltRoam: fl
 		var fltWalk: float = nodNav.walk(nodFor.global_position, objTry.vc3At, 40.0)
 		if fltWalk == INF:
 			continue
-		var fltScore: float = -fltWalk * 0.45 - absf(objTry.vc3At.distance_to(vc3Foe) - nodFor.resFighter.fltLikes) * 0.6 + randf() * 3.0
+		var fltCost: float = nodFor.spot_cost(objTry.vc3Out, vc3Foe)
+		if fltCost == INF:
+			continue
+		var fltScore: float = -fltWalk * 0.45 - absf(objTry.vc3At.distance_to(vc3Foe) - nodFor.likes_from(vc3Foe)) * 0.6 - fltCost + randf() * 3.0
 		if objTry.vc3At.distance_to(vc3Foe) < 4.0:
 			fltScore -= 10.0
 		if fltScore > fltBest:

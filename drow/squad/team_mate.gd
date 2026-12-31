@@ -1,7 +1,18 @@
 class_name TeamMate
 extends Fighter
-## One of your team. The Squad says where to be, and what its orders are; it fights from cover near there, holds its fire until somebody opens it,
-## and gets others up who are down.
+## One of your team, there to support you. The Squad says where to be, and what its orders are; it fights from cover near there, holds its fire until
+## somebody opens it, and gets others up who are down.
+##
+## With orders to follow, you lead: it takes cover behind or beside you as seen from whoever it fights, never in your line of fire, and gives up a
+## spot that you have left behind. One at a time goes round the side when there is a group to pin down (Squad.nodFlanker).
+
+## So far past you towards the foe is still beside you, metres; further is never cover while following.
+const FLT_BESIDE: float = 0.5
+const FLT_TOO_FAR: float = 1.5
+## A spot is given up once it is this far ahead of you.
+const FLT_GIVE_UP: float = 2.5
+## Your line of fire is this wide to either side, metres.
+const FLT_LINE: float = 1.3
 
 var nodSquad: Squad
 ## Where you were when the Squad last gave it a place.
@@ -41,7 +52,58 @@ func _round() -> Vector3:
 
 
 func _roam() -> float:
-	return nodSquad.roam()
+	return nodSquad.roam_for(self)
+
+
+func _supports() -> bool:
+	return nodSquad.enmOrder == Squad.Order.FOLLOW and nodSquad.nodFlanker != self
+
+
+## How far a spot is past you on your way to the foe (x; less than 0: behind you), and how far to the side of that line (y), metres.
+func _past_you(vc3At: Vector3, vc3Foe: Vector3) -> Vector2:
+	var vc3You: Vector3 = nodSquad.nodPlayer.nodWalker.global_position
+	var vc3Way: Vector3 = Vector3(vc3Foe.x - vc3You.x, 0.0, vc3Foe.z - vc3You.z).normalized()
+	var vc3Off: Vector3 = Vector3(vc3At.x - vc3You.x, 0.0, vc3At.z - vc3You.z)
+	return Vector2(vc3Off.dot(vc3Way), absf(vc3Off.cross(vc3Way).y))
+
+
+func _is_in_line(vc3At: Vector3, vc3Foe: Vector3) -> bool:
+	var vc2Past: Vector2 = _past_you(vc3At, vc3Foe)
+	return vc2Past.x > 0.3 and vc2Past.y < FLT_LINE
+
+
+func spot_cost(vc3At: Vector3, vc3Foe: Vector3) -> float:
+	if nodSquad.enmOrder == Squad.Order.ATTACK:
+		return 0.0
+	if _is_in_line(vc3At, vc3Foe):
+		return INF
+	if not _supports():
+		return 0.0
+	var vc2Past: Vector2 = _past_you(vc3At, vc3Foe)
+	return INF if vc2Past.x > FLT_TOO_FAR else maxf(vc2Past.x - FLT_BESIDE, 0.0) * 3.0
+
+
+## Following: a little further off than you are.
+func likes_from(vc3Foe: Vector3) -> float:
+	if not _supports():
+		return super(vc3Foe)
+	return maxf(nodSquad.nodPlayer.nodWalker.global_position.distance_to(vc3Foe) + 1.5, 5.0)
+
+
+## No cover: with you, rather than in front of you.
+func _stand(vc3Foe: Vector3) -> Vector3:
+	if _supports() and (_past_you(global_position, vc3Foe).x > FLT_BESIDE or _is_in_line(global_position, vc3Foe)):
+		return nodSquad.place_for(self)
+	return global_position
+
+
+func _fight(fltDelta: float) -> void:
+	if _supports() and objCover != null and fltLookWait == FLT_LOOK_EVERY:
+		var vc3Foe: Vector3 = nodFoe.global_position if bolSees else nodFight.last_seen(HitBody.Party.TEAM, nodFoe)
+		if _past_you(objCover.vc3Out, vc3Foe).x > FLT_GIVE_UP or _is_in_line(objCover.vc3Out, vc3Foe):
+			drop_cover()
+			fltCoverWait = 0.0
+	super(fltDelta)
 
 
 ## With orders to stay or follow it doesn't run after them.
