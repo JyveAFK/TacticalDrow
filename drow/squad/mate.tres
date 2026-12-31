@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="FighterSettings" format=3]
+
+[ext_resource type="Script" path="res://drow/bots/fighter_settings.gd" id="1_set"]
+[ext_resource type="Resource" path="res://drow/combat/mate_rifle.tres" id="2_rifle"]
+
+[resource]
+script = ExtResource("1_set")
+resRifle = ExtResource("2_rifle")
+fltRestores = 10.0
+fltSeesAside = 110.0
+fltFirst = 4.5
+fltBest = 1.5
+fltReacts = 0.4
+fltPauseLeast = 0.6
+fltPauseMost = 1.4
+fltLikes = 11.0

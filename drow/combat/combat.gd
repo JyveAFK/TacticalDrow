@@ -3,11 +3,19 @@ extends Node3D
 ## What bullets leave in the world: tracers, sparks and marks on the walls, and who they hurt. One in each world (DrowWorld, the test range).
 ## Everything is made at the start and used in turn, so nothing is made in the middle of a fight.
 
-## The physics layer of whoever can be shot (targets, and later enemies and team mates).
+## A bullet went from vc3From to vc3To. nodBy: the HitBody of whoever fired, or null.
+signal flew(vc3From: Vector3, vc3To: Vector3, nodBy: HitBody)
+
+## The physics layers of whoever can be shot: targets and enemies; you and your team. Bullets of either side pass through their own.
 const INT_LAYER: int = 1 << 4
-## The city, the traffic (TrafficDraw.INT_LAYER) and the above.
+const INT_TEAM_LAYER: int = 1 << 6
+## What bullets stop at: the city, the traffic (TrafficDraw.INT_LAYER), and the other side. Not Tower.INT_GLASS_LAYER.
 const INT_SHOT_MASK: int = 1 | 4 | INT_LAYER
-const INT_TRACERS: int = 24
+const INT_GUARD_MASK: int = 1 | 4 | INT_TEAM_LAYER
+const INT_TRACERS: int = 48
+const INT_FLASHES: int = 10
+const INT_SHOTS: int = 12
+const FLT_FLASH: float = 0.05
 const INT_SPARKS: int = 16
 const INT_MARKS: int = 160
 const INT_SOUNDS: int = 8
@@ -30,7 +38,13 @@ var arrTracers: Array[Tracer] = []
 var arrSparks: Array[GPUParticles3D] = []
 var arrSounds: Array[AudioStreamPlayer3D] = []
 var nodMarks: MultiMeshInstance3D
-var matTracer: StandardMaterial3D
+## One for each colour.
+var dicTracers: Dictionary[Color, StandardMaterial3D] = {}
+var arrFlashes: Array[Sprite3D] = []
+var arrFlashLeft: Array[float] = []
+var arrShots: Array[AudioStreamPlayer3D] = []
+var intFlash: int = 0
+var intShot: int = 0
 var intTracer: int = 0
 var intSpark: int = 0
 var intMark: int = 0
@@ -38,12 +52,8 @@ var intSound: int = 0
 
 
 func _ready() -> void:
-	matTracer = StandardMaterial3D.new()
-	matTracer.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	matTracer.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	var mshStreak: BoxMesh = BoxMesh.new()
 	mshStreak.size = Vector3(FLT_TRACER_THICK, FLT_TRACER_THICK, 1.0)
-	mshStreak.material = matTracer
 	for intI: int in range(INT_TRACERS):
 		var objTracer: Tracer = Tracer.new()
 		objTracer.nodStreak = MeshInstance3D.new()
@@ -58,14 +68,46 @@ func _ready() -> void:
 		add_child(nodSpark)
 		arrSparks.append(nodSpark)
 	_make_marks()
-	for intI: int in range(INT_SOUNDS):
+	_make_sounds(arrSounds, INT_SOUNDS, "res://drow/sound/impact.wav", 6.0, 120.0)
+	_make_sounds(arrShots, INT_SHOTS, "res://drow/sound/rifle.wav", 14.0, 300.0)
+	var texGlow: Texture2D = Rifle.glow()
+	for intI: int in range(INT_FLASHES):
+		var nodFlash: Sprite3D = Sprite3D.new()
+		nodFlash.texture = texGlow
+		nodFlash.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		nodFlash.pixel_size = 0.5 / float(texGlow.get_width())
+		nodFlash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		nodFlash.visible = false
+		add_child(nodFlash)
+		arrFlashes.append(nodFlash)
+		arrFlashLeft.append(0.0)
+
+
+func _make_sounds(arrInto: Array[AudioStreamPlayer3D], intMany: int, strPath: String, fltLoud: float, fltFar: float) -> void:
+	for intI: int in range(intMany):
 		var nodSound: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
-		nodSound.stream = load("res://drow/sound/impact.wav") as AudioStream
+		nodSound.stream = load(strPath) as AudioStream
 		nodSound.bus = &"Effects"
-		nodSound.unit_size = 6.0
-		nodSound.max_distance = 120.0
+		nodSound.unit_size = fltLoud
+		nodSound.max_distance = fltFar
 		add_child(nodSound)
-		arrSounds.append(nodSound)
+		arrInto.append(nodSound)
+
+
+## The flash and the bang of somebody else's rifle.
+func bang(vc3Muzzle: Vector3, colFlash: Color, fltPitch: float) -> void:
+	var nodFlash: Sprite3D = arrFlashes[intFlash]
+	nodFlash.position = to_local(vc3Muzzle)
+	nodFlash.modulate = colFlash * 2.0
+	nodFlash.scale = Vector3.ONE * randf_range(0.8, 1.3)
+	nodFlash.visible = true
+	arrFlashLeft[intFlash] = FLT_FLASH
+	intFlash = (intFlash + 1) % INT_FLASHES
+	var nodShot: AudioStreamPlayer3D = arrShots[intShot]
+	intShot = (intShot + 1) % INT_SHOTS
+	nodShot.position = nodFlash.position
+	nodShot.pitch_scale = fltPitch * randf_range(0.96, 1.04)
+	nodShot.play()
 
 
 ## The floating origin moved everything by -vc3Offset.
@@ -75,18 +117,21 @@ func shift(vc3Offset: Vector3) -> void:
 		objTracer.nodStreak.position -= vc3Offset
 	for nodSpark: GPUParticles3D in arrSparks:
 		nodSpark.position -= vc3Offset
-	for nodSound: AudioStreamPlayer3D in arrSounds:
+	for nodSound: AudioStreamPlayer3D in arrSounds + arrShots:
 		nodSound.position -= vc3Offset
+	for nodFlash: Sprite3D in arrFlashes:
+		nodFlash.position -= vc3Offset
 	for intI: int in range(INT_MARKS):
 		nodMarks.multimesh.set_instance_transform(intI, nodMarks.multimesh.get_instance_transform(intI).translated(-vc3Offset))
 
 
-## One bullet from vc3From along vc3Way. The tracer starts at vc3Muzzle. Returns what it hit, or null.
-func shoot(vc3From: Vector3, vc3Way: Vector3, vc3Muzzle: Vector3, resRifle: RifleSettings, arrSkip: Array[RID]) -> ShotHit:
-	var prmRay: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(vc3From, vc3From + vc3Way * resRifle.fltRange, INT_SHOT_MASK, arrSkip)
+## One bullet from vc3From along vc3Way. The tracer starts at vc3Muzzle. intMask: what can stop it. nodBy: who fires. Returns what it hit, or null.
+func shoot(vc3From: Vector3, vc3Way: Vector3, vc3Muzzle: Vector3, resRifle: RifleSettings, arrSkip: Array[RID], intMask: int = INT_SHOT_MASK, nodBy: HitBody = null) -> ShotHit:
+	var prmRay: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(vc3From, vc3From + vc3Way * resRifle.fltRange, intMask, arrSkip)
 	var dicHit: Dictionary = get_world_3d().direct_space_state.intersect_ray(prmRay)
 	var vc3End: Vector3 = dicHit["position"] if not dicHit.is_empty() else prmRay.to
 	_trace(vc3Muzzle, vc3End, resRifle)
+	flew.emit(vc3From, vc3End, nodBy)
 	if dicHit.is_empty():
 		return null
 	var objHit: ShotHit = ShotHit.new()
@@ -96,6 +141,7 @@ func shoot(vc3From: Vector3, vc3Way: Vector3, vc3Muzzle: Vector3, resRifle: Rifl
 	objHit.fltDamage = resRifle.fltDamage
 	objHit.fltHeadTimes = resRifle.fltHeadTimes
 	objHit.intShape = int(dicHit["shape"])
+	objHit.nodBy = nodBy
 	var objStruck: Object = dicHit["collider"]
 	if objStruck.has_method("take_hit"):
 		objStruck.call("take_hit", objHit)
@@ -106,6 +152,10 @@ func shoot(vc3From: Vector3, vc3Way: Vector3, vc3Muzzle: Vector3, resRifle: Rifl
 
 
 func _process(fltDelta: float) -> void:
+	for intI: int in range(INT_FLASHES):
+		if arrFlashes[intI].visible:
+			arrFlashLeft[intI] -= fltDelta
+			arrFlashes[intI].visible = arrFlashLeft[intI] > 0.0
 	for objTracer: Tracer in arrTracers:
 		if not objTracer.nodStreak.visible:
 			continue
@@ -114,8 +164,8 @@ func _process(fltDelta: float) -> void:
 
 
 func _trace(vc3Muzzle: Vector3, vc3End: Vector3, resRifle: RifleSettings) -> void:
-	matTracer.albedo_color = resRifle.colTracer * 2.5
 	var objTracer: Tracer = arrTracers[intTracer]
+	objTracer.nodStreak.material_override = _tracer_look(resRifle.colTracer)
 	intTracer = (intTracer + 1) % arrTracers.size()
 	objTracer.vc3From = to_local(vc3Muzzle)
 	objTracer.fltFar = vc3Muzzle.distance_to(vc3End)
@@ -123,6 +173,16 @@ func _trace(vc3Muzzle: Vector3, vc3End: Vector3, resRifle: RifleSettings) -> voi
 	objTracer.fltSpeed = resRifle.fltTracerSpeed
 	objTracer.fltGone = 1.0
 	_place(objTracer)
+
+
+func _tracer_look(colTracer: Color) -> StandardMaterial3D:
+	if not dicTracers.has(colTracer):
+		var matTracer: StandardMaterial3D = StandardMaterial3D.new()
+		matTracer.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		matTracer.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		matTracer.albedo_color = colTracer * 2.5
+		dicTracers[colTracer] = matTracer
+	return dicTracers[colTracer]
 
 
 ## The streak between where its tail and its head have got to; gone once the tail is there too.

@@ -17,17 +17,31 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   Run in Godot 4.8 in the cloud: walks through three parts of the city (585 m in all, some walking, some running), where none got stuck or fell more than
   10 m behind; one walled in on purpose is fetched after 7 seconds; starting over, flying off and back, and the floating origin moving. Drawn once.
   Not tested: long stairs, bridges, subway stations and drains; what it costs on a real machine. Cars don't brake for the team; the team waits for them.
-- Next: 4 a firefight, 5 the whole loop (drop, mission, evac), 6 a city that reacts, 7 breadth.
+- **Stage 4, a mission** (2026-12-31): the gunship brings you to a skyscraper; clear the roof, go down floor by floor, take the data from the vault on the
+  lowest floor, which unlocks the lift, and get out on the gunship from the roof. Corporate security shoots, takes cover, hears shots and calls the
+  others; the team shoots back, takes orders and gets you and each other up.
+  Run in Godot 4.8 in the cloud with a scripted player: one whole mission won in about 3 minutes, three more from the lowest floor out to the end, others
+  part of the way; losing, starting over (in the air too) and the floating origin moving. Looked at in pictures. Not tested: how hard it is for a
+  person, the frame rate on a real machine, a gamepad, how it sounds, the orders in a real fight. The people, gunship, floors and sounds are placeholders.
+- Next: 5 more kinds of mission and the way in and out made richer, 6 a city that reacts, 7 breadth.
 
-Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run, Space jump, E manhole, T subway train, Esc menu, F3 frame rate, F4 where bots can walk, F fly over the city and back.
+Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run, Space jump, C crouch (Ctrl while held), E the computer or a manhole,
+1 2 3 the team: follow, hold where you look, attack where you look, T subway train, Esc menu, F3 frame rate, F4 where bots can walk, F fly over the city and back.
 Puddles and reflections: Esc, Options.
 
 ## What is where
 
 - `title/drow_title.tscn` (+ `drow_title.gd`): the main scene. Deploy, Options (BubbleCity's card, courier options included), Quit.
 - `world/drow_world.tscn` (+ `drow_world.gd`, `DrowWorld`): starts the city and puts you on a street. Follows `game/world/world.gd` with the courier's
-  steps left out. While the cover is up it also makes the models of what flies and stands about the streets, which BubbleCity does as you play.
-  The time of night is `enmTime`, the starting spot `vc3Start`.
+  steps left out, finds the building, and puts up the Tower and the mission. While the cover is up it also makes the models of what flies and stands about the streets, which BubbleCity does as you play.
+  The time of night is `enmTime`; the building is looked for from `vc3Start` outwards.
+- `world/drow_streamer.gd` (`DrowStreamer`): BubbleCity's streamer, which also picks a skyscraper with a fitting roof and makes it lower by as much as the
+  Tower stands on it.
+- `mission/mission.tres` (`TowerMissionSettings`): **how hard the mission is**: floors, guards on each, how long you may be down.
+  `mission/tower_mission.gd` (`TowerMission`): the mission: puts the guards there, says what to do next, won or lost.
+  `mission/gunship_ride.gd` (`GunshipRide`): the way in and out: a way with nothing in it, the seats, getting off and on.
+- `tower/tower_plan.gd` (`TowerPlan`): what each floor is made of, from a number; plain boxes. `tower/tower.gd` (`Tower`): those boxes built, lit, solid and
+  walkable. `tower/tower_lift.gd` (`TowerLift`). BubbleCity's buildings are empty shells, so the floors are ours.
 - `player/drow_player.gd` (`DrowPlayer`): you. A `CityPlayer` on foot with the view at the eyes; walking itself is `game/player/walk_controller.gd`.
 - `player/drow_controls.gd` (`DrowControls`): the shooter's keys and pad buttons. The triggers fire and aim here instead of driving.
 - `combat/rifle.tres` (`RifleSettings`, `rifle_settings.gd`): **every number of the rifle's feel**, for the Inspector.
@@ -35,16 +49,22 @@ Puddles and reflections: Esc, Options.
   `combat/rifle_model.gd`: its boxes.
 - `combat/combat.gd` (`Combat`): where bullets go: the ray, tracers, sparks, marks. Whoever can be shot is on `Combat.INT_LAYER` and has
   `take_hit(ShotHit)` (`combat/shot_hit.gd`).
-- `combat/shooting_target.gd`, `combat/street_targets.gd`: a target, and putting some up along the street you start on.
+- `combat/hit_body.gd` (`HitBody`): what bullets hit of you, a mate or a guard, and their health; down and up again.
+- `combat/shooting_target.gd`: a target, on the test range. `combat/guard_rifle.tres`, `combat/mate_rifle.tres`: their rifles.
+- `bots/bot.gd` (`Bot`): somebody who finds their own way (it was `squad/team_mate.gd`). `bots/fighter.gd` (`Fighter`): a Bot that notices, takes cover and
+  shoots. `bots/fighter_settings.gd`: **how well**: `guards/guard.tres` and `squad/mate.tres`. `bots/fight.gd` (`Fight`): who is where, what each side
+  knows, shots heard, finding cover. `bots/person_model.gd` (`PersonModel`): how people look (it was `squad/mate_model.gd`).
+- `guards/corp_guard.gd` (`CorpGuard`): a corporate security guard.
 - `nav/nav_tiles.gd` (`NavTiles`): the walkable map: 40 m tiles within 100 m of you, baked from the districts' own collision. `path()`, `walk()`,
-  `nearest()`, `has_tile()`. Street level only, and it knows nothing of moving cars.
-- `squad/squad.gd` (`Squad`): the team: where each should be, who has to be fetched, which cars are coming.
-  `squad/team_mate.gd` (`TeamMate`): one of them: a `WalkController` that finds its own way. `squad/mate_model.gd`: how it looks.
-- `gunship/gunship.tscn` (+ `helicopter_controller.gd`, `HelicopterController`): the helicopter for the drop and the pick-up, not yet in the game. It flies
+  `nearest()`, `has_tile()`. It knows nothing of moving cars. `add_place()`: somewhere with a map of its own (the Tower).
+- `squad/squad.gd` (`Squad`): the team: the orders, where each should be, who has to be fetched, who gets whom up.
+  `squad/team_mate.gd` (`TeamMate`): one of them, a `Fighter`.
+- `gunship/gunship.tscn` (+ `helicopter_controller.gd`, `HelicopterController`): the helicopter for the drop and the pick-up. It flies
   itself: `fly_along()`, `land_at()`, `hold_at()`, `circle()`; passengers go at `seat_transform(i)`; each side door has a gun. Solid only while it stands.
   The model is a placeholder. The script is the same file as in JyveAFK/VehicleControllers: make any fix in both.
 - `test/range.tscn` (+ `range.gd`, `range_player.gd`): the test range. Open it and press F6; it loads at once, without the city.
 - `sound/`: placeholder sounds, made by `tools/make_sounds.py`.
+- `ui/mission_view.gd` (`MissionView`): the mission on your screen: what to do, the way, health, orders, hits, the end.
 - `ui/crosshair.gd` (as wide as the spread, and the hit mark), `ui/ammo_label.gd`, `ui/frame_label.gd` (F3), `ui/drow_cover.gd` (the loading cover without the pizza).
 
 ## City updates

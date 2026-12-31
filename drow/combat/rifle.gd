@@ -21,6 +21,8 @@ const FLT_WALL: float = 1.05
 var nodCamera: Camera3D
 var nodCombat: Combat
 var nodWalker: WalkController
+## Yours, so that others know who fires at them.
+var nodBody: HitBody
 ## Whether you could shoot now: on your feet, no menu open.
 var bolReady: bool = false
 var intRounds: int = 0
@@ -132,7 +134,7 @@ func _fire() -> void:
 	var arrSkip: Array[RID] = []
 	if nodWalker != null:
 		arrSkip.append(nodWalker.get_rid())
-	var objHit: ShotHit = nodCombat.shoot(nodCamera.global_position, vc3Way, nodFlash.global_position, resSettings, arrSkip)
+	var objHit: ShotHit = nodCombat.shoot(nodCamera.global_position, vc3Way, nodFlash.global_position, resSettings, arrSkip, Combat.INT_SHOT_MASK, nodBody)
 	if objHit != null:
 		landed.emit(objHit)
 	fltBloom = minf(fltBloom + resSettings.fltPerShot, resSettings.fltMostBloom)
@@ -179,7 +181,8 @@ func _wall_shove() -> float:
 	return 0.0 if dicHit.is_empty() else clampf(FLT_WALL - vc3From.distance_to(dicHit["position"]), 0.0, 0.42)
 
 
-func _make_flash() -> void:
+## The picture of a muzzle flash.
+static func glow() -> Texture2D:
 	var resGlow: Gradient = Gradient.new()
 	resGlow.colors = PackedColorArray([Color(1.0, 0.95, 1.0, 1.0), Color(0.6, 0.2, 1.0, 0.0)])
 	var texGlow: GradientTexture2D = GradientTexture2D.new()
@@ -187,8 +190,12 @@ func _make_flash() -> void:
 	texGlow.fill = GradientTexture2D.FILL_RADIAL
 	texGlow.fill_from = Vector2(0.5, 0.5)
 	texGlow.fill_to = Vector2(1.0, 0.5)
+	return texGlow
+
+
+func _make_flash() -> void:
 	var matGlow: StandardMaterial3D = StandardMaterial3D.new()
-	matGlow.albedo_texture = texGlow
+	matGlow.albedo_texture = glow()
 	matGlow.albedo_color = Color(2.0, 2.0, 2.0)
 	matGlow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	matGlow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

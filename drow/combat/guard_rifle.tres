@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="RifleSettings" format=3]
+
+[ext_resource type="Script" path="res://drow/combat/rifle_settings.gd" id="1_set"]
+
+[resource]
+script = ExtResource("1_set")
+fltRoundsPerMinute = 480.0
+intMagazine = 24
+fltDamage = 9.0
+fltHeadTimes = 1.6
+fltRange = 200.0
+fltReloadSeconds = 2.6
+colTracer = Color(1, 0.4, 0.1, 1)

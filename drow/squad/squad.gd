@@ -1,9 +1,16 @@
 class_name Squad
 extends Node3D
-## Your team: three team mates who keep a loose wedge behind you, stand looking outwards when you stop, and are fetched when they can't keep up:
-## to a spot behind your back, where you don't see them arrive.
+## Your team: three team mates, their orders, and what they do between fights. Following, they keep a loose wedge behind you, stand looking outwards
+## when you stop, and are fetched when they can't keep up: to a spot behind your back, where you don't see them arrive. They get each other up, and
+## you. How each one fights is TeamMate's and Fighter's.
+
+signal ordered(enmNew: Order)
+
+## FOLLOW: with you. HOLD: at a spot you point at, and round it. ATTACK: goes for whoever is on this floor, then follows again.
+enum Order { FOLLOW, HOLD, ATTACK }
 
 const INT_MATES: int = 3
+const ARR_NAMES: Array[String] = ["Vhaeris", "Szael", "Ilphrin"]
 ## Where each keeps to: to the right and behind, metres.
 const ARR_PLACES: Array[Vector2] = [Vector2(-1.9, 2.0), Vector2(2.0, 2.6), Vector2(-0.3, 4.4)]
 ## Which way each looks when you stand still, from the way you were going, radians.
@@ -19,12 +26,19 @@ const FLT_LOST_HIGH: float = 12.0
 const INT_LOST_STUCK: int = 5
 ## How long before the same one is fetched again, seconds.
 const FLT_FETCH_AGAIN: float = 3.0
-## The room left beside a passing car, metres.
-const FLT_CAR_ROOM: float = 0.7
+## Following, they leave a fight to come along when you are this far off, or on another floor, metres; and are back in it when this near.
+const FLT_PULL: float = 16.0
+const FLT_PULLED: float = 7.0
+const FLT_FLOOR: float = 2.5
+## How far they look for cover from where they are to be.
+const ARR_ROAM: Array[float] = [9.0, 6.0, 10.0]
+## Getting somebody up: from how near, metres, and how long it takes, seconds.
+const FLT_HELP_NEAR: float = 1.7
+const FLT_HELP_SECONDS: float = 3.0
 
 var nodPlayer: DrowPlayer
 var nodNav: NavTiles
-var nodTraffic: CityTraffic
+var nodFight: Fight
 var nodOrigin: CityOrigin
 var arrMates: Array[TeamMate] = []
 var arrFetched: Array[float] = [0.0, 0.0, 0.0]
@@ -34,22 +48,36 @@ var vc3Turned: Vector3 = Vector3.INF
 ## Whose turn it was last.
 var intNext: int = 0
 var bolOut: bool = false
+## In the gunship: nobody is sent anywhere.
+var bolSeated: bool = false
 ## How many times one was fetched (F4 and the checks).
 var intFetched: int = 0
+var enmOrder: Order = Order.FOLLOW
+## Where HOLD and ATTACK were pointed.
+var vc3Point: Vector3 = Vector3.ZERO
+## Shots have been fired: they shoot at will.
+var bolLoose: bool = false
+var nodMarker: MeshInstance3D
 
 
-func setup(nodNewPlayer: DrowPlayer, nodNewNav: NavTiles, nodNewTraffic: CityTraffic, nodNewOrigin: CityOrigin) -> void:
+func setup(nodNewPlayer: DrowPlayer, nodNewNav: NavTiles, nodNewFight: Fight, nodNewOrigin: CityOrigin) -> void:
 	nodPlayer = nodNewPlayer
 	nodNav = nodNewNav
-	nodTraffic = nodNewTraffic
+	nodFight = nodNewFight
 	nodOrigin = nodNewOrigin
 	nodOrigin.origin_shifted.connect(_on_origin_shifted)
+	nodFight.nodCombat.flew.connect(func(_vc3From: Vector3, _vc3To: Vector3, nodBy: HitBody) -> void:
+		if nodBy != null:
+			bolLoose = true)
+	_make_marker()
 
 
 func _on_origin_shifted(vc3Offset: Vector3) -> void:
 	for nodMate: TeamMate in arrMates:
 		nodMate.shift(vc3Offset)
 	vc3Turned -= vc3Offset
+	vc3Point -= vc3Offset
+	nodMarker.position -= vc3Offset
 
 
 ## Out of the world until you are next on your feet somewhere, then all of them with you.
@@ -58,45 +86,109 @@ func recall() -> void:
 		nodMate.queue_free()
 	arrMates.clear()
 	bolOut = false
+	bolLoose = false
+	bolSeated = false
+	order(Order.FOLLOW)
 
 
-## Where the others and you stand.
-func spots(nodFor: TeamMate) -> PackedVector3Array:
-	var pckOut: PackedVector3Array = PackedVector3Array()
+# ---------------------------------------------------------------- orders
+
+## vc3At: the spot it is about, for HOLD and ATTACK.
+func order(enmNew: Order, vc3At: Vector3 = Vector3.INF) -> void:
+	enmOrder = enmNew
+	if vc3At != Vector3.INF:
+		vc3Point = nodNav.nearest(vc3At)
+	if enmOrder == Order.ATTACK:
+		bolLoose = true
+	nodMarker.visible = enmOrder == Order.HOLD
+	nodMarker.global_position = vc3Point + Vector3.UP * 0.06
 	for nodMate: TeamMate in arrMates:
-		if nodMate != nodFor:
-			pckOut.append(nodMate.global_position)
-	if nodPlayer.can_shoot():
-		pckOut.append(nodPlayer.nodWalker.global_position)
-	return pckOut
+		nodMate.vc3PlacedBy = Vector3.INF
+		nodMate.fltStay = 0.0
+		nodMate.alarm()
+	ordered.emit(enmOrder)
 
 
-## Which way to get out of the way of a car that will be at vc3At within fltSoon seconds; zero if none will.
-func car_way(vc3At: Vector3, fltSoon: float) -> Vector3:
-	if nodTraffic.objGraph == null:
-		return Vector3.ZERO
-	var vc2At: Vector2 = Vector2(nodOrigin.world_x(vc3At.x) - nodTraffic.objGraph.fltBaseX, nodOrigin.world_z(vc3At.z) - nodTraffic.objGraph.fltBaseZ)
-	for objCar: TrafficCar in nodTraffic.near(vc2At):
-		if objCar == nodTraffic.objYou or objCar.fltSpeed < 1.5 or absf(objCar.fltHeight - vc3At.y) > 2.5:
-			continue
-		var vc2Off: Vector2 = vc2At - objCar.vc2At
-		var fltAhead: float = vc2Off.dot(objCar.vc2Way)
-		var fltAcross: float = objCar.vc2Way.cross(vc2Off)
-		if fltAhead < -objCar.fltHalf or fltAhead > objCar.fltHalf + objCar.fltSpeed * fltSoon or absf(fltAcross) > objCar.fltHalfWide + FLT_CAR_ROOM:
-			continue
-		var vc2Out: Vector2 = Vector2(-objCar.vc2Way.y, objCar.vc2Way.x) * (1.0 if fltAcross >= 0.0 else -1.0)
-		return Vector3(vc2Out.x, 0.0, vc2Out.y)
-	return Vector3.ZERO
+## The spot you look at, or where you stand if that is nowhere to walk to.
+func pointed_at() -> Vector3:
+	var vc3You: Vector3 = nodPlayer.nodWalker.global_position
+	var vc3From: Vector3 = nodPlayer.nodCamera.global_position
+	var vc3To: Vector3 = vc3From - nodPlayer.nodCamera.global_basis.z * 60.0
+	var dicHit: Dictionary = get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(vc3From, vc3To, 1))
+	if not dicHit.is_empty():
+		var vc3On: Vector3 = nodNav.nearest((dicHit["position"] as Vector3) + (dicHit["normal"] as Vector3) * 0.4)
+		if nodNav.walk(vc3You, vc3On, 90.0) < INF:
+			return vc3On
+	return vc3You
 
+
+## Whether you can give orders now.
+func is_ready() -> bool:
+	return bolOut and not bolSeated and nodPlayer.can_shoot()
+
+
+func _unhandled_input(evInput: InputEvent) -> void:
+	if get_tree().paused or not is_ready():
+		return
+	if evInput.is_action_pressed("drow_follow"):
+		order(Order.FOLLOW)
+	elif evInput.is_action_pressed("drow_hold"):
+		order(Order.HOLD, pointed_at())
+	elif evInput.is_action_pressed("drow_attack"):
+		order(Order.ATTACK, pointed_at())
+
+
+## Where a mate looks for cover, and how far round it.
+func round_for(nodMate: TeamMate) -> Vector3:
+	match enmOrder:
+		Order.HOLD:
+			return vc3Point
+		Order.ATTACK:
+			return nodMate.global_position.lerp(nodFight.last_seen(HitBody.Party.TEAM, nodMate.nodFoe), 0.4) if nodMate.nodFoe != null else nodMate.global_position
+	return nodPlayer.nodWalker.global_position
+
+
+func roam() -> float:
+	return ARR_ROAM[enmOrder]
+
+
+## Where a mate is to be while there is nobody to fight.
+func place_for(nodMate: TeamMate) -> Vector3:
+	var intI: int = arrMates.find(nodMate)
+	match enmOrder:
+		Order.HOLD:
+			var vc3Want: Vector3 = vc3Point + Vector3(1.6, 0.0, 0.0).rotated(Vector3.UP, TAU * float(intI) / float(INT_MATES))
+			var vc3On: Vector3 = nodNav.nearest(vc3Want)
+			return vc3On if vc3On.distance_to(vc3Want) < 1.0 else vc3Point
+		Order.ATTACK:
+			var nodFoe: HitBody = _next_foe(nodMate.global_position)
+			return nodFoe.global_position if nodFoe != null else nodNav.nearest(vc3Point)
+	return _place(intI, nodPlayer.nodWalker.global_position)
+
+
+## The nearest of them on the same floor, seen or not: that is what they are sent to find.
+func _next_foe(vc3At: Vector3) -> HitBody:
+	var nodOut: HitBody = null
+	var fltBest: float = 50.0
+	for nodFoe: HitBody in nodFight.foes_of(HitBody.Party.TEAM):
+		var fltFar: float = nodFoe.global_position.distance_to(vc3At)
+		if fltFar < fltBest and absf(nodFoe.global_position.y - vc3At.y) < FLT_FLOOR:
+			fltBest = fltFar
+			nodOut = nodFoe
+	return nodOut
+
+
+# ---------------------------------------------------------------- each tick
 
 func _physics_process(fltDelta: float) -> void:
 	for intI: int in range(arrFetched.size()):
 		arrFetched[intI] = maxf(arrFetched[intI] - fltDelta, 0.0)
+	_help(fltDelta)
 	fltWait -= fltDelta
 	if fltWait > 0.0:
 		return
 	fltWait = FLT_EVERY
-	if not nodPlayer.can_shoot():
+	if not nodPlayer.is_afoot():
 		return
 	var vc3You: Vector3 = nodPlayer.nodWalker.global_position
 	if not nodNav.has_tile(vc3You):
@@ -105,16 +197,91 @@ func _physics_process(fltDelta: float) -> void:
 		if nodPlayer.nodWalker.is_on_floor() and nodNav.nearest(vc3You).distance_to(vc3You) < 1.0:
 			_bring_out(vc3You)
 		return
+	if bolSeated:
+		vc3Turned = vc3You
+		return
 	_turn(vc3You)
+	if enmOrder == Order.ATTACK and _next_foe(arrMates[intNext].global_position) == null and arrMates[intNext].global_position.distance_to(vc3Point) < 4.0:
+		order(Order.FOLLOW)
 	intNext = (intNext + 1) % arrMates.size()
-	var nodMate: TeamMate = arrMates[intNext]
-	nodMate.bolHurry = nodPlayer.nodWalker.fltSpeed > nodPlayer.fltWalk + 0.5
+	_think(arrMates[intNext], vc3You)
+
+
+func _think(nodMate: TeamMate, vc3You: Vector3) -> void:
+	if nodMate.nodBody.bolDown:
+		nodMate.bolPulled = false
+		return
+	if nodMate.nodFoe == null and nodFight.arrKnown[HitBody.Party.TEAM].is_empty() and not (enmOrder == Order.ATTACK):
+		nodMate.bolAlert = false
+	elif bolLoose:
+		nodMate.alarm()
+	if nodMate.nodHelps != null:
+		nodMate.bolCrouch = nodMate.global_position.distance_to(nodMate.nodHelps.global_position) < FLT_HELP_NEAR
+		nodMate.bolHurry = true
+		nodMate.go_to(nodNav.nearest(nodMate.nodHelps.global_position))
+		return
+	var vc3Off: Vector3 = nodMate.global_position - vc3You
+	var bolAway: bool = absf(vc3Off.y) > FLT_FLOOR
+	nodMate.bolPulled = enmOrder == Order.FOLLOW and (bolAway or vc3Off.length() > (FLT_PULLED if nodMate.bolPulled else FLT_PULL))
+	if nodMate.is_fighting():
+		nodMate.vc3PlacedBy = Vector3.INF
+		return
+	nodMate.bolHurry = nodPlayer.nodWalker.fltSpeed > nodPlayer.fltWalk + 0.5 or nodMate.bolPulled or enmOrder == Order.ATTACK
 	nodMate.fltFace = fltYaw + (0.0 if nodPlayer.nodWalker.fltSpeed > 0.5 else ARR_FACING[intNext])
-	if nodMate.vc3PlacedBy.distance_to(vc3You) > 0.4:
+	if nodMate.vc3PlacedBy.distance_to(vc3You) > 0.4 or enmOrder == Order.ATTACK:
 		nodMate.vc3PlacedBy = vc3You
-		nodMate.go_to(_place(intNext, vc3You))
-	if arrFetched[intNext] <= 0.0 and _is_lost(nodMate, vc3You):
+		nodMate.go_to(place_for(nodMate))
+	if enmOrder == Order.FOLLOW and arrFetched[intNext] <= 0.0 and _is_lost(nodMate, vc3You):
 		_fetch(intNext, vc3You)
+
+
+## Whoever stands beside somebody who is down gets them up; if nobody does, the nearest mate who can goes.
+func _help(fltDelta: float) -> void:
+	if not bolOut:
+		return
+	var arrAll: Array[HitBody] = [nodPlayer.nodBody]
+	for nodMate: TeamMate in arrMates:
+		arrAll.append(nodMate.nodBody)
+	for nodBody: HitBody in arrAll:
+		if not nodBody.bolDown:
+			for nodMate: TeamMate in arrMates:
+				if nodMate.nodHelps == nodBody:
+					nodMate.nodHelps = null
+					nodMate.vc3PlacedBy = Vector3.INF
+			continue
+		for nodOther: HitBody in arrAll:
+			if not nodOther.bolDown and nodOther.global_position.distance_to(nodBody.global_position) < FLT_HELP_NEAR:
+				nodBody.help(fltDelta / FLT_HELP_SECONDS)
+				break
+		_send_helper(nodBody)
+
+
+func _send_helper(nodBody: HitBody) -> void:
+	var nodBest: TeamMate = null
+	var fltBest: float = 40.0
+	for nodMate: TeamMate in arrMates:
+		if nodMate.nodBody.bolDown:
+			nodMate.nodHelps = null
+			continue
+		if nodMate.nodHelps == nodBody:
+			return
+		var fltFar: float = nodMate.global_position.distance_to(nodBody.global_position)
+		# You come first; for each other they wait for a quiet moment.
+		if nodMate.nodHelps == null and fltFar < fltBest and (nodBody == nodPlayer.nodBody or not nodMate.bolSees):
+			fltBest = fltFar
+			nodBest = nodMate
+	if nodBest != null:
+		nodBest.drop_cover()
+		nodBest.nodHelps = nodBody
+
+
+## How many are on their feet.
+func standing() -> int:
+	var intOut: int = 0
+	for nodMate: TeamMate in arrMates:
+		if not nodMate.nodBody.bolDown:
+			intOut += 1
+	return intOut
 
 
 func _bring_out(vc3You: Vector3) -> void:
@@ -123,8 +290,8 @@ func _bring_out(vc3You: Vector3) -> void:
 	bolOut = true
 	for intI: int in range(INT_MATES):
 		var nodMate: TeamMate = TeamMate.new()
-		nodMate.name = "Mate%d" % (intI + 1)
-		nodMate.setup(self, nodNav, ARR_LINES[intI])
+		nodMate.name = ARR_NAMES[intI]
+		nodMate.setup_mate(self, nodFight, nodNav, ARR_LINES[intI])
 		nodMate.fltWalkSpeed = nodPlayer.fltWalk
 		nodMate.fltRunSpeed = nodPlayer.fltRun * 1.1 # A little faster than you, to catch up.
 		add_child(nodMate)
@@ -202,3 +369,18 @@ func _fetch(intI: int, vc3You: Vector3) -> void:
 			intFetched += 1
 			return
 	arrFetched[intI] = 1.0 # Nowhere now; try again soon.
+
+
+func _make_marker() -> void:
+	var mshRing: TorusMesh = TorusMesh.new()
+	mshRing.inner_radius = 0.42
+	mshRing.outer_radius = 0.5
+	var matGlow: StandardMaterial3D = StandardMaterial3D.new()
+	matGlow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	matGlow.albedo_color = Color(0.3, 1.6, 1.9)
+	mshRing.material = matGlow
+	nodMarker = MeshInstance3D.new()
+	nodMarker.mesh = mshRing
+	nodMarker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	nodMarker.visible = false
+	add_child(nodMarker)

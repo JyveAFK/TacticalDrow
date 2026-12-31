@@ -1,0 +1,347 @@
+class_name Fighter
+extends Bot
+## A Bot with a rifle: notices the other side, takes cover from them, steps out or stands up to fire a burst, ducks when bullets come close, and
+## moves on after a while. The numbers are in FighterSettings. What it does when there is nobody to fight is up to _idle() (CorpGuard, TeamMate).
+
+const FLT_LOOK_EVERY: float = 0.16
+## It fires when it looks this nearly the right way, radians.
+const FLT_FACING: float = 0.22
+## How far to either side of its door it can shoot, radians.
+const FLT_SEAT_ARC: float = 1.2
+const FLT_CROUCH_SECONDS: float = 0.22
+const COL_FLASH: Color = Color(1.0, 0.8, 0.6)
+
+var resFighter: FighterSettings
+var nodBody: HitBody
+var nodCombat: Combat
+var nodPose: Node3D
+var intBulletMask: int = 0
+## Knows there is a fight: looks for them, and shoots.
+var bolAlert: bool = false
+## Whom it fights, whether it sees them now, and for how long it has.
+var nodFoe: HitBody
+var bolSees: bool = false
+var fltSeen: float = 0.0
+var fltNotice: float = 0.0
+var fltLookWait: float = 0.0
+## Bullets close by: 0 calm, 1 keeps its head down.
+var fltPressed: float = 0.0
+var objCover: Fight.Cover
+var bolInCover: bool = false
+## Out of its cover, to shoot.
+var bolOut: bool = false
+var fltTurnLeft: float = 0.0
+var fltStay: float = 0.0
+var fltCoverWait: float = 0.0
+## Standing (0) to crouched (1), and which it wants.
+var fltCrouch: float = 0.0
+var bolCrouch: bool = false
+var fltFallen: float = 0.0
+var intRounds: int = 0
+var intBurst: int = 0
+var fltShotWait: float = 0.0
+var fltReload: float = 0.0
+## In the gunship, which moves it (GunshipRide): it looks and shoots out of its door, and doesn't walk. fltSeatYaw: the way out.
+var bolSeated: bool = false
+var fltSeatYaw: float = 0.0
+
+
+func setup_fighter(nodNewFight: Fight, nodNewNav: NavTiles, resNewFighter: FighterSettings, enmSide: HitBody.Party, nodLook: Node3D) -> void:
+	setup_bot(nodNewFight, nodNewNav, nodLook)
+	nodCombat = nodFight.nodCombat
+	resFighter = resNewFighter
+	fltWalkSpeed = resFighter.fltWalk
+	fltRunSpeed = resFighter.fltRun
+	intBulletMask = Combat.INT_GUARD_MASK if enmSide == HitBody.Party.GUARDS else Combat.INT_SHOT_MASK
+	nodPose = nodLook.get_node("Pose") as Node3D
+	nodBody = HitBody.new()
+	nodBody.setup(enmSide, resFighter.fltHealth, resFighter.fltRestores)
+	add_child(nodBody)
+	nodBody.hurt.connect(_on_hurt)
+	nodBody.downed.connect(_on_downed)
+	intRounds = resFighter.resRifle.intMagazine
+	fltLookWait = randf() * FLT_LOOK_EVERY
+
+
+func _enter_tree() -> void:
+	nodFight.join(nodBody)
+	nodFight.arrBots.append(self)
+
+
+func _exit_tree() -> void:
+	nodFight.leave(nodBody)
+	nodFight.arrBots.erase(self)
+
+
+func shift(vc3Offset: Vector3) -> void:
+	super(vc3Offset)
+	if objCover != null:
+		objCover.vc3At -= vc3Offset
+		objCover.vc3Out -= vc3Offset
+
+
+func wants_spot(vc3At: Vector3) -> bool:
+	return (objCover.vc3At if objCover != null else global_position).distance_to(vc3At) < 1.4
+
+
+# ---------------------------------------------------------------- what happens to it
+
+func keep_down(fltBy: float) -> void:
+	fltPressed = minf(fltPressed + fltBy, 1.2)
+	alarm()
+
+
+## A shot of the other side's, fired at vc3From.
+func hear(nodWho: HitBody, vc3From: Vector3) -> void:
+	alarm()
+	if not bolSees:
+		nodFight.report(nodBody.enmSide, nodWho, vc3From - Vector3.UP * 1.5)
+
+
+func alarm() -> void:
+	bolAlert = true
+
+
+func _on_hurt(objHit: ShotHit) -> void:
+	keep_down(0.35)
+	if objHit.nodBy != null and not nodBody.bolDown:
+		hear(objHit.nodBy, objHit.nodBy.eye())
+
+
+func _on_downed(_objHit: ShotHit) -> void:
+	bolHasGoal = false
+	drop_cover()
+	nodFoe = null
+	bolSees = false
+
+
+# ---------------------------------------------------------------- each tick
+
+func _physics_process(fltDelta: float) -> void:
+	fltFallen = move_toward(fltFallen, 1.0 if nodBody.bolDown else 0.0, fltDelta * 3.5)
+	fltCrouch = move_toward(fltCrouch, 1.0 if bolCrouch and not nodBody.bolDown else 0.0, fltDelta / FLT_CROUCH_SECONDS)
+	nodBody.set_high(lerpf(HitBody.FLT_TALL, HitBody.FLT_CROUCHED, fltCrouch))
+	nodPose.scale.y = lerpf(1.0, HitBody.FLT_CROUCHED / HitBody.FLT_TALL, fltCrouch)
+	nodPose.rotation.x = fltFallen * fltFallen * PI * 0.5
+	nodPose.position.y = fltFallen * 0.16
+	if bolSeated:
+		_sit(fltDelta)
+		return
+	if nodBody.bolDown:
+		bolHasGoal = false
+		bolGoing = false
+		bolAims = false
+		super(fltDelta)
+		return
+	fltPressed = maxf(fltPressed - fltDelta * 0.3, 0.0)
+	fltLookWait -= fltDelta
+	if fltLookWait <= 0.0:
+		_look(FLT_LOOK_EVERY - fltLookWait)
+		fltLookWait = FLT_LOOK_EVERY
+	if bolAlert and nodFoe != null:
+		_fight(fltDelta)
+	else:
+		drop_cover()
+		bolAims = false
+		bolCrouch = false
+		_idle(fltDelta)
+	_shoot(fltDelta)
+	super(fltDelta)
+
+
+func _sit(fltDelta: float) -> void:
+	bolCrouch = true
+	fltFace = fltSeatYaw
+	if not nodBody.bolDown:
+		fltLookWait -= fltDelta
+		if fltLookWait <= 0.0:
+			_look(FLT_LOOK_EVERY - fltLookWait)
+			fltLookWait = FLT_LOOK_EVERY
+		if bolAlert and bolSees:
+			var vc3Off: Vector3 = _flat(nodFoe.global_position)
+			var fltTurn: float = angle_difference(fltSeatYaw, atan2(-vc3Off.x, -vc3Off.z))
+			if absf(fltTurn) < FLT_SEAT_ARC:
+				fltFace = fltSeatYaw + fltTurn
+				_shoot(fltDelta)
+	fltHeading = lerp_angle(fltHeading, fltFace, 1.0 - exp(-9.0 * fltDelta))
+	rotation = Vector3(0.0, fltHeading, 0.0)
+
+
+## Nobody to fight.
+func _idle(_fltDelta: float) -> void:
+	pass
+
+
+## Where it may look for cover: round which spot, and how far from it.
+func _round() -> Vector3:
+	return global_position
+
+
+func _roam() -> float:
+	return 10.0
+
+
+# ---------------------------------------------------------------- noticing
+
+func _look(fltSince: float) -> void:
+	var vc3Eye: Vector3 = nodBody.eye()
+	var vc3Ahead: Vector3 = -global_basis.z
+	var nodBest: HitBody = null
+	var fltBest: float = INF
+	for nodWho: HitBody in nodFight.foes_of(nodBody.enmSide):
+		var vc3Off: Vector3 = nodWho.chest() - vc3Eye
+		var fltFar: float = vc3Off.length()
+		if fltFar > resFighter.fltSees:
+			continue
+		# In a fight it looks all round; before that, only ahead.
+		if not bolAlert and vc3Ahead.angle_to(Vector3(vc3Off.x, 0.0, vc3Off.z)) > deg_to_rad(resFighter.fltSeesAside):
+			continue
+		var fltScore: float = fltFar - (5.0 if nodWho == nodFoe else 0.0)
+		if fltScore < fltBest and nodFight.can_see(vc3Eye, nodWho):
+			fltBest = fltScore
+			nodBest = nodWho
+	if nodBest == null:
+		bolSees = false
+		fltSeen = maxf(fltSeen - fltSince, 0.0)
+		fltNotice = maxf(fltNotice - fltSince * 0.3, 0.0)
+		if bolAlert:
+			nodFoe = nodFight.nearest_known(nodBody.enmSide, global_position, _reach())
+		return
+	if not bolAlert:
+		var fltShare: float = clampf((fltBest - 5.0) / (resFighter.fltSees - 5.0), 0.0, 1.0)
+		fltNotice += fltSince / lerpf(resFighter.fltNoticeNear, resFighter.fltNoticeFar, fltShare)
+		if fltNotice < 1.0:
+			return
+		alarm()
+	fltSeen = fltSeen + fltSince if bolSees and nodBest == nodFoe else 0.0
+	nodFoe = nodBest
+	bolSees = true
+	nodFight.report(nodBody.enmSide, nodBest, nodBest.global_position)
+
+
+## How far up or down it minds somebody it can't see, metres.
+func _reach() -> float:
+	return Fight.FLT_FLOOR
+
+
+# ---------------------------------------------------------------- moving in a fight
+
+func drop_cover() -> void:
+	objCover = null
+	bolInCover = false
+	bolOut = false
+
+
+func _fight(fltDelta: float) -> void:
+	var vc3Foe: Vector3 = nodFoe.eye() if bolSees else nodFight.last_seen(nodBody.enmSide, nodFoe) + Vector3.UP * 1.5
+	var vc3Off: Vector3 = _flat(vc3Foe)
+	fltFace = atan2(-vc3Off.x, -vc3Off.z)
+	bolAims = bolSees or not bolGoing or objCover == null
+	bolHurry = true
+	fltStay -= fltDelta
+	fltCoverWait -= fltDelta
+	if (objCover == null or fltStay <= 0.0 or _is_flanked(vc3Foe)) and fltCoverWait <= 0.0 and not _is_busy():
+		fltCoverWait = randf_range(0.25, 0.5)
+		var objNew: Fight.Cover = nodFight.find_cover(self, vc3Foe, _round(), _roam())
+		if objNew != null:
+			objCover = objNew
+			bolInCover = false
+			bolOut = false
+			fltStay = randf_range(resFighter.fltStayLeast, resFighter.fltStayMost)
+	if _is_busy():
+		return
+	if objCover == null:
+		# Nowhere to hide: fire from where it is, low, a little closer if there is nobody to be seen.
+		bolCrouch = bolSees and fltPressed > 0.3
+		if bolSees:
+			go_to(global_position)
+		elif fltSeen <= 0.0:
+			_search(vc3Foe)
+		return
+	if not bolInCover:
+		go_to(objCover.vc3At)
+		bolCrouch = false
+		if global_position.distance_to(objCover.vc3At) < 0.7:
+			bolInCover = true
+			bolOut = false
+			fltTurnLeft = randf_range(0.2, 0.7)
+		return
+	# In and out of it by turns.
+	fltTurnLeft -= fltDelta
+	if bolOut and fltPressed > 0.75:
+		fltTurnLeft = 0.0
+	if fltTurnLeft <= 0.0 and (bolOut or fltPressed < 0.7) and (bolOut or fltReload <= 0.0):
+		bolOut = not bolOut
+		fltTurnLeft = randf_range(resFighter.fltOutLeast, resFighter.fltOutMost) if bolOut else randf_range(resFighter.fltInLeast, resFighter.fltInMost)
+	go_to(objCover.vc3Out if bolOut else objCover.vc3At)
+	bolCrouch = not bolOut
+	# Nobody there any more: go and look.
+	if bolOut and not bolSees and _seen_ago() > 5.0:
+		fltStay = 0.0
+		_search(vc3Foe)
+
+
+## Where to go when it has lost them.
+func _search(vc3Foe: Vector3) -> void:
+	go_to(vc3Foe - Vector3.UP * 1.5)
+	bolCrouch = false
+
+
+func _seen_ago() -> float:
+	var varSeen: Variant = nodFight.arrKnown[nodBody.enmSide].get(nodFoe)
+	return (varSeen as Fight.Seen).fltAgo if varSeen != null else 100.0
+
+
+## Something more pressing than the fight (getting somebody up).
+func _is_busy() -> bool:
+	return false
+
+
+## Its cover doesn't hide it any more.
+func _is_flanked(vc3Foe: Vector3) -> bool:
+	return bolInCover and not bolOut and bolSees and fltLookWait == FLT_LOOK_EVERY and fltStay < resFighter.fltStayLeast - 1.0 \
+			and nodFight.is_clear(vc3Foe, objCover.vc3At + Vector3.UP * 0.7)
+
+
+# ---------------------------------------------------------------- shooting
+
+func _shoot(fltDelta: float) -> void:
+	fltShotWait = maxf(fltShotWait - fltDelta, 0.0)
+	if fltReload > 0.0:
+		fltReload -= fltDelta
+		if fltReload <= 0.0:
+			intRounds = resFighter.resRifle.intMagazine
+		return
+	if intRounds <= 0:
+		fltReload = resFighter.resRifle.fltReloadSeconds
+		intBurst = 0
+		fltTurnLeft = minf(fltTurnLeft, 0.0) if bolOut else fltTurnLeft # Back into cover for it.
+		return
+	if not (bolAlert and bolSees) or fltSeen < resFighter.fltReacts or fltShotWait > 0.0 or (bolCrouch and bolInCover):
+		return
+	if absf(angle_difference(fltHeading, fltFace)) > FLT_FACING or bolRun and vc3Move.length() > 0.5:
+		return
+	if intBurst <= 0:
+		intBurst = randi_range(resFighter.intBurstLeast, resFighter.intBurstMost)
+	_fire()
+	intBurst -= 1
+	fltShotWait = 60.0 / resFighter.resRifle.fltRoundsPerMinute if intBurst > 0 else randf_range(resFighter.fltPauseLeast, resFighter.fltPauseMost)
+
+
+func _fire() -> void:
+	intRounds -= 1
+	var vc3Eye: Vector3 = nodBody.eye()
+	var fltOff: float = lerpf(resFighter.fltFirst, resFighter.fltBest, clampf(fltSeen / resFighter.fltSettles, 0.0, 1.0))
+	var nodWalks: WalkController = nodFoe.get_parent() as WalkController
+	if nodWalks != null:
+		fltOff += resFighter.fltAtRunner * clampf(nodWalks.fltSpeed / 6.0, 0.0, 1.0)
+	fltOff += resFighter.fltWalking * clampf(fltSpeed / fltRunSpeed, 0.0, 1.0) + fltPressed * 1.5 + nodFoe.fltHarder + nodBody.fltHarder * 0.5
+	var vc3At: Vector3 = nodFoe.chest() if nodFight.is_clear(vc3Eye, nodFoe.chest()) else nodFoe.eye()
+	var vc2Off: Vector2 = Vector2.from_angle(randf() * TAU) * sqrt(randf()) * tan(deg_to_rad(fltOff))
+	var vc3To: Vector3 = vc3Eye.direction_to(vc3At)
+	var basAim: Basis = Basis.looking_at(vc3To) if absf(vc3To.y) < 0.99 else Basis.IDENTITY
+	var vc3Way: Vector3 = (basAim * Vector3(vc2Off.x, vc2Off.y, -1.0)).normalized()
+	var vc3Muzzle: Vector3 = global_position + Vector3.UP * (nodBody.fltHigh - 0.45) + global_basis * Vector3(0.1, 0.0, -0.95)
+	var arrSkip: Array[RID] = []
+	nodCombat.shoot(vc3Eye, vc3Way, vc3Muzzle, resFighter.resRifle, arrSkip, intBulletMask, nodBody)
+	nodCombat.bang(vc3Muzzle, COL_FLASH.lerp(resFighter.resRifle.colTracer, 0.5), 1.0 if nodBody.enmSide == HitBody.Party.TEAM else 0.82)

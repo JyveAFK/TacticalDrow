@@ -1,0 +1,181 @@
+class_name MissionView
+extends Control
+## The mission on your screen: what to do next (top), the way to it (a diamond with the distance), how far you are with what takes a while, your
+## health and the team's with their orders (bottom left), where shots come from, and how it ended.
+
+const COL_BACK: Color = Color(0.0, 0.0, 0.0, 0.6)
+const COL_GOOD: Color = Color(0.45, 0.9, 1.0)
+const COL_BAD: Color = Color(1.0, 0.25, 0.25)
+const COL_WAY: Color = Color(1.0, 0.8, 0.3)
+const FLT_BAR: float = 190.0
+const FLT_MARGIN: float = 24.0
+## A hit shows for this long, seconds.
+const FLT_HIT: float = 1.4
+const ARR_ORDERS: Array[String] = ["Following", "Holding", "Attacking"]
+
+
+class Hit:
+	extends RefCounted
+	var vc3From: Vector3 = Vector3.ZERO
+	var fltLeft: float = FLT_HIT
+
+
+var nodMission: TowerMission
+var nodPlayer: DrowPlayer
+var nodSquad: Squad
+var arrHits: Array[Hit] = []
+var fltRed: float = 0.0
+var fltOrder: float = 0.0
+var nodThud: AudioStreamPlayer
+var resFont: Font
+
+
+func setup(nodNewMission: TowerMission) -> void:
+	nodMission = nodNewMission
+	nodPlayer = nodMission.nodPlayer
+	nodSquad = nodMission.nodSquad
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	resFont = ThemeDB.fallback_font
+	nodThud = AudioStreamPlayer.new()
+	nodThud.stream = load("res://drow/sound/hurt.wav") as AudioStream
+	nodThud.bus = &"Effects"
+	add_child(nodThud)
+	nodPlayer.nodBody.hurt.connect(_on_hurt)
+	nodSquad.ordered.connect(func(_enmNew: Squad.Order) -> void: fltOrder = 2.0)
+
+
+func _on_hurt(objHit: ShotHit) -> void:
+	fltRed = minf(fltRed + 0.35, 1.0)
+	nodThud.play()
+	var objNew: Hit = Hit.new()
+	objNew.vc3From = objHit.vc3Way # The way it came, so nothing has to move with the floating origin.
+	arrHits.append(objNew)
+
+
+func _process(fltDelta: float) -> void:
+	fltRed = maxf(fltRed - fltDelta * 0.9, 0.0)
+	fltOrder = maxf(fltOrder - fltDelta, 0.0)
+	for intI: int in range(arrHits.size() - 1, -1, -1):
+		arrHits[intI].fltLeft -= fltDelta
+		if arrHits[intI].fltLeft <= 0.0:
+			arrHits.remove_at(intI)
+	queue_redraw()
+
+
+func _draw() -> void:
+	if nodMission.enmStage == TowerMission.Stage.WAITING or not nodPlayer.is_afoot():
+		return
+	_draw_red()
+	_draw_hits()
+	if nodMission.is_over():
+		_draw_end()
+		return
+	_draw_task()
+	_draw_way()
+	_draw_busy()
+	_draw_team()
+
+
+func _words(strText: String, vc2Middle: Vector2, intSize: int, colText: Color, bolBox: bool = true) -> void:
+	var fltWide: float = resFont.get_string_size(strText, HORIZONTAL_ALIGNMENT_LEFT, -1.0, intSize).x
+	if bolBox:
+		draw_rect(Rect2(vc2Middle.x - fltWide * 0.5 - 14.0, vc2Middle.y - float(intSize) * 0.95, fltWide + 28.0, float(intSize) * 1.65), COL_BACK)
+	draw_string(resFont, vc2Middle + Vector2(-fltWide * 0.5, float(intSize) * 0.25), strText, HORIZONTAL_ALIGNMENT_LEFT, -1.0, intSize, colText)
+
+
+func _draw_task() -> void:
+	_words(nodMission.task(), Vector2(size.x * 0.5, 40.0), 22, Ui.COL_TEXT)
+
+
+## Red from the edges: from a hit, and while there is not much left of you.
+func _draw_red() -> void:
+	var fltShare: float = nodPlayer.nodBody.share()
+	var fltAmount: float = clampf(fltRed * 0.5 + (1.0 - fltShare) * 0.45, 0.0, 0.75)
+	if fltAmount < 0.02:
+		return
+	const INT_BANDS: int = 12
+	var fltDeep: float = size.y * 0.24
+	for intI: int in range(INT_BANDS):
+		var fltAt: float = fltDeep * float(intI) / float(INT_BANDS)
+		var colBand: Color = Color(0.7, 0.0, 0.04, fltAmount * pow(1.0 - float(intI) / float(INT_BANDS), 2.0) * 0.8)
+		draw_rect(Rect2(Vector2(fltAt, fltAt), size - Vector2(fltAt, fltAt) * 2.0).grow(-fltDeep / float(INT_BANDS) * 0.5), colBand, false, fltDeep / float(INT_BANDS))
+
+
+## Arcs round the middle, on the side the shots come from.
+func _draw_hits() -> void:
+	for objHit: Hit in arrHits:
+		var vc3Back: Vector3 = -objHit.vc3From
+		var fltWay: float = atan2(-vc3Back.x, -vc3Back.z) - nodPlayer.fltCamYaw
+		draw_arc(size * 0.5, size.y * 0.17, -PI * 0.5 - fltWay - 0.28, -PI * 0.5 - fltWay + 0.28, 16, Color(COL_BAD, clampf(objHit.fltLeft / FLT_HIT, 0.0, 1.0)), 6.0)
+
+
+func _draw_way() -> void:
+	var vc3To: Vector3 = nodMission.target()
+	if vc3To == Vector3.INF:
+		return
+	var nodCamera: Camera3D = nodPlayer.nodCamera
+	var fltFar: float = nodCamera.global_position.distance_to(vc3To)
+	if fltFar < 2.0:
+		return
+	var vc2At: Vector2 = nodCamera.unproject_position(vc3To)
+	var vc2Edge: Vector2 = Vector2(60.0, 90.0)
+	if nodCamera.is_position_behind(vc3To):
+		# At the bottom edge, on the side to turn to.
+		vc2At = Vector2(size.x - vc2At.x, size.y)
+	vc2At = vc2At.clamp(vc2Edge, size - vc2Edge)
+	const FLT_BIG: float = 9.0
+	var pckShape: PackedVector2Array = PackedVector2Array([vc2At + Vector2(0.0, -FLT_BIG), vc2At + Vector2(FLT_BIG, 0.0), vc2At + Vector2(0.0, FLT_BIG), vc2At + Vector2(-FLT_BIG, 0.0)])
+	draw_colored_polygon(pckShape, Color(COL_WAY, 0.9))
+	_words("%d m" % roundi(fltFar), vc2At + Vector2(0.0, 24.0), 15, COL_WAY)
+
+
+func _draw_busy() -> void:
+	var strText: String = ""
+	var fltShare: float = nodMission.fltDone
+	var nodBody: HitBody = nodPlayer.nodBody
+	if nodBody.bolDown:
+		fltShare = nodBody.fltHelped
+		strText = "You are down. Help is on its way (%d s)" % maxi(ceili(nodMission.resSettings.fltBleeds - nodMission.fltDownFor), 0) if nodSquad.standing() > 0 else "You are down, and so is the team"
+	elif nodMission.enmStage == TowerMission.Stage.DOWN and nodMission.is_at_goal():
+		strText = "Hold %s: take the data" % GameSettings.prompt_text("move_use")
+	else:
+		for nodMate: TeamMate in nodSquad.arrMates:
+			if nodMate.nodBody.bolDown and nodMate.global_position.distance_to(nodPlayer.nodWalker.global_position) < Squad.FLT_HELP_NEAR:
+				strText = "Getting %s up" % nodMate.name
+				fltShare = nodMate.nodBody.fltHelped
+	if strText == "":
+		return
+	var vc2At: Vector2 = Vector2(size.x * 0.5, size.y * 0.66)
+	_words(strText, vc2At, 20, Ui.COL_TEXT)
+	draw_rect(Rect2(vc2At.x - 130.0, vc2At.y + 22.0, 260.0, 8.0), COL_BACK)
+	draw_rect(Rect2(vc2At.x - 130.0, vc2At.y + 22.0, 260.0 * clampf(fltShare, 0.0, 1.0), 8.0), COL_GOOD)
+
+
+func _draw_team() -> void:
+	var fltY: float = size.y - FLT_MARGIN - 14.0
+	draw_rect(Rect2(FLT_MARGIN, fltY - 96.0, FLT_BAR + 28.0, 124.0), COL_BACK)
+	_bar(Vector2(FLT_MARGIN + 14.0, fltY), 12.0, nodPlayer.nodBody, COL_GOOD)
+	for intI: int in range(nodSquad.arrMates.size()):
+		var nodMate: TeamMate = nodSquad.arrMates[intI]
+		var fltRow: float = fltY - 62.0 + float(intI) * 18.0
+		draw_string(resFont, Vector2(FLT_MARGIN + 14.0, fltRow + 5.0), nodMate.name, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 14, COL_BAD if nodMate.nodBody.bolDown else Squad.ARR_LINES[intI])
+		if nodMate.nodBody.bolDown:
+			draw_string(resFont, Vector2(FLT_MARGIN + 90.0, fltRow + 5.0), "down", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 14, COL_BAD)
+		else:
+			_bar(Vector2(FLT_MARGIN + 90.0, fltRow - 3.0), 6.0, nodMate.nodBody, Squad.ARR_LINES[intI], FLT_BAR - 76.0)
+	var strOrder: String = ARR_ORDERS[nodSquad.enmOrder]
+	draw_string(resFont, Vector2(FLT_MARGIN + 14.0, fltY - 78.0), "%s   (1 2 3)" % strOrder, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 14, COL_WAY if fltOrder > 0.0 else Ui.COL_SOFT)
+
+
+func _bar(vc2At: Vector2, fltHigh: float, nodBody: HitBody, colBar: Color, fltLong: float = FLT_BAR) -> void:
+	draw_rect(Rect2(vc2At, Vector2(fltLong, fltHigh)), Color(1.0, 1.0, 1.0, 0.14))
+	draw_rect(Rect2(vc2At, Vector2(fltLong * nodBody.share(), fltHigh)), colBar if nodBody.share() > 0.35 else COL_BAD)
+
+
+func _draw_end() -> void:
+	var bolWon: bool = nodMission.enmStage == TowerMission.Stage.WON
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.0, 0.0, 0.02, 0.55))
+	_words("Mission complete" if bolWon else "Mission failed", size * 0.5 - Vector2(0.0, 30.0), 54, COL_GOOD if bolWon else COL_BAD, false)
+	_words("%d guards down" % nodMission.intKilled, size * 0.5 + Vector2(0.0, 24.0), 22, Ui.COL_TEXT, false)
+	_words("Fire to go again", size * 0.5 + Vector2(0.0, 64.0), 20, Ui.COL_SOFT, false)

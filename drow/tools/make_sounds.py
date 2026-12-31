@@ -64,7 +64,70 @@ def reload():
     save("reload", click(0.18, n, 620) + click(1.0, n, 480) * 1.3 + click(1.45, n, 900) + click(1.56, n, 700) * 1.2, 0.5)
 
 
+def lift():
+    """The lift's ride (TowerLift.FLT_RIDE_SECONDS): a hum that rises and falls, and a bell at the end."""
+    n = int(5.4 * RATE)
+    t = np.arange(n) / RATE
+    ride = np.clip(np.sin(np.pi * np.clip(t / 4.5, 0, 1)), 0, 1)
+    turn = 2 * np.pi * np.cumsum(60 + 70 * ride) / RATE
+    hum = (np.sin(turn) + 0.4 * np.sin(2 * turn) + 0.2 * np.sin(5 * turn)) * 0.4 * ride ** 0.4
+    wind = noise(5.4, 200, 1500) * 0.35 * ride
+    bell = np.where(t > 4.5, np.sin(2 * np.pi * 1320 * t) * np.exp(-(t - 4.5).clip(0) / 0.25) * 0.6, 0.0)
+    save("lift", hum + wind + bell, 0.45)
+
+
+def hurt():
+    """You are hit: a dull thud."""
+    n = int(0.25 * RATE)
+    t = np.arange(n) / RATE
+    save("hurt", np.sin(2 * np.pi * (70 * t + 1.5 * (1 - np.exp(-t * 40)))) * fade(n, 0.05) * 1.3 + noise(0.25, 100, 900) * fade(n, 0.03), 0.7)
+
+
+def alarm():
+    """Two tones, once; Mission plays it again."""
+    n = int(1.2 * RATE)
+    t = np.arange(n) / RATE
+    tone = np.where(t < 0.6, 620, 466)
+    save("alarm", np.sign(np.sin(2 * np.pi * np.cumsum(tone) / RATE)) * 0.3 * np.minimum(1, (1.2 - t) * 12) + 0.0, 0.3)
+
+
+def done():
+    """The computer has given up what it had."""
+    n = int(0.7 * RATE)
+    t = np.arange(n) / RATE
+    out = np.zeros(n)
+    for i, f in enumerate((660, 880, 1320)):
+        s = t - i * 0.13
+        out += np.where(s > 0, np.sin(2 * np.pi * f * s) * np.exp(-s.clip(0) / 0.14), 0.0)
+    save("done", out, 0.4)
+
+
+def rotor():
+    """The gunship: 12 beats of its blades and the engine's whine, as long as the whole turns, so that it loops."""
+    beats, every = 12, 0.0875
+    n = int(beats * every * RATE)
+    t = np.arange(n) / RATE
+    into = (t % every) / every
+    beat = np.exp(-into * 5.0) * np.minimum(1, into * 25)
+    rush = noise(n / RATE + 0.01, 80, 900)[:n]
+    k = int(0.05 * RATE)
+    ramp = np.linspace(0, 1, k)
+    rush[:k] = rush[:k] * ramp + rush[-k:] * (1 - ramp)
+    whine = sum(np.sin(2 * np.pi * round(f * n / RATE) / (n / RATE) * t) * a for f, a in ((410, 0.06), (823, 0.04), (1650, 0.02)))
+    sound = np.tanh(rush * (0.25 + 1.6 * beat) + np.sin(2 * np.pi * round(46 * n / RATE) / (n / RATE) * t) * beat * 0.9 + whine)
+    with wave.open(os.path.join(OUT, "rotor.wav"), "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(RATE)
+        out.writeframes((sound / np.max(np.abs(sound)) * 0.6 * 32767).astype("<i2").tobytes())
+
+
 os.makedirs(OUT, exist_ok=True)
 rifle()
 impact()
 reload()
+lift()
+hurt()
+alarm()
+done()
+rotor()
