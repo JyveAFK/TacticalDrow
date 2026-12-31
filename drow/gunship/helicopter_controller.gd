@@ -116,6 +116,8 @@ const FLT_LOOK_FAR: float = 1500.0
 ## By hand: it stands once it is this near the ground, metres, and slower than this over it and downwards, m/s.
 const FLT_STANDS: float = 0.05
 const FLT_STANDS_SPEED: float = 5.0
+## The steepest slope it can be set down on by hand: the upward part of the ground's normal (0.82 is 35 degrees).
+const FLT_SLOPE_UP: float = 0.82
 ## The rotor: how far it reaches, and how high it is.
 const FLT_ROTOR: float = 7.1
 const FLT_ROTOR_HIGH: float = 3.8
@@ -262,6 +264,8 @@ var _vc3Landmark: Vector3 = Vector3.INF
 var _fltTurning: float = 0.0
 var _fltNoKnock: float = 0.0
 var _nodFeeler: AnimatableBody3D
+var _bolSettling: bool = false          # the hull is against a slope and it is being set down there
+var _vc3Against: Vector3 = Vector3.ZERO # which way the last thing _slide() met faces, zero for nothing
 var _dicGuns: Dictionary[String, Node3D] = {}
 var _nodMainBlades: Node3D
 var _nodTailBlades: Node3D
@@ -574,12 +578,14 @@ func _fly_by_hand(fltDelta: float) -> void:
 	var vc3Push: Vector3 = vc3Want - vc3Velocity
 	vc3Velocity = vc3Velocity.move_toward(vc3Want, fltAcceleration * 1.6 * fltDelta)
 	_tilt(_fltTurning, vc3Push, fltDelta)
-	var vc3Pos: Vector3 = _slide(global_position, fltDelta)
+	var vc3Pos: Vector3 = _settle(fltDelta, fltFloor, vc3Hold) if _bolSettling else _slide(global_position, fltDelta)
 	fltFloor = _ground_under(vc3Pos, 20.0)
+	_bolSettling = _can_settle(vc3Pos.y - fltFloor, vc3Hold)
 	if vc3Pos.y <= fltFloor + FLT_STANDS and vc3Velocity.y <= 0.0:
 		var fltAcross: float = Vector2(vc3Velocity.x, vc3Velocity.z).length()
 		if fltAcross < FLT_STANDS_SPEED and -vc3Velocity.y < FLT_STANDS_SPEED:
 			global_position = vc3Pos
+			_bolSettling = false
 			_touch_down(fltFloor)
 			controls_changed.emit(false)
 			return
@@ -591,17 +597,41 @@ func _fly_by_hand(fltDelta: float) -> void:
 	global_transform = Transform3D(basLevel * Basis(Vector3.BACK, fltBank) * Basis(Vector3.RIGHT, fltLean), vc3Pos)
 
 
+## True while it is being lowered gently onto a slope its hull already touches, fltGap above the ground under its middle.
+## The gap has to be one that the slope explains: on the edge of a wall it doesn't settle.
+func _can_settle(fltGap: float, vc3Hold: Vector3) -> bool:
+	if vc3Hold.y > -0.15 or Vector2(vc3Hold.x, vc3Hold.z).length() > 0.15 or vc3Velocity.length() > FLT_STANDS_SPEED:
+		return false
+	if _bolSettling:
+		return true
+	if _vc3Against.y < FLT_SLOPE_UP:
+		return false
+	var fltSteep: float = Vector2(_vc3Against.x, _vc3Against.z).length() / _vc3Against.y
+	# The hull's far corner and the tail's end: how far out they are, and how high above the skids.
+	return fltGap < maxf(fltSteep * 4.3 - 0.6, fltSteep * 9.9 - 1.7) + 0.15
+
+
+## Straight down through the last bit, as the autopilot lands: the hull would hold it off the slope.
+func _settle(fltDelta: float, fltFloor: float, vc3Hold: Vector3) -> Vector3:
+	vc3Velocity = Vector3(0.0, vc3Hold.y * 1.2, 0.0)
+	var vc3To: Vector3 = global_position + vc3Velocity * fltDelta
+	vc3To.y = maxf(vc3To.y, fltFloor)
+	return vc3To
+
+
 ## Where this tick's flight ends: along whatever is in the way.
 func _slide(vc3From: Vector3, fltDelta: float) -> Vector3:
 	var vc3At: Vector3 = vc3From
 	var vc3Left: Vector3 = vc3Velocity * fltDelta
 	var objHit: KinematicCollision3D = KinematicCollision3D.new()
+	_vc3Against = Vector3.ZERO
 	for intTry: int in range(4):
 		if not _nodFeeler.test_move(Transform3D(Basis(Vector3.UP, fltYaw), vc3At), vc3Left, objHit, 0.02):
 			return vc3At + vc3Left
 		vc3At += objHit.get_travel()
 		vc3Left = objHit.get_remainder()
 		var vc3Out: Vector3 = objHit.get_normal()
+		_vc3Against = vc3Out
 		var fltInto: float = -vc3Velocity.dot(vc3Out)
 		if fltInto > 0.0:
 			_knock(fltInto)
