@@ -53,11 +53,19 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   pictures. Not tested: whether it is fun, how the jump feels and sounds, a gamepad.
 - **Whoever is down lies still** (2026-12-31): running over fallen guards or team mates no longer moves or turns them. They were still making room for you, as the
   living do. Run in Godot 4.8 in the cloud: the mission check, which now runs over the fallen guards on the roof, in two towers.
+- **Milestone 3, a quiet way in** (2026-12-31): the title offers it beside storming the roof, which is as it was. Nobody is on the roof, and the guards don't know you are there.
+  They walk their rounds and notice you bit by bit: standing or crouched, how near, in the middle or at the edge of their view, running or walking (crouched you make no
+  noise). Half noticed, they come to look. You can take one down from behind. A guard who knows raises the alarm after 7 seconds, unless nobody who knows is left; a camera
+  does at once, and has a switch on its floor. With the alarm three more come up; lose them, and all calm down. Your team is not noticed before the shooting starts, crouches when you do,
+  and holds its fire until you shoot or send it to attack. In and out without an alarm, nobody waits on the roof.
+  Run in Godot 4.8 in the cloud: its own part of the mission check, in several towers. A scripted player going straight on is nearly always noticed; one that crouches,
+  waits and uses the switch got across a floor unnoticed about half of the time, least often in the stores. Looked at in pictures. Not tested: whether it is fun and
+  fair for a person, how it sounds, a gamepad.
 - Next: 5 more kinds of mission and the way in and out made richer, 6 a city that reacts, 7 breadth.
 - **The city's texture sheet** (2026-12-31): BubbleCity's update with one sheet for all buildings, and the same sheet on the Tower's floors, the lift and the gunship.
   Run in Godot 4.8 in the cloud with a made-up sheet: pictures with and without it, a whole mission both ways. Not tested: your real sheet, the real frame rate, how much longer loading takes.
 
-Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run, Space jump, C crouch (Ctrl while held), E the computer or a manhole,
+Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run, Space jump, C crouch (Ctrl while held), E the computer, the cameras' switch, a guard from behind, or a manhole,
 Q dreamwalk (into who you look at, or who is best; and home), 4 5 6 into this one,
 H call the gunship or send it off, T subway train, Esc menu, F3 frame rate, F4 where bots can walk, F fly over the city and back.
 The team, press again for the second: 1 follow / cover (by twos; how they start), 2 stick close / hold where you look, 3 attack where you look / fall back behind you.
@@ -77,8 +85,8 @@ of the sheet's metal is kept. The people, the rifles, glass, plants and whatever
 godot --headless --path . --fixed-fps 60 res://drow/test/check_mission.tscn
 ```
 
-It takes about a minute and must end in "ALL GOOD". Run it before every pull request, with `tools/check_warnings.gd`, and with `drow/tools/check_overlaps.gd`
-after changing the Tower. `-- seed=5` plays another tower, `-- dream quick` a mission jumping from body to body all the way; the start of `drow/test/check_mission.gd` says what is checked. To watch it play, open the scene and
+It takes about two minutes and must end in "ALL GOOD". Run it before every pull request, with `tools/check_warnings.gd`, and with `drow/tools/check_overlaps.gd`
+after changing the Tower. `-- seed=5` plays another tower, `-- dream quick` a mission jumping from body to body all the way, `-- quiet` only the quiet way in, `-- measure` how easily you are noticed on each floor (two minutes); the start of `drow/test/check_mission.gd` says what is checked. To watch it play, open the scene and
 press F6. A milestone that adds something to the mission adds its part to this check.
 
 The people's movements have a check of their own, half a minute: `godot --headless --path . --fixed-fps 60 res://drow/test/people.tscn -- --check`.
@@ -97,13 +105,14 @@ arms are shown. Git ignores `user_models/`, so they never go to GitHub. Without 
 
 ## What is where
 
-- `title/drow_title.tscn` (+ `drow_title.gd`): the main scene. Deploy, Options (BubbleCity's card, courier options included), Quit.
+- `title/drow_title.tscn` (+ `drow_title.gd`): the main scene. Quiet way in, Storm the roof, Options (BubbleCity's card, courier options included), Quit.
 - `world/drow_world.tscn` (+ `drow_world.gd`, `DrowWorld`): starts the city and puts you on a street. Follows `game/world/world.gd` with the courier's
   steps left out, finds the building, and puts up the Tower and the mission. While the cover is up it also makes the models of what flies and stands about the streets, which BubbleCity does as you play.
   The time of night is `enmTime`; the building is looked for from `vc3Start` outwards.
 - `world/drow_streamer.gd` (`DrowStreamer`): BubbleCity's streamer, which also picks a skyscraper with a fitting roof and makes it lower by as much as the
   Tower stands on it.
 - `mission/mission.tres` (`TowerMissionSettings`): **how hard the mission is**: floors, guards on each, how long you may be down.
+  `bolQuiet` picks the quiet way in when you open the world itself (F6); from the title your choice there counts.
   `mission/tower_mission.gd` (`TowerMission`): the mission: puts the guards there, says what to do next, won or lost.
   `mission/gunship_ride.gd` (`GunshipRide`): the gunship in the mission: ways and circles with nothing in them, the seats and your view from them, when it
   lands, waits, comes and goes. `gunship/door_gun.tres`: what the door gun's bullets do.
@@ -127,6 +136,9 @@ arms are shown. Git ignores `user_models/`, so they never go to GitHub. Without 
 - `people/own_arms.gd` (`OwnArms`): your arms, on the camera: cut out of a whole character, put on the Rifle each frame, reloading and signalling. Where the hands go in
   each signal is in `_signal_hand()`.
 - `guards/corp_guard.gd` (`CorpGuard`): a corporate security guard.
+- `quiet/quiet.tres` (`QuietSettings`, `quiet_settings.gd`): **how easily you are noticed** on the quiet way in, the alarm and the cameras.
+  `quiet/quiet_way.gd` (`QuietWay`, `TowerMission.nodQuiet`): what the mission does differently then: the alarm, the switch, taking guards down.
+  `quiet/security_camera.gd` (`SecurityCamera`): a camera. How a guard notices you is in `guards/corp_guard.gd`; where cameras and switches are in `tower/tower_plan.gd`.
 - `nav/nav_tiles.gd` (`NavTiles`): the walkable map: 40 m tiles within 100 m of you, baked from the districts' own collision. `path()`, `walk()`,
   `nearest()`, `has_tile()`. It knows nothing of moving cars. `add_place()`: somewhere with a map of its own (the Tower).
 - `squad/squad.gd` (`Squad`): the team: the orders, their keys (`DIC_KEYS`) and hand signals (`DIC_SIGNS`), where each should be, who has to be fetched, who gets whom up.
@@ -144,7 +156,7 @@ arms are shown. Git ignores `user_models/`, so they never go to GitHub. Without 
   `fltHotFrom`, `fltHotSpreadDeg` (0: shots don't go wider) and `bolSteam`. Solid only while it stands.
   The model is a placeholder. The script is the same file as in JyveAFK/VehicleControllers: make any fix in both.
 - `test/range.tscn` (+ `range.gd`, `range_player.gd`): the test range. Open it and press F6; it loads at once, without the city.
-- `test/check_mission.tscn` (+ `check_mission.gd`): plays a whole mission by itself; see "Checking a change".
+- `test/check_mission.tscn` (+ `check_mission.gd`): plays a whole mission by itself; see "Checking a change". `test/check_quiet.gd` (`CheckQuiet`): its part for the quiet way in.
 - `test/people.tscn` (+ `people.gd`): all the people do, side by side, and its check (your own arms too).
 - `looks/sheet_parts.gd` (`SheetParts`, + `sheet_parts.gdshader`): paints the Tower, the lift and the gunship from the city's texture sheet, with one material that shows the
   buildings' own pictures. `looks/sheet_looks.gd` (`SheetLooks`), `sheet_looks.tres`: **which area goes where**.
