@@ -31,6 +31,8 @@ var vc3Goal: Vector3 = Vector3.ZERO
 var bolHasGoal: bool = false
 ## Runs all the way, but for the last steps.
 var bolHurry: bool = false
+## Never runs, however far it is.
+var bolStrolls: bool = false
 var bolGoing: bool = false
 ## Which way it looks while it stands, radians; while it walks too if bolAims.
 var fltFace: float = 0.0
@@ -132,7 +134,7 @@ func _steer(fltDelta: float) -> void:
 		vc3GainFrom = Vector3.INF
 		return
 	vc3Move = vc3To.normalized() * clampf(fltLeft / 1.2, 0.35, 1.0)
-	bolRun = fltLeft > (2.0 if bolHurry else FLT_RUN_FROM)
+	bolRun = not bolStrolls and fltLeft > (2.0 if bolHurry else FLT_RUN_FROM)
 	if fltSide != 0.0: # It was stuck: try going round whatever it is.
 		vc3Move = vc3Move.rotated(Vector3.UP, fltSide)
 	_watch_gain(fltDelta)

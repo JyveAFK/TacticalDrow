@@ -86,7 +86,7 @@ func is_fighting() -> bool:
 
 
 func _idle(_fltDelta: float) -> void:
-	bolCrouch = bolKneels and not bolGoing and nodHelps == null and nodSquad.objPairs.is_second(self)
+	bolCrouch = nodHelps == null and (nodSquad.is_sneaking() or (bolKneels and not bolGoing and nodSquad.objPairs.is_second(self)))
 
 
 func _is_busy() -> bool:

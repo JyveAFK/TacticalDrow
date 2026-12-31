@@ -1,7 +1,8 @@
 class_name MissionView
 extends Control
 ## The mission on your screen: what to do next (top), the way to it (a diamond with the distance), how far you are with what takes a while, your
-## health and the team's with their orders (bottom left), where shots come from, and how it ended.
+## health and the team's with their orders (bottom left), where shots come from, and how it ended. On the quiet way in also who is about to notice you
+## (arcs round the middle, on the side they are), what the floor knows, and the switch for the cameras.
 
 const COL_BACK: Color = Color(0.0, 0.0, 0.0, 0.6)
 const COL_GOOD: Color = Color(0.45, 0.9, 1.0)
@@ -84,6 +85,8 @@ func _draw() -> void:
 		_draw_end()
 		return
 	_draw_task()
+	if nodMission.nodQuiet != null and nodMission.enmStage in [TowerMission.Stage.DOWN, TowerMission.Stage.LIFT]:
+		_draw_quiet(nodMission.nodQuiet)
 	_draw_way()
 	_draw_busy()
 	_draw_team()
@@ -123,10 +126,45 @@ func _draw_hits() -> void:
 		draw_arc(size * 0.5, size.y * 0.17, -PI * 0.5 - fltWay - 0.28, -PI * 0.5 - fltWay + 0.28, 16, Color(COL_BAD, clampf(objHit.fltLeft / FLT_HIT, 0.0, 1.0)), 6.0)
 
 
+## Under the task what they know; an arc for each guard and camera that has begun to notice you, filling up from yellow to red; the switch.
+func _draw_quiet(nodQuiet: QuietWay) -> void:
+	var vc2At: Vector2 = Vector2(size.x * 0.5, 84.0)
+	match nodQuiet.mood():
+		QuietWay.Mood.WONDERS:
+			_words("Somebody is wondering", vc2At, 18, COL_WAY)
+		QuietWay.Mood.KNOWN:
+			var fltLeft: float = nodQuiet.time_to_alarm()
+			_words("They know you are here" + ("   ·   alarm in %d s" % ceili(fltLeft) if fltLeft < INF else ""), vc2At, 20, COL_HOT)
+		QuietWay.Mood.ALARM:
+			_words("ALARM", vc2At, 24, COL_BAD)
+	for nodGuard: CorpGuard in nodMission.dicGuards.get(nodMission.intHere, []):
+		if nodGuard.is_unaware():
+			_draw_notice(nodGuard.global_position, nodGuard.fltNotice)
+	for nodCamera: SecurityCamera in nodQuiet.arrCameras:
+		if nodCamera.bolWatched and nodCamera.bolOn and not nodQuiet.bolAlarm:
+			_draw_notice(nodCamera.global_position, nodCamera.fltNotice)
+	if nodQuiet.switch_now() != Vector3.INF:
+		_draw_mark(nodQuiet.switch_now() + Vector3.UP * 1.3, COL_BAD, "Cameras")
+
+
+func _draw_notice(vc3From: Vector3, fltNotice: float) -> void:
+	if fltNotice < 0.04:
+		return
+	var vc3Off: Vector3 = vc3From - nodPlayer.nodCamera.global_position
+	var fltMiddle: float = -PI * 0.5 - (atan2(-vc3Off.x, -vc3Off.z) - nodPlayer.fltCamYaw)
+	const FLT_HALF: float = 0.24
+	draw_arc(size * 0.5, size.y * 0.21, fltMiddle - FLT_HALF, fltMiddle + FLT_HALF, 16, Color(1.0, 1.0, 1.0, 0.2), 7.0)
+	draw_arc(size * 0.5, size.y * 0.21, fltMiddle - FLT_HALF * fltNotice, fltMiddle + FLT_HALF * fltNotice, 16, COL_WAY.lerp(COL_BAD, fltNotice), 7.0)
+
+
 func _draw_way() -> void:
 	var vc3To: Vector3 = nodMission.target()
-	if vc3To == Vector3.INF:
-		return
+	if vc3To != Vector3.INF:
+		_draw_mark(vc3To, COL_WAY)
+
+
+## A diamond at a place, or at the edge you have to turn to, with how far it is.
+func _draw_mark(vc3To: Vector3, colMark: Color, strName: String = "") -> void:
 	var nodCamera: Camera3D = nodPlayer.nodCamera
 	var fltFar: float = nodCamera.global_position.distance_to(vc3To)
 	if fltFar < 2.0:
@@ -139,8 +177,8 @@ func _draw_way() -> void:
 	vc2At = vc2At.clamp(vc2Edge, size - vc2Edge)
 	const FLT_BIG: float = 9.0
 	var pckShape: PackedVector2Array = PackedVector2Array([vc2At + Vector2(0.0, -FLT_BIG), vc2At + Vector2(FLT_BIG, 0.0), vc2At + Vector2(0.0, FLT_BIG), vc2At + Vector2(-FLT_BIG, 0.0)])
-	draw_colored_polygon(pckShape, Color(COL_WAY, 0.9))
-	_words("%d m" % roundi(fltFar), vc2At + Vector2(0.0, 24.0), 15, COL_WAY)
+	draw_colored_polygon(pckShape, Color(colMark, 0.9))
+	_words(("%s  %d m" % [strName, roundi(fltFar)]).strip_edges(), vc2At + Vector2(0.0, 24.0), 15, colMark)
 
 
 func _draw_busy() -> void:
@@ -152,6 +190,12 @@ func _draw_busy() -> void:
 		strText = "You are down. Help is on its way (%d s)" % maxi(ceili(nodMission.resSettings.fltBleeds - nodMission.fltDownFor), 0) if nodSquad.standing() > 0 else "You are down, and so is the team"
 	elif nodMission.enmStage == TowerMission.Stage.DOWN and nodMission.is_at_goal():
 		strText = "Hold %s: take the data" % GameSettings.prompt_text("move_use")
+	elif nodMission.nodQuiet != null and nodMission.nodQuiet.in_reach() != null:
+		_words("%s  take them down quietly" % GameSettings.prompt_text("move_use"), Vector2(size.x * 0.5, size.y * 0.66), 20, COL_GOOD)
+		return
+	elif nodMission.nodQuiet != null and nodMission.nodQuiet.is_at_switch():
+		strText = "Hold %s: cameras off" % GameSettings.prompt_text("move_use")
+		fltShare = nodMission.nodQuiet.fltShut
 	else:
 		for nodMate: TeamMate in nodSquad.arrMates:
 			if nodMate.nodBody.bolDown and nodMate.global_position.distance_to(nodPlayer.nodWalker.global_position) < Squad.FLT_HELP_NEAR:
@@ -298,4 +342,17 @@ func _draw_end() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.0, 0.0, 0.02, 0.55))
 	_words("Mission complete" if bolWon else "Mission failed", size * 0.5 - Vector2(0.0, 30.0), 54, COL_GOOD if bolWon else COL_BAD, false)
 	_words("%d guards down" % nodMission.intKilled, size * 0.5 + Vector2(0.0, 24.0), 22, Ui.COL_TEXT, false)
+	if nodMission.nodQuiet != null:
+		_words(_how_quiet(nodMission.nodQuiet), size * 0.5 + Vector2(0.0, 56.0), 20, Ui.COL_TEXT, false)
+		_words("Fire to go again", size * 0.5 + Vector2(0.0, 96.0), 20, Ui.COL_SOFT, false)
+		return
 	_words("Fire to go again", size * 0.5 + Vector2(0.0, 64.0), 20, Ui.COL_SOFT, false)
+
+
+func _how_quiet(nodQuiet: QuietWay) -> String:
+	var strOut: String = "Nobody ever knew you were there"
+	if nodQuiet.intAlarms > 0:
+		strOut = "The alarm went off once" if nodQuiet.intAlarms == 1 else "The alarm went off %d times" % nodQuiet.intAlarms
+	elif nodQuiet.bolKnown:
+		strOut = "Seen, but never an alarm"
+	return "%s   ·   %d taken down from behind" % [strOut, nodQuiet.intTaken]
