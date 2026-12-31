@@ -68,13 +68,16 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
 - **Milestone 4, one big building** (2026-12-31): floors of 60 x 40 m, two and a half times the first tower's, put together from 44 rooms drawn by hand (offices, labs, flats where drow live, server halls,
   guards' quarters, stores, a board floor with a shrine, empty floors), with two corridors, doors that slide open for whoever comes near, and a way that crosses over: every floor's
   way down is at the other end from where you came in. One of them is a lift that passes three floors, one a long stairwell that passes two (with a camera on the quiet way in; its switch is in the security room).
-  Another building each time. "Building" on the title goes back to the first tower, which is as it was; so does a city with no roof wide enough. On all but the roof you may leave guards behind.
+  Another building each time. "Building" on the title goes back to the first tower, which is as it was. On all but the roof you may leave guards behind.
   Run in Godot 4.8 in the cloud: its own mission check in five buildings, each won twice, storming it (4 to 5 minutes) and quietly; every room and 30 buildings checked for walkability;
   no wide roof, tried once by force. Looked at in pictures. Draw calls in those pictures: 650 to 950 on the floors and 1300 on the long stairs, against about 600 in the first tower. Not tested: the frame rate on a real machine,
   whether two runs feel different to a person, the doors' and lift's sound, a gamepad.
 - **The left arm, and the Characters tab** (2026-12-31): standing, walking, crouching and with the rifle ready, the left elbow is now 5 cm or more outside the shoulder; it used to be
   pressed into the body, because the arm was nearly straight. The people check measures it. And a tab in the editor to get your own models ready (see "Your own characters").
   Tried in the Godot 4.8 editor in the cloud with a `.glb` exported from Godot: put in, fixed, saved, all moves checked with it. Not tested: a character from Blender.
+- **A nearer edge to the city** (2026-12-31): the city is built two districts (800 m) less far out than BubbleCity's, and the fog comes in as much to hide it: `intCellsCloser` on
+  `world/drow_world.tscn` (0: as BubbleCity's). In one city, counted at the start of the mission: 55 districts instead of 120 (82 with one less); the last was in 9 seconds after the cover cleared instead of 49
+  (in the cloud, 4 processor cores). Pictures from over the roof, compared with the same fog and the whole city: no edge to be seen. Not tested: a real machine, the view from high up in the pilot's seat.
 - **The raid, a dungeon to explore** (2026-12-31): the first of four steps towards sites of several buildings. A glass top with two small floors stands on a skyscraper; a lift goes from
   there into the skyscraper itself, and no further than four floors down. From then on it is wide floors (60 x 40 m), stairs at one end and then the other, one long stairwell, and the vault. On each
   floor other rooms are sealed off and other corridors blocked. A locked door (red) is often in the way, its key card in some room on your side; barred doors (red too) open from one side and make a
@@ -140,6 +143,8 @@ others: a whole character too, of whom only the arms are shown. Without a model,
 - `title/drow_title.tscn` (+ `drow_title.gd`): the main scene. Quiet way in, Storm the roof, which building, the raid's briefing, Options (BubbleCity's card, courier options included), Quit.
 - `world/drow_world.tscn` (+ `drow_world.gd`, `DrowWorld`): starts the city and puts you on a street. Follows `game/world/world.gd` with the courier's
   steps left out, finds the building, and puts up the Tower and the mission. While the cover is up it also makes the models of what flies and stands about the streets, which BubbleCity does as you play.
+  The time of night is `enmTime`; how far out the city is built, and the fog with it, is `intCellsCloser`; the building is looked for from `vc3Start` outwards.
+- `world/drow_streamer.gd` (`DrowStreamer`): BubbleCity's streamer, which also picks a skyscraper with a fitting roof and makes it lower by as much as the
   The time of night is `enmTime`; the building is looked for from `vc3Start` outwards.
 - `world/drow_streamer.gd` (`DrowStreamer`): BubbleCity's streamer, which also picks a skyscraper with a fitting roof (or makes one the right height) and makes it lower by as much as the
   Tower stands on it. Also how many districts are made at once: many behind the cover, one while you play.
