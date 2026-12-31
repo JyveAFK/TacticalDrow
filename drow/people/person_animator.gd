@@ -84,6 +84,9 @@ var fltSignWait: float = 0.0
 ## How fast each of the easings above goes.
 enum Part { MOVING, RUNNING, LOW, KNEE, SITTING, READIED, AIMING, RELOADING, HELPING, AIR, SIGNING }
 
+## The last signal as it was shown; and the one before, when a new one began half way through.
+var _objSigned: PersonPose
+var _objSignBefore: PersonPose
 var _pckSpeeds: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 var _vc3Way: Vector3 = Vector3.ZERO
 var _vc3Push: Vector3 = Vector3.ZERO
@@ -106,16 +109,9 @@ var _trnMagazine: Transform3D = Transform3D.IDENTITY
 
 ## nodModel: a character that HumanBones knows. False if it doesn't. nodNewRifle: made by RifleModel, or null.
 func setup(nodModel: Node3D, nodNewRifle: Node3D) -> bool:
-	add_child(nodModel)
-	objBones = HumanBones.make(self)
+	objBones = HumanBones.fit(self, nodModel)
 	if objBones == null:
-		remove_child(nodModel)
 		return false
-	if absf(objBones.fltHeadHigh / 1.56 - 1.0) > 0.15: # Not in metres, or a giant: as tall as everybody else.
-		nodModel.scale *= 1.56 / objBones.fltHeadHigh
-		objBones = HumanBones.make(self)
-	for nodMixer: Node in nodModel.find_children("*", "AnimationMixer", true, false): # Its own clips would fight over the bones.
-		(nodMixer as AnimationMixer).active = false
 	nodRifle = nodNewRifle
 	if nodRifle != null:
 		add_child(nodRifle)
@@ -181,6 +177,7 @@ func signal_with(enmNew: Sign, vc3To: Vector3, fltWait: float = 0.0) -> void:
 	vc3Audience = vc3To
 	fltSignWait = fltWait
 	fltSignFor = 0.0
+	_objSignBefore = _objSigned if fltSigning > 0.01 else null
 
 
 ## Whether they are giving one, or about to.
@@ -488,6 +485,9 @@ func _help(objPose: PersonPose, trnNow: Transform3D) -> void:
 
 ## The left arm gives the signal, while the right one keeps the rifle low.
 func _sign(objPose: PersonPose, _trnNow: Transform3D) -> void:
+	if enmSign == Sign.NONE and _objSigned != null: # Broken off: from where the hand is, back to the rifle.
+		objPose.mix_top(_objSigned, fltSigning)
+		return
 	var objOut: PersonPose = PersonPose.new()
 	var qtnChest: Quaternion = objPose.qtnChest
 	var fltT: float = fltSignFor
@@ -537,6 +537,12 @@ func _sign(objPose: PersonPose, _trnNow: Transform3D) -> void:
 	objOut.pckPalm[0] = qtnYaw * vc3Palm.normalized()
 	objOut.pckElbow[0] = qtnYaw * vc3Elbow
 	objOut.pckCurl[0] = vc2Curl
+	if _objSignBefore != null:
+		var objNew: PersonPose = objOut
+		objOut = PersonPose.new()
+		objOut.mix_top(_objSignBefore, 1.0)
+		objOut.mix_top(objNew, smoothstep(0.0, 0.3, fltSignFor))
+	_objSigned = objOut
 	objPose.mix_top(objOut, fltSigning)
 
 

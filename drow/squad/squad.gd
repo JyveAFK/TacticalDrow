@@ -18,12 +18,12 @@ const DIC_KEYS: Dictionary[String, Array] = {
 	"drow_attack": [Order.ATTACK, Order.FALL_BACK],
 }
 
-## The hand signal one of them gives for each, and how soon, seconds.
+## The hand signal for each: you give it, if your hand is free, and one of them passes it on this much later, seconds.
 const DIC_SIGNS: Dictionary[Order, PersonAnimator.Sign] = {
 	Order.FOLLOW: PersonAnimator.Sign.FOLLOW, Order.COVER: PersonAnimator.Sign.COVER, Order.CLOSE: PersonAnimator.Sign.CLOSE,
 	Order.HOLD: PersonAnimator.Sign.HOLD, Order.ATTACK: PersonAnimator.Sign.ATTACK, Order.FALL_BACK: PersonAnimator.Sign.FALL_BACK,
 }
-const FLT_ANSWERS: float = 0.25
+const FLT_ANSWERS: float = 0.6
 
 const INT_MATES: int = 3
 const ARR_NAMES: Array[String] = ["Vhaeris", "Szael", "Ilphrin"]
@@ -205,6 +205,8 @@ func _unhandled_input(evInput: InputEvent) -> void:
 		if evInput.is_action_pressed(strAction):
 			var enmNew: Order = DIC_KEYS[strAction][1 if enmOrder == DIC_KEYS[strAction][0] else 0]
 			order(enmNew, pointed_at() if enmNew in [Order.HOLD, Order.ATTACK] else Vector3.INF)
+			if nodPlayer.nodRifle != null:
+				nodPlayer.nodRifle.signal_with(DIC_SIGNS[enmNew])
 			answer(enmNew)
 			return
 

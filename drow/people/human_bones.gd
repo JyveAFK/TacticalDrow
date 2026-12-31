@@ -18,12 +18,19 @@ const DIC_SIDES: Dictionary[Bone, Array] = {
 }
 ## How far a finger's joints bend for a closed fist, radians.
 const FLT_FIST: float = 1.45
+## The same for fingers of only two joints.
+const FLT_FIST_TWO: float = 1.68
+## The same for the thumb, all its joints together: over the fingers.
+const FLT_THUMB: float = 1.5
+## How high the head bone of somebody 1.8 m tall is, metres.
+const FLT_USUAL_HEAD: float = 1.56
 
 
 ## One joint of a finger.
 class Finger:
 	var intBone: int = 0
 	var bolIndex: bool = false
+	var fltFist: float = FLT_FIST
 	var vc3Axis: Vector3 = Vector3.RIGHT
 	var basUnder: Basis = Basis.IDENTITY
 
@@ -47,6 +54,8 @@ var fltBall: float = 0.13
 var fltHeadHigh: float = 1.56
 var _arrRest: Array[Transform3D] = []
 var _arrNow: Array[Transform3D] = []
+## Bones that were moved from their place (hang()).
+var _dicHung: Dictionary[int, Vector3] = {}
 var _pckAbove: PackedInt32Array = PackedInt32Array()
 var _arrBetween: Array[Transform3D] = []
 var _arrFingers: Array[Array] = [[], []]
@@ -62,6 +71,22 @@ static func make(nodModel: Node3D) -> HumanBones:
 			objNew._measure(nodModel)
 			return objNew
 	return null
+
+
+## Puts nodModel under nodIn, as tall as everybody else if it is far from that (not in metres, or a giant), with its own clips off. Null, and not put
+## there, if it has no such bones.
+static func fit(nodIn: Node3D, nodModel: Node3D) -> HumanBones:
+	nodIn.add_child(nodModel)
+	var objOut: HumanBones = make(nodIn)
+	if objOut == null:
+		nodIn.remove_child(nodModel)
+		return null
+	if absf(objOut.fltHeadHigh / FLT_USUAL_HEAD - 1.0) > 0.15:
+		nodModel.scale *= FLT_USUAL_HEAD / objOut.fltHeadHigh
+		objOut = make(nodIn)
+	for nodMixer: Node in nodModel.find_children("*", "AnimationMixer", true, false): # Its own clips would fight over the bones.
+		(nodMixer as AnimationMixer).active = false
+	return objOut
 
 
 # ---------------------------------------------------------------- turning them
@@ -97,12 +122,19 @@ func turn(enmBone: Bone, basTurn: Basis) -> void:
 		_turn(pckAt[enmBone], _by(basTurn))
 
 
+## Hangs an arm from another spot than the shoulder it belongs to (OwnArms). Before reach().
+func hang(enmBone: Bone, vc3At: Vector3) -> void:
+	var intBone: int = pckAt[enmBone]
+	_dicHung[intBone] = _under(intBone).affine_inverse() * (trnTo * vc3At)
+	nodBones.set_bone_pose_position(intBone, _dicHung[intBone])
+
+
 ## An arm or a leg from its first bone: its end at vc3To, or as near as it gets, and the elbow or knee on the side of vc3Way.
 func reach(enmFirst: Bone, vc3To: Vector3, vc3Way: Vector3, bolLeg: bool) -> void:
 	var intFirst: int = pckAt[enmFirst]
 	var intSecond: int = pckAt[enmFirst + 1]
 	var intEnd: int = pckAt[enmFirst + 2]
-	var vc3From: Vector3 = _under(intFirst) * nodBones.get_bone_rest(intFirst).origin
+	var vc3From: Vector3 = _under(intFirst) * _hangs_at(intFirst)
 	var vc3Rest1: Vector3 = _arrRest[intSecond].origin - _arrRest[intFirst].origin
 	var vc3Rest2: Vector3 = _arrRest[intEnd].origin - _arrRest[intSecond].origin
 	var fltOne: float = vc3Rest1.length()
@@ -134,7 +166,7 @@ func close_hand(intSide: int, vc2Curl: Vector2) -> void:
 		return
 	_pckCurls[intSide] = vc2Curl
 	for objFinger: Finger in _arrFingers[intSide]:
-		var basBent: Basis = objFinger.basUnder * Basis(objFinger.vc3Axis, FLT_FIST * (vc2Curl.x if objFinger.bolIndex else vc2Curl.y)) * _arrRest[objFinger.intBone].basis
+		var basBent: Basis = objFinger.basUnder * Basis(objFinger.vc3Axis, objFinger.fltFist * (vc2Curl.x if objFinger.bolIndex else vc2Curl.y)) * _arrRest[objFinger.intBone].basis
 		nodBones.set_bone_pose_rotation(objFinger.intBone, basBent.orthonormalized().get_rotation_quaternion())
 
 
@@ -148,7 +180,11 @@ func _turn(intBone: int, basBy: Basis) -> void:
 	var trnUnder: Transform3D = _under(intBone)
 	var basWant: Basis = (basBy * _arrRest[intBone].basis).orthonormalized()
 	nodBones.set_bone_pose_rotation(intBone, (trnUnder.basis.inverse() * basWant).orthonormalized().get_rotation_quaternion())
-	_arrNow[intBone] = Transform3D(basWant, trnUnder * nodBones.get_bone_rest(intBone).origin)
+	_arrNow[intBone] = Transform3D(basWant, trnUnder * _hangs_at(intBone))
+
+
+func _hangs_at(intBone: int) -> Vector3:
+	return _dicHung[intBone] if _dicHung.has(intBone) else nodBones.get_bone_rest(intBone).origin
 
 
 ## What a bone hangs from, as it is now. (Reckoned here: asking the skeleton makes it work out all its bones again each time.)
@@ -287,16 +323,17 @@ func _link() -> void:
 func _find_fingers() -> void:
 	for intSide: int in range(2):
 		var arrTodo: Array[int] = []
+		var arrThumb: Array[Finger] = []
 		arrTodo.assign(nodBones.get_bone_children(pckAt[Bone.L_HAND + intSide * INT_RIGHT]))
 		while not arrTodo.is_empty():
 			var intBone: int = arrTodo.pop_back()
 			var strName: String = nodBones.get_bone_name(intBone).to_lower()
-			if strName.contains("thumb"):
-				continue
+			var bolThumb: bool = strName.contains("thumb")
 			var pckNext: PackedInt32Array = nodBones.get_bone_children(intBone)
 			arrTodo.append_array(Array(pckNext))
 			var vc3Finger: Vector3 = _arrRest[pckNext[0]].origin - _arrRest[intBone].origin if not pckNext.is_empty() else _rest_along(intSide)
-			var vc3Axis: Vector3 = vc3Finger.cross(_rest_palm(intSide))
+			# The fingers close towards the palm; the thumb goes across it as well.
+			var vc3Axis: Vector3 = vc3Finger.cross(_rest_palm(intSide) + basRest.z if bolThumb else _rest_palm(intSide))
 			if vc3Axis.length_squared() < 1e-12:
 				continue
 			var objFinger: Finger = Finger.new()
@@ -304,4 +341,23 @@ func _find_fingers() -> void:
 			objFinger.bolIndex = strName.contains("index")
 			objFinger.vc3Axis = vc3Axis.normalized()
 			objFinger.basUnder = _arrRest[nodBones.get_bone_parent(intBone)].basis.inverse()
+			objFinger.fltFist = _fist(intBone)
 			_arrFingers[intSide].append(objFinger)
+			if bolThumb:
+				arrThumb.append(objFinger)
+		for objFinger: Finger in arrThumb:
+			objFinger.fltFist = FLT_THUMB / float(arrThumb.size())
+
+
+## How far this joint of a finger bends for a fist: the fewer there are, the further.
+func _fist(intBone: int) -> float:
+	var intJoints: int = 1
+	var intUp: int = nodBones.get_bone_parent(intBone)
+	while intUp != pckAt[Bone.L_HAND] and intUp != pckAt[Bone.R_HAND]:
+		intJoints += 1
+		intUp = nodBones.get_bone_parent(intUp)
+	var pckNext: PackedInt32Array = nodBones.get_bone_children(intBone)
+	while not pckNext.is_empty():
+		intJoints += 1
+		pckNext = nodBones.get_bone_children(pckNext[0])
+	return FLT_FIST_TWO if intJoints < 3 else FLT_FIST
