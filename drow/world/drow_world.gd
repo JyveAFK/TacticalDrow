@@ -20,6 +20,9 @@ const STR_TITLE_SCENE: String = "res://drow/title/drow_title.tscn"
 @export var enmTime: CityNight.TimeOfNight = CityNight.TimeOfNight.MIDNIGHT
 ## The skyscraper is looked for from here outwards.
 @export var vc3Start: Vector3 = LandSurvey.VC3_START
+## The city is built this many districts (CitySettings.fltCellSize, 400 m) less far out than BubbleCity's, on every side, and the fog comes in as much
+## to hide where it stops. 0: as far as BubbleCity's.
+@export_range(0, 3) var intCellsCloser: int = 2
 
 var objLayout: CityLayout
 var resEnv: Environment
@@ -69,7 +72,8 @@ func _enter_tree() -> void:
 	get_tree().physics_interpolation = true
 	GameSettings.setup()
 	DrowControls.ensure()
-	resCitySettings = LandSurvey.settings_now(resCitySettings)
+	resCitySettings = LandSurvey.settings_now(resCitySettings) # A copy.
+	resCitySettings.fltRingRadius -= _closer()
 	CityChunk.fltRangeShare = 1.0
 
 
@@ -100,6 +104,11 @@ func _ready() -> void:
 	print("[DrowWorld] City seed %d, region %s" % [resCitySettings.intMasterSeed, objLayout.objRegion.resPreset.strName])
 
 
+## How much nearer than BubbleCity's the city's edge and the fog are, metres. The lighter picture's city is small as it is.
+func _closer() -> float:
+	return 0.0 if GameSettings.is_light() else float(intCellsCloser) * resCitySettings.fltCellSize
+
+
 func _add(nodNew: Node, strName: String) -> void:
 	nodNew.name = strName
 	add_child(nodNew)
@@ -112,6 +121,10 @@ func _set_look() -> void:
 	# A copy, so the time of night never changes the saved resource.
 	nodEnvironment.environment = nodEnvironment.environment.duplicate(true)
 	resEnv = nodEnvironment.environment
+	# Its end as much nearer as the city's edge is, and its start by the same share, before CityNight takes them for the edited ones.
+	var fltFogShare: float = 1.0 - _closer() / resEnv.fog_depth_end
+	resEnv.fog_depth_begin *= fltFogShare
+	resEnv.fog_depth_end *= fltFogShare
 	var dicTime: Dictionary = nodClock.values()
 	CityNight.set_windows(dicTime)
 	CityNight.apply_time(dicTime, nodSun, resEnv)

@@ -75,6 +75,9 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
 - **The left arm, and the Characters tab** (2026-12-31): standing, walking, crouching and with the rifle ready, the left elbow is now 5 cm or more outside the shoulder; it used to be
   pressed into the body, because the arm was nearly straight. The people check measures it. And a tab in the editor to get your own models ready (see "Your own characters").
   Tried in the Godot 4.8 editor in the cloud with a `.glb` exported from Godot: put in, fixed, saved, all moves checked with it. Not tested: a character from Blender.
+- **A nearer edge to the city** (2026-12-31): the city is built two districts (800 m) less far out than BubbleCity's, and the fog comes in as much to hide it: `intCellsCloser` on
+  `world/drow_world.tscn` (0: as BubbleCity's). In one city, counted at the start of the mission: 55 districts instead of 120 (82 with one less); the last was in 9 seconds after the cover cleared instead of 49
+  (in the cloud, 4 processor cores). Pictures from over the roof, compared with the same fog and the whole city: no edge to be seen. Not tested: a real machine, the view from high up in the pilot's seat.
 - Next: 5 more kinds of mission and the way in and out made richer, 6 a city that reacts, 7 breadth.
 - **The city's texture sheet** (2026-12-31): BubbleCity's update with one sheet for all buildings, and the same sheet on the Tower's floors, the lift and the gunship.
   Run in Godot 4.8 in the cloud with a made-up sheet: pictures with and without it, a whole mission both ways. Not tested: your real sheet, the real frame rate, how much longer loading takes.
@@ -127,7 +130,7 @@ others: a whole character too, of whom only the arms are shown. Without a model,
 - `title/drow_title.tscn` (+ `drow_title.gd`): the main scene. Quiet way in, Storm the roof, which building, Options (BubbleCity's card, courier options included), Quit.
 - `world/drow_world.tscn` (+ `drow_world.gd`, `DrowWorld`): starts the city and puts you on a street. Follows `game/world/world.gd` with the courier's
   steps left out, finds the building, and puts up the Tower and the mission. While the cover is up it also makes the models of what flies and stands about the streets, which BubbleCity does as you play.
-  The time of night is `enmTime`; the building is looked for from `vc3Start` outwards.
+  The time of night is `enmTime`; how far out the city is built, and the fog with it, is `intCellsCloser`; the building is looked for from `vc3Start` outwards.
 - `world/drow_streamer.gd` (`DrowStreamer`): BubbleCity's streamer, which also picks a skyscraper with a fitting roof and makes it lower by as much as the
   Tower stands on it. Also how many districts are made at once: many behind the cover, one while you play.
 - `mission/mission.tres` (`TowerMissionSettings`; `mission/wide.tres` for the wide building): **how hard the mission is**: floors, guards on each, how long you may be down.

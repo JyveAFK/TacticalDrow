@@ -189,6 +189,7 @@ func _run() -> void:
 	nodWorld = (load(STR_WORLD) as PackedScene).instantiate() as DrowWorld
 	nodWorld.resCitySettings = nodWorld.resCitySettings.duplicate() as CitySettings
 	nodWorld.resCitySettings.fltRingRadius = 420.0
+	nodWorld.intCellsCloser = 0 # It is small enough.
 	add_child(nodWorld)
 	nodWorld.nodCover.fltMaxWait = INF # Its clock runs ahead with --fixed-fps; ours is on the wall.
 	while not nodWorld.nodCover.bolIsCleared:
