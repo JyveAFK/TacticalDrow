@@ -1,6 +1,6 @@
 class_name TowerMission
 extends Node3D
-## One mission in the Tower: in on the gunship (GunshipRide), clear the roof, fight your way down floor by floor, take what is in the vault, which unlocks the lift; up again, and out
+## One mission in the Tower: round the roof on the gunship (GunshipRide), clear the roof, fight your way down floor by floor, take what is in the vault, which unlocks the lift; up again, and out
 ## on the gunship. Puts the guards on each floor as you get near it, says what to do next, and decides when it is won or lost.
 
 signal ended(bolWon: bool)
@@ -57,7 +57,9 @@ func setup(resNewSettings: TowerMissionSettings, nodNewTower: Tower, nodNewPlaye
 	nodRide.name = "GunshipRide"
 	add_child(nodRide)
 	nodRide.setup(nodTower, nodPlayer, nodSquad)
+	nodRide.bolLocked = resSettings.bolAutopilotOnly
 	nodRide.set_down.connect(_on_set_down)
+	nodRide.lost.connect(_end.bind(false))
 	nodRide.picked_up.connect(_on_picked_up)
 	nodAlarm = _sound("res://drow/sound/alarm.wav", -14.0)
 	nodDone = _sound("res://drow/sound/done.wav", -4.0)
@@ -175,6 +177,7 @@ func _physics_process(fltDelta: float) -> void:
 	if not nodPlayer.is_afoot():
 		return
 	fltSince += fltDelta
+	nodRide.bolRoofClear = left_on(0) == 0
 	if enmStage == Stage.ARRIVING:
 		_warn_roof()
 		return
@@ -190,6 +193,8 @@ func _physics_process(fltDelta: float) -> void:
 		intHere = intNow
 	match enmStage:
 		Stage.DOWN:
+			if intHere == 0 and Input.is_action_just_pressed("drow_call"):
+				nodRide.call_or_send()
 			_send_late()
 			_go_down(fltDelta)
 		Stage.LIFT:
@@ -224,7 +229,11 @@ func _send_late() -> void:
 		_send(nodGuard)
 
 
+## Home, or up again for another round if you haven't got it yet.
 func _on_picked_up() -> void:
+	if enmStage != Stage.TOP:
+		enmStage = Stage.ARRIVING
+		return
 	enmStage = Stage.LEAVING
 	fltSince = 0.0
 	nodAlarm.stop()
@@ -330,7 +339,9 @@ func task() -> String:
 	var strGuards: String = "1 guard left" if intLeft == 1 else "%d guards left" % intLeft
 	match enmStage:
 		Stage.ARRIVING:
-			return "Going in: clear the roof"
+			if left_on(0) == 0:
+				return "The roof is clear: land"
+			return "Clear the roof   ·   %s" % strGuards
 		Stage.DOWN:
 			var strFloor: String = "Roof" if intHere == 0 else "Floor %d of %d: %s" % [intHere, resSettings.intFloors, nodTower.name_of(intHere).to_lower()]
 			if intHere == resSettings.intFloors:
@@ -350,6 +361,8 @@ func task() -> String:
 ## Where that is, or Vector3.INF for nowhere in particular.
 func target() -> Vector3:
 	match enmStage:
+		Stage.ARRIVING:
+			return nodTower.pad().origin + Vector3.UP * 1.0 if nodRide.is_pilot() else Vector3.INF
 		Stage.DOWN:
 			if intHere == resSettings.intFloors:
 				return nodTower.goal() + Vector3.UP * 1.2

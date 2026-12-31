@@ -31,7 +31,7 @@ func _on_landed(objHit: ShotHit) -> void:
 
 func _process(fltDelta: float) -> void:
 	fltHit = maxf(fltHit - fltDelta, 0.0)
-	visible = nodRifle.bolReady
+	visible = nodRifle.bolReady or nodRifle.bolMounted
 	queue_redraw()
 
 

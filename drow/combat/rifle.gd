@@ -25,6 +25,8 @@ var nodWalker: WalkController
 var nodBody: HitBody
 ## Whether you could shoot now: on your feet, no menu open.
 var bolReady: bool = false
+## You are at a gun that is not this one: the crosshair stays, for it.
+var bolMounted: bool = false
 var intRounds: int = 0
 var fltReload: float = 0.0
 ## From the hip (0) to aiming (1).

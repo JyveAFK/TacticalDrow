@@ -75,6 +75,7 @@ func _draw() -> void:
 	_draw_way()
 	_draw_busy()
 	_draw_team()
+	_draw_ride()
 
 
 func _words(strText: String, vc2Middle: Vector2, intSize: int, colText: Color, bolBox: bool = true) -> void:
@@ -150,6 +151,45 @@ func _draw_busy() -> void:
 	_words(strText, vc2At, 20, Ui.COL_TEXT)
 	draw_rect(Rect2(vc2At.x - 130.0, vc2At.y + 22.0, 260.0, 8.0), COL_BACK)
 	draw_rect(Rect2(vc2At.x - 130.0, vc2At.y + 22.0, 260.0 * clampf(fltShare, 0.0, 1.0), 8.0), COL_GOOD)
+
+
+## In the gunship: the keys, and how hot the gun is or how much the gunship can still take. Outside: how to call it, or get in.
+func _draw_ride() -> void:
+	var nodRide: GunshipRide = nodMission.nodRide
+	var vc2At: Vector2 = Vector2(size.x * 0.5, size.y - 40.0)
+	if nodRide.fltNote > 0.0:
+		_words(nodRide.strNote, Vector2(size.x * 0.5, 84.0), 20, COL_WAY)
+	if not nodRide.is_flying_you():
+		if nodMission.enmStage != TowerMission.Stage.DOWN or nodMission.intHere != 0 or nodPlayer.bolSeated:
+			return
+		if nodRide.can_board():
+			_words("%s  get in" % GameSettings.prompt_text("move_use"), vc2At, 17, Ui.COL_TEXT)
+		elif nodRide.enmPhase == GunshipRide.Phase.AROUND:
+			_words("%s  call the gunship" % GameSettings.prompt_text("drow_call"), vc2At, 15, Ui.COL_SOFT)
+		elif nodRide.enmPhase == GunshipRide.Phase.WAITING or nodRide.enmPhase == GunshipRide.Phase.COMING:
+			_words("%s  send the gunship off" % GameSettings.prompt_text("drow_call"), vc2At, 15, Ui.COL_SOFT)
+		return
+	var nodShip: HelicopterController = nodRide.nodShip
+	var strLand: String = "%s  land on the roof" % GameSettings.prompt_text("helicopter_land")
+	var strKeys: String = ""
+	var fltShare: float = nodShip.fltHeat
+	var colBar: Color = COL_BAD if nodShip.bolOverheated else COL_WAY
+	var strBar: String = "Too hot" if nodShip.bolOverheated else "Heat"
+	if nodRide.is_pilot():
+		strKeys = "%s  to the gun     %s  view     %s     W S A D  fly     Q E  sideways     Space C  up, down" % [GameSettings.prompt_text("helicopter_seat"), GameSettings.prompt_text("helicopter_view"), strLand]
+		fltShare = clampf(nodShip.fltHealth / nodShip.fltMaxHealth, 0.0, 1.0)
+		colBar = COL_GOOD if fltShare > 0.35 else COL_BAD
+		strBar = "Gunship"
+	else:
+		strKeys = "%s  other door     %s" % [GameSettings.prompt_text("helicopter_swap_side"), strLand]
+		if not nodShip.bolAutopilotOnly:
+			strKeys = "%s  fly it yourself     %s" % [GameSettings.prompt_text("helicopter_seat"), strKeys]
+	_words(strKeys, vc2At, 15, Ui.COL_TEXT)
+	var vc2Bar: Vector2 = Vector2(size.x - FLT_MARGIN - FLT_BAR, size.y - FLT_MARGIN - 14.0)
+	draw_rect(Rect2(vc2Bar - Vector2(14.0, 30.0), Vector2(FLT_BAR + 28.0, 56.0)), COL_BACK)
+	draw_string(resFont, vc2Bar - Vector2(0.0, 10.0), strBar, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 14, Ui.COL_TEXT)
+	draw_rect(Rect2(vc2Bar, Vector2(FLT_BAR, 12.0)), Color(1.0, 1.0, 1.0, 0.14))
+	draw_rect(Rect2(vc2Bar, Vector2(FLT_BAR * fltShare, 12.0)), colBar)
 
 
 func _draw_team() -> void:

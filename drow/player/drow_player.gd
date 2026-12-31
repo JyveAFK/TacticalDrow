@@ -44,6 +44,10 @@ var bolArmed: bool = true
 var bolRooted: bool = false
 ## In the gunship, which moves you (GunshipRide).
 var bolSeated: bool = false
+## In it, at the gun or the stick: the rifle is away.
+var bolMans: bool = false
+## Where you see from instead of your own eyes, or Vector3.INF. For this frame only (GunshipRide).
+var vc3EyeAt: Vector3 = Vector3.INF
 
 
 func _ready() -> void:
@@ -127,9 +131,9 @@ func _process(fltDelta: float) -> void:
 	super(fltDelta)
 	if nodRifle != null:
 		nodRifle.nodWalker = nodWalker
-		nodRifle.bolReady = can_shoot() and bolArmed
+		nodRifle.bolReady = can_shoot() and bolArmed and not bolMans
 	nodBody.bolAbsent = not is_afoot()
-	if Input.is_action_just_pressed("drow_crouch") and can_shoot():
+	if Input.is_action_just_pressed("drow_crouch") and can_shoot() and not bolSeated:
 		bolCrouch = not bolCrouch
 	if nodBody.bolDown or (bolCrouch and Input.is_action_just_pressed("move_fast")):
 		bolCrouch = false
@@ -175,7 +179,7 @@ func _follow(fltDelta: float) -> void:
 	var vc3Eye: Vector3 = nodWalker.feet_drawn() + Vector3.UP * (lerpf(lerpf(FLT_EYE, FLT_EYE_LOW, smoothstep(0.0, 1.0, fltLow)), FLT_EYE_DOWN, smoothstep(0.0, 1.0, fltFallen)) + _sway(fltDelta))
 	if nodWalker.bolSwimming and not nodWalker.bolClimbing:
 		vc3Eye.y = nodWalker.fltWaterY + FLT_CAM_OVER_WATER
-	nodCamera.global_position = vc3Eye
+	nodCamera.global_position = vc3Eye if vc3EyeAt == Vector3.INF else vc3EyeAt
 	var vc2Kick: Vector2 = nodRifle.vc2Kick if nodRifle != null else Vector2.ZERO
 	nodCamera.fltYaw = fltCamYaw + vc2Kick.x
 	nodCamera.fltPitch = clampf(fltCamPitch + vc2Kick.y, -FLT_LOOK_LIMIT, FLT_LOOK_LIMIT)
