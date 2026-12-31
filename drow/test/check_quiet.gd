@@ -8,6 +8,8 @@ extends RefCounted
 const FLT_CROSSES: float = 90.0
 ## From the foot of the stairs, a few steps up them: out of sight of the floor.
 const VC3_UP_STAIRS: Vector3 = Vector3(0.0, 1.6, -3.4)
+const FLT_EYE: float = 1.46 ## A guard's eyes above a spot; spots are 0.2 m above the floor.
+const FLT_LIES: float = 0.2 ## A body lying there, the same way.
 
 var nodCheck: Node
 var nodWorld: DrowWorld
@@ -82,6 +84,15 @@ func _place_you(vc3At: Vector3, vc3Look: Vector3) -> void:
 	nodWorld.nodPlayer.nodWalker.teleport(Transform3D(Basis.IDENTITY, vc3At))
 
 
+## A few steps up the stairs you came by: on this floor still, but out of the guards' sight.
+func _hide() -> void:
+	_place_you(_up_stairs(mission().intHere), nodWorld.nodTower.global_position)
+
+
+func _up_stairs(intLevel: int) -> Vector3:
+	return nodWorld.nodTower.to_global(nodWorld.nodTower.to_local(nodWorld.nodTower.stairs_foot(intLevel - 1)) + VC3_UP_STAIRS)
+
+
 ## You at the foot of the stairs to a floor, its own guards gone; the team waits up there.
 func _go_to_floor(intLevel: int) -> void:
 	nodWorld.nodSquad.order(Squad.Order.HOLD, nodWorld.nodPlayer.nodWalker.global_position)
@@ -112,8 +123,8 @@ func _guard(vc3At: Vector3, vc3Look: Vector3) -> CorpGuard:
 	return nodGuard
 
 
-## Two free spots so far from each other with nothing between, both to be walked to.
-func _pair(fltFar: float) -> Array[Vector3]:
+## Two free spots so far from each other with nothing between, both to be walked to. bolBlind: neither with a view of where _hide() puts you.
+func _pair(fltFar: float, bolBlind: bool = false) -> Array[Vector3]:
 	for intI: int in range(4000):
 		var vc3A: Vector3 = nodWorld.nodTower.random_spot(mission().intHere)
 		if vc3A == Vector3.INF:
@@ -121,10 +132,21 @@ func _pair(fltFar: float) -> Array[Vector3]:
 		var vc3B: Vector3 = nodWorld.nodNav.nearest(vc3A + Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * fltFar)
 		if absf(vc3A.distance_to(vc3B) - fltFar) > 0.3 or absf(vc3A.y - vc3B.y) > 0.2:
 			continue
+		if bolBlind and (_sees_stairs(vc3A) or _sees_stairs(vc3B)):
+			continue
+		if not nodWorld.nodFight.is_clear(vc3A + Vector3.UP * FLT_EYE, vc3B + Vector3.UP * FLT_LIES): # Something low, that would hide a body.
+			continue
 		if nodWorld.nodFight.is_clear(vc3A + Vector3.UP * 0.7, vc3B + Vector3.UP * 0.7) and nodWorld.nodFight.is_clear(vc3A + Vector3.UP * 1.6, vc3B + Vector3.UP * 1.6):
 			return [vc3A, vc3B]
 	_expect(false, "Two spots %.0f m apart" % fltFar)
 	return [nodWorld.nodTower.stairs_foot(0), nodWorld.nodTower.stairs_foot(0) + Vector3.RIGHT]
+
+
+func _sees_stairs(vc3At: Vector3) -> bool:
+	for fltHigh: float in [0.6, 1.2, 1.7] as Array[float]:
+		if nodWorld.nodFight.is_clear(vc3At + Vector3.UP * FLT_EYE, _up_stairs(mission().intHere) + Vector3.UP * fltHigh):
+			return true
+	return false
 
 
 func _until(cbTrue: Callable, fltMost: float) -> float:
@@ -168,7 +190,7 @@ func _check_eyes() -> void:
 
 
 func _check_ears() -> void:
-	var arrAt: Array[Vector3] = _pair(7.0)
+	var arrAt: Array[Vector3] = _pair(7.0, true)
 	_place_you(arrAt[0], arrAt[1])
 	var nodGuard: CorpGuard = _guard(arrAt[1], arrAt[1] * 2.0 - arrAt[0])
 	var nodYou: WalkController = nodWorld.nodPlayer.nodWalker
@@ -183,7 +205,7 @@ func _check_ears() -> void:
 	await _until(func() -> bool: return nodGuard.vc3Odd != Vector3.INF, 3.0)
 	nodYou.fltSpeed = 0.0
 	_expect(nodGuard.is_unaware() and nodGuard.vc3Odd.distance_to(arrAt[0]) < 0.5, "It wonders about the noise")
-	_place_you(nodWorld.nodTower.stairs_foot(0), nodWorld.nodTower.global_position) # Off before it comes.
+	_hide() # Off before it comes.
 	nodYou.set_physics_process(true)
 	await _until(func() -> bool: return nodGuard.global_position.distance_to(arrAt[0]) < 2.0, 12.0)
 	_expect(nodGuard.global_position.distance_to(arrAt[0]) < 2.0, "It goes to see")
@@ -199,8 +221,8 @@ func _check_behind() -> void:
 	_expect(quiet().in_reach() == null, "Nobody is taken down from the front")
 	_clear_floor()
 	nodGuard = _guard(arrAt[1], arrAt[1] * 2.0 - arrAt[0])
-	var arrOther: Array[Vector3] = _pair(6.0)
-	var nodOther: CorpGuard = _guard(arrOther[0], arrOther[0] * 2.0 - arrOther[1])
+	var arrOther: Array[Vector3] = _pair(6.0, true)
+	var nodOther: CorpGuard = _guard(arrOther[0], arrOther[0] * 2.0 - arrAt[1]) # Its back to them: it would see the other fall.
 	_place_you(arrAt[0], arrAt[1])
 	await _seconds(0.1)
 	_expect(quiet().in_reach() == nodGuard, "From behind you can")
@@ -215,7 +237,7 @@ func _check_behind() -> void:
 	nodGuard.global_position = arrOther[1]
 	var vc3Way: Vector3 = arrOther[1] - arrOther[0]
 	nodOther.put_at(arrOther[0], atan2(-vc3Way.x, -vc3Way.z))
-	_place_you(nodWorld.nodTower.stairs_foot(0), nodWorld.nodTower.global_position)
+	_hide()
 	await _seconds(1.0)
 	_expect(nodOther.bolAlert and nodOther.bolFoundBody, "Another finds it")
 	_clear_floor()
@@ -224,9 +246,9 @@ func _check_behind() -> void:
 
 ## Your team in plain sight doesn't give you away, and doesn't shoot first; told to attack, it does.
 func _check_team() -> void:
-	var arrAt: Array[Vector3] = _pair(8.0)
+	var arrAt: Array[Vector3] = _pair(8.0, true)
 	var nodSquad: Squad = nodWorld.nodSquad
-	_place_you(nodWorld.nodTower.stairs_foot(0), nodWorld.nodTower.global_position)
+	_hide()
 	nodSquad.order(Squad.Order.HOLD, arrAt[0])
 	for nodMate: TeamMate in nodSquad.arrMates:
 		nodMate.put_at(arrAt[0], 0.0)
@@ -414,7 +436,7 @@ func _cross(intLevel: int, bolCareful: bool) -> float:
 			var pckWay: PackedVector3Array = nodWorld.nodNav.path(vc3Here, vc3To)
 			var vc3Next: Vector3 = vc3Here + (vc3Here.direction_to(pckWay[1]) * 1.2 if pckWay.size() > 1 else Vector3.ZERO)
 			if _would_be_seen(intLevel, vc3Here):
-				vc3To = nodWorld.nodTower.to_global(nodWorld.nodTower.to_local(nodWorld.nodTower.stairs_foot(intLevel - 1)) + VC3_UP_STAIRS) # Back the way you came.
+				vc3To = _up_stairs(intLevel) # Back the way you came.
 			elif _would_be_seen(intLevel, vc3Next):
 				nodCheck.call("_let_go")
 				continue
