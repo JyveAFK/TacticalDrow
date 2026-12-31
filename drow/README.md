@@ -87,7 +87,7 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   Only the floor you are on and the ones over and under it are there; the others are made as you come near, and what you did there (doors, guards, finds) stays.
   It is the title's first choice of building; the wide building and the first tower are still there. The city always has a building for it now: if no skyscraper is right as it is, one is made
   higher or lower. (Before, in cities without a wide roof, you got the first tower without being told.)
-  Run in Godot 4.8 in the cloud: whole raids won by the scripted player in four buildings, about 5 minutes each; cards, bars, finds and floors coming back each by themselves; 40 raids checked for
+  Run in Godot 4.8 in the cloud: whole raids won by the scripted player in five buildings, 5 to 6 minutes each; cards, bars, finds and floors coming back each by themselves; 40 raids checked for
   walkability; a place found in 12 cities out of 12, where 3 had none before. A floor takes 40 to 150 ms on another thread, and under 2 ms of any one frame. Looked at in pictures: 930 to 1240 draw calls.
   Not tested: whether it feels like exploring, how hard it is, the frame rate on a real machine, a gamepad.
 - Next, after Jyve has tried the raid: a second building and a skybridge; then landing at the car park, and basements; then sites of up to four buildings that remember what you did.
