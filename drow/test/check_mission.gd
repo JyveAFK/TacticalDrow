@@ -10,6 +10,8 @@ extends Node
 ## You can't go down here, so a run says nothing about how hard the mission is; it does print what you would have lost. Street and air traffic,
 ## trains, rain and the city's sound stand still, to be quicker.
 
+## The team must be behind you this long after "fall back", seconds.
+const FLT_FALL_BACK: float = 15.0
 const STR_WORLD: String = "res://drow/world/drow_world.tscn"
 const ARR_STILL: Array[String] = ["AirTraffic", "AirportTraffic", "Blimps", "Trains", "Sound", "SoundSpots", "SignLights", "Rain", "Traffic", "StreetThings"]
 const ARR_KEYS: Array[String] = ["move_forward", "move_back", "move_left", "move_right", "move_use", "drow_fire", "drow_aim"]
@@ -323,20 +325,33 @@ func _check_orders() -> void:
 			var strOrder: String = (Squad.Order.keys()[enmWant] as String).capitalize()
 			if not _expect(nodSquad.enmOrder == enmWant, "%s: %s" % [strKey, strOrder]):
 				continue
+			_expect(nodSquad.arrMates.any(func(nodMate: TeamMate) -> bool: return nodMate.nodPerson != null and nodMate.nodPerson.enmSign == Squad.DIC_SIGNS[enmWant]),
+				"One of them gives the hand signal for it")
 			await _seconds(6.0 if enmWant in [Squad.Order.CLOSE, Squad.Order.FALL_BACK] else 1.0)
 			vc3You = nodWorld.nodPlayer.nodWalker.global_position
-			var fltFront: float = nodSquad.objPairs.front(vc3You)
 			var fltFar: float = 0.0
-			var fltBehind: float = INF
 			for nodMate: TeamMate in nodSquad.arrMates:
-				var vc3Off: Vector3 = nodMate.global_position - vc3You
-				fltFar = maxf(fltFar, vc3Off.length())
-				fltBehind = minf(fltBehind, vc3Off.dot(Vector3.BACK.rotated(Vector3.UP, fltFront)))
+				fltFar = maxf(fltFar, nodMate.global_position.distance_to(vc3You))
 			if enmWant == Squad.Order.CLOSE:
 				_expect(fltFar < Squad.FLT_PULL_CLOSE + 1.0, "They are close: the furthest %.1f m off" % fltFar)
 			elif enmWant == Squad.Order.FALL_BACK:
-				_expect(fltBehind > 0.0, "They are behind you, by %.1f m at least" % fltBehind)
+				# Under fire they walk backwards, shooting: from far ahead that takes a while.
+				var fltTook: float = 6.0
+				while _least_behind() <= 0.0 and fltTook < FLT_FALL_BACK:
+					await _seconds(0.5)
+					fltTook += 0.5
+				_expect(_least_behind() > 0.0, "They are behind you, by %.1f m at least, after %.1f s" % [_least_behind(), fltTook])
 	nodSquad.order(Squad.Order.COVER)
+
+
+## How far behind you the one furthest forward is, metres.
+func _least_behind() -> float:
+	var vc3You: Vector3 = nodWorld.nodPlayer.nodWalker.global_position
+	var vc3Back: Vector3 = Vector3.BACK.rotated(Vector3.UP, nodWorld.nodSquad.objPairs.front(vc3You))
+	var fltOut: float = INF
+	for nodMate: TeamMate in nodWorld.nodSquad.arrMates:
+		fltOut = minf(fltOut, (nodMate.global_position - vc3You).dot(vc3Back))
+	return fltOut
 
 
 func _put_down(nodBody: HitBody) -> void:

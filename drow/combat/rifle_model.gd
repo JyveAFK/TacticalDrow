@@ -25,7 +25,7 @@ static func make(intLayers: int = INT_RENDER_LAYER) -> Node3D:
 	_box(nodOut, matSteel, Vector3(0.02, 0.02, 0.16), Vector3(0.0, 0.028, -0.53)) # Barrel.
 	_box(nodOut, matDark, Vector3(0.03, 0.03, 0.05), Vector3(0.0, 0.028, -0.59)) # Muzzle.
 	_box(nodOut, matDark, Vector3(0.036, 0.1, 0.045), Vector3(0.0, -0.05, 0.03), 0.3) # Grip.
-	_box(nodOut, matDark, Vector3(0.032, 0.14, 0.06), Vector3(0.0, -0.075, -0.12), -0.18) # Magazine.
+	_box(nodOut, matDark, Vector3(0.032, 0.14, 0.06), Vector3(0.0, -0.075, -0.12), -0.18, "Magazine")
 	_box(nodOut, matSteel, Vector3(0.04, 0.07, 0.17), Vector3(0.0, 0.01, 0.17)) # Stock.
 	_box(nodOut, matDark, Vector3(0.018, 0.012, 0.3), Vector3(0.0, 0.069, -0.12)) # Rail.
 	for fltSide: float in [-1.0, 1.0]:
@@ -40,12 +40,14 @@ static func make(intLayers: int = INT_RENDER_LAYER) -> Node3D:
 	return nodOut
 
 
-static func _box(nodIn: Node3D, matLook: Material, vc3Size: Vector3, vc3At: Vector3, fltLean: float = 0.0) -> void:
+static func _box(nodIn: Node3D, matLook: Material, vc3Size: Vector3, vc3At: Vector3, fltLean: float = 0.0, strPart: String = "") -> void:
 	var mshBox: BoxMesh = BoxMesh.new()
 	mshBox.size = vc3Size
 	mshBox.material = matLook
 	var nodBox: MeshInstance3D = MeshInstance3D.new()
 	nodBox.mesh = mshBox
+	if strPart != "":
+		nodBox.name = strPart # PersonAnimator takes it out to reload.
 	nodBox.position = vc3At
 	nodBox.rotation.x = fltLean
 	nodBox.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

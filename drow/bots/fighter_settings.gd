@@ -12,6 +12,9 @@ extends Resource
 @export var fltWalk: float = 2.4
 @export var fltRun: float = 4.6
 
+## Show them as the first placeholders, built from boxes and hardly moving, instead of the animated people: to compare.
+@export var bolBoxes: bool = false
+
 @export_group("Noticing")
 ## How far they see, metres, and how far to either side of where they look, degrees, until they know you are there.
 @export var fltSees: float = 60.0
