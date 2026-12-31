@@ -327,6 +327,7 @@ func _check_orders() -> void:
 				continue
 			_expect(nodSquad.arrMates.any(func(nodMate: TeamMate) -> bool: return nodMate.nodPerson != null and nodMate.nodPerson.enmSign == Squad.DIC_SIGNS[enmWant]),
 				"One of them gives the hand signal for it")
+			_expect(nodWorld.nodPlayer.nodRifle.nodArms.enmSign == Squad.DIC_SIGNS[enmWant], "So does your own hand")
 			await _seconds(6.0 if enmWant in [Squad.Order.CLOSE, Squad.Order.FALL_BACK] else 1.0)
 			vc3You = nodWorld.nodPlayer.nodWalker.global_position
 			var fltFar: float = 0.0

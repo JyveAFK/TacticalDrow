@@ -9,7 +9,7 @@ extends Node3D
 
 ## What each one does: its name, and the seconds it is shown for.
 const ARR_DOES: Array[String] = ["stand", "ready", "aim", "walk", "run", "back", "left", "right", "turn", "crouch", "creep", "fire", "reload", "hurt", "fall", "lie and get up", "help", "sit",
-	"FOLLOW", "COVER", "CLOSE", "HOLD", "ATTACK", "FALL_BACK"]
+	"FOLLOW", "COVER", "CLOSE", "HOLD", "ATTACK", "FALL_BACK", "change signals"]
 const FLT_APART: float = 1.7
 const FLT_ROUND: float = 6.0
 ## The most a hand may be off the rifle, a planted foot slide and a joint move in 1/60 s, metres.
@@ -186,6 +186,13 @@ func _do(nodWho: PersonAnimator, strDoes: String, vc3Place: Vector3, fltWas: flo
 		"sit":
 			nodWho.position.y = 0.6 if bolOn else 0.0
 			nodWho.bolSits = bolOn
+		"change signals": # Each before the last is over, and then a shot.
+			for intI: int in range(1, PersonAnimator.Sign.size()):
+				var fltAt: float = 0.3 + float(intI) * 0.6
+				if fltWas < fltAt and fltNow >= fltAt:
+					nodWho.signal_with(intI as PersonAnimator.Sign, vc3Place + Vector3(1.0, 1.7, 6.0))
+			if fltWas < 4.5 and fltNow >= 4.5:
+				nodWho.fire()
 		"stand":
 			pass
 		_:
@@ -213,12 +220,67 @@ func _check() -> void:
 			if not nodBones.get_bone_global_pose(arrPeople[intWho].objBones.pckAt[HumanBones.Bone.HEAD]).is_finite() or not is_finite(arrPeople[intWho]._vc2Flinch.length()):
 				_wrong(ARR_DOES[intWho % ARR_DOES.size()], "goes wrong in big steps")
 	print("hand off the rifle %.3f m, foot slid %.4f m, moved in a frame %.3f m, at the most" % [_most("hand"), _most("slide"), _most("jump")])
+	_check_skin()
+	_check_own()
 	var intStart: int = Time.get_ticks_usec()
 	for intI: int in range(60):
 		step(1.0 / 60.0)
 	print("one person takes %.3f ms a frame here" % (float(Time.get_ticks_usec() - intStart) / 60000.0 / float(arrPeople.size())))
 	print("ALL GOOD" if intWrong == 0 else "%d WRONG" % intWrong)
 	get_tree().quit(0 if intWrong == 0 else 1)
+
+
+## No side of the mannequins is inside out: you would look into their limbs.
+func _check_skin() -> void:
+	for bolGuard: bool in [false, true]:
+		var nodModel: Node3D = Mannequin.make(bolGuard, Color.WHITE)
+		var mshSkin: Mesh = (nodModel.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+		var intOut: int = 0
+		for intI: int in range(mshSkin.get_surface_count()):
+			var arrAll: Array = mshSkin.surface_get_arrays(intI)
+			var pckAt: PackedVector3Array = arrAll[Mesh.ARRAY_VERTEX]
+			var pckNormal: PackedVector3Array = arrAll[Mesh.ARRAY_NORMAL]
+			var pckOrder: PackedInt32Array = arrAll[Mesh.ARRAY_INDEX]
+			for intJ: int in range(0, pckOrder.size(), 3):
+				var vc3From: Vector3 = pckAt[pckOrder[intJ]]
+				var vc3Side: Vector3 = (pckAt[pckOrder[intJ + 1]] - vc3From).cross(pckAt[pckOrder[intJ + 2]] - vc3From)
+				intOut += int(vc3Side.dot(pckNormal[pckOrder[intJ]] + pckNormal[pckOrder[intJ + 1]] + pckNormal[pckOrder[intJ + 2]]) > 1e-9)
+		if intOut > 0:
+			_wrong("guard" if bolGuard else "drow", "%d triangles are inside out" % intOut)
+		nodModel.queue_free()
+
+
+## Your own arms: a reload, then every signal; the hands on the rifle where they should be, and nothing jumps.
+func _check_own() -> void:
+	var nodRifle: Node3D = RifleModel.make()
+	nodCamera.add_child(nodRifle)
+	var trnMagazine: Transform3D = (nodRifle.get_node("Magazine") as Node3D).transform
+	var nodArms: OwnArms = OwnArms.new()
+	nodCamera.add_child(nodArms)
+	nodArms.setup(nodRifle)
+	if nodArms.find_children("*", "MeshInstance3D", true, false).all(func(nodPart: Node) -> bool: return not (nodPart as MeshInstance3D).visible):
+		_wrong("own arms", "cannot be seen")
+	var trnRifle: Transform3D = Transform3D(Basis.IDENTITY, Rifle.VC3_HIP)
+	var arrLast: Array[Vector3] = []
+	for intI: int in range(60 * 19):
+		var fltAt: float = float(intI) / 60.0
+		var fltReload: float = (fltAt - 0.5) / 1.9
+		if intI >= 180 and intI % 120 == 60:
+			nodArms.signal_with(mini(floori(fltAt / 2.0), PersonAnimator.Sign.size() - 1) as PersonAnimator.Sign)
+		if intI > 60 * 16 and intI % 35 == 0: # Each before the last is over.
+			nodArms.signal_with((1 + intI % 6) as PersonAnimator.Sign)
+		nodArms.hold(trnRifle, fltReload if fltReload >= 0.0 and fltReload < 1.0 else -1.0, 1.0 / 60.0)
+		var arrNow: Array[Vector3] = [nodArms.objBones.at(HumanBones.Bone.L_HAND), nodArms.objBones.at(HumanBones.Bone.R_HAND), nodArms.objBones.at(HumanBones.Bone.L_FOREARM), nodArms.objBones.at(HumanBones.Bone.R_FOREARM)]
+		_worst("hand of your own, right", "own arms", arrNow[1].distance_to(trnRifle * PersonAnimator.VC3_GRIP), FLT_HAND_OFF)
+		if (fltReload < 0.0 or fltReload >= 1.0) and nodArms.fltSigning < 0.01:
+			_worst("hand of your own, left", "own arms", arrNow[0].distance_to(trnRifle * PersonAnimator.VC3_FORE), FLT_HAND_OFF)
+		for intJ: int in range(arrLast.size()):
+			_worst("jump of your own, %d" % intJ, "own arms", arrNow[intJ].distance_to(arrLast[intJ]), FLT_JUMP)
+		arrLast = arrNow
+	if not (nodRifle.get_node("Magazine") as Node3D).visible or not (nodRifle.get_node("Magazine") as Node3D).transform.is_equal_approx(trnMagazine):
+		_wrong("own arms", "the magazine is not back in the rifle")
+	nodArms.free()
+	nodRifle.free()
 
 
 func _most(strWhat: String) -> float:

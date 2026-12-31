@@ -113,6 +113,7 @@ static func _mesh(nodBones: Skeleton3D, bolGuard: bool) -> ArrayMesh:
 	_surface(mshOut, objGlow)
 	var matSkin: StandardMaterial3D = StandardMaterial3D.new()
 	matSkin.vertex_color_use_as_albedo = true
+	matSkin.vertex_color_is_srgb = true
 	matSkin.roughness = 0.62
 	mshOut.surface_set_material(0, matSkin)
 	return mshOut
@@ -165,7 +166,7 @@ static func _limbs(objSkin: Hide, objGlow: Hide, nodBones: Skeleton3D, intSide: 
 		_ring(vc3Arm + Vector3(-0.07 * fltX, 0.0, 0.0), 0.05, 0.05, "UpperChest"), _ring(vc3Arm, 0.062, 0.062, strArm, "UpperChest", 0.35),
 		_ring(vc3Arm.lerp(vc3Elbow, 0.3), 0.054, 0.056, strArm), _ring(vc3Arm.lerp(vc3Elbow, 0.75), 0.044, 0.046, strArm),
 		_ring(vc3Elbow, 0.041, 0.043, strArm, strFore, 0.5), _ring(vc3Elbow.lerp(vc3Wrist, 0.25), 0.044, 0.044, strFore),
-		_ring(vc3Elbow.lerp(vc3Wrist, 0.92), 0.029, 0.033, strFore),
+		_ring(vc3Elbow.lerp(vc3Wrist, 0.96), 0.029, 0.033, strFore),
 	])
 	# Shoulder cap, with its line, and a plate on the forearm.
 	_tube(objSkin, nodBones, colArmour, [
@@ -176,10 +177,19 @@ static func _limbs(objSkin: Hide, objGlow: Hide, nodBones: Skeleton3D, intSide: 
 	_tube(objSkin, nodBones, colArmour, [
 		_ring(vc3Elbow.lerp(vc3Wrist, 0.2), 0.047, 0.047, strFore), _ring(vc3Elbow.lerp(vc3Wrist, 0.3), 0.053, 0.053, strFore), _ring(vc3Elbow.lerp(vc3Wrist, 0.85), 0.037, 0.041, strFore),
 	])
-	# The hand.
+	# The hand, from inside the sleeve, with a cuff over the wrist; and the ball of the thumb.
 	_tube(objSkin, nodBones, colHand, [
-		_ring(vc3Wrist + Vector3(-0.02 * fltX, 0.0, 0.0), 0.022, 0.028, strFore, strHand, 0.5), _ring(vc3Wrist + Vector3(0.025 * fltX, 0.0, 0.0), 0.02, 0.034, strHand),
-		_ring(vc3Wrist + Vector3(0.07 * fltX, 0.0, 0.0), 0.017, 0.044, strHand), _ring(vc3Wrist + Vector3(0.093 * fltX, 0.0, 0.0), 0.013, 0.042, strHand),
+		_ring(vc3Wrist + Vector3(-0.05 * fltX, 0.0, 0.0), 0.024, 0.028, strFore), _ring(vc3Wrist + Vector3(-0.012 * fltX, 0.0, 0.0), 0.025, 0.03, strFore, strHand, 0.35),
+		_ring(vc3Wrist + Vector3(0.012 * fltX, 0.0, 0.0), 0.025, 0.032, strFore, strHand, 0.7), _ring(vc3Wrist + Vector3(0.035 * fltX, 0.0, 0.0), 0.022, 0.037, strHand),
+		_ring(vc3Wrist + Vector3(0.07 * fltX, 0.0, 0.0), 0.018, 0.044, strHand), _ring(vc3Wrist + Vector3(0.09 * fltX, 0.0, 0.0), 0.014, 0.043, strHand), _ring(vc3Wrist + Vector3(0.098 * fltX, 0.0, 0.0), 0.007, 0.038, strHand),
+	])
+	_tube(objSkin, nodBones, COL_BOOT, [
+		_ring(vc3Wrist + Vector3(-0.045 * fltX, 0.0, 0.0), 0.034, 0.038, strFore), _ring(vc3Wrist + Vector3(-0.015 * fltX, 0.0, 0.0), 0.033, 0.037, strFore, strHand, 0.3),
+		_ring(vc3Wrist + Vector3(0.008 * fltX, 0.0, 0.0), 0.03, 0.036, strFore, strHand, 0.6),
+	])
+	_tube(objSkin, nodBones, colHand, [
+		_ring(vc3Wrist + Vector3(0.012 * fltX, -0.006, -0.012), 0.012, 0.014, strHand), _ring(vc3Wrist + Vector3(0.03 * fltX, -0.012, -0.026), 0.016, 0.016, strHand, strSide + "ThumbProximal", 0.4),
+		_ring(vc3Wrist + Vector3(0.05 * fltX, -0.022, -0.04), 0.0125, 0.0125, strSide + "ThumbProximal"),
 	])
 	for strFinger: String in ["Index", "Middle", "Ring", "Little", "Thumb"]:
 		var strFirst: String = strSide + strFinger + "Proximal"
@@ -314,7 +324,7 @@ static func _tube(objSkin: Hide, nodBones: Skeleton3D, colAll: Color, arrRings: 
 		for intI: int in range(INT_ROUND):
 			var intA: int = intFirst + intR * INT_ROUND + intI
 			var intB: int = intFirst + intR * INT_ROUND + (intI + 1) % INT_ROUND
-			_square(objSkin, intA, intB, intB + INT_ROUND, intA + INT_ROUND, not bolTurned)
+			_square(objSkin, intA, intB, intB + INT_ROUND, intA + INT_ROUND, bolTurned)
 	for intEnd: int in range(2 if bolEnds else 0):
 		var intRing: int = 0 if intEnd == 0 else arrRings.size() - 1
 		var intMiddle: int = objSkin.pckAt.size()

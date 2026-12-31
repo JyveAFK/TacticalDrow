@@ -12,6 +12,9 @@ signal landed(objHit: ShotHit)
 
 const VC3_HIP: Vector3 = Vector3(0.17, -0.17, -0.42)
 const VC3_AIMED: Vector3 = Vector3(0.0, -0.108, -0.34)
+## Reloading: how far it moves, and turns.
+const VC3_RELOAD: Vector3 = Vector3(-0.05, 0.05, -0.03)
+const VC3_RELOAD_TURN: Vector3 = Vector3(0.3, 0.3, -0.5)
 const FLT_MUZZLE: float = 0.62
 ## Nearer to a wall than this, the rifle comes back towards you, metres.
 const FLT_WALL: float = 1.05
@@ -49,6 +52,7 @@ var vc2Lag: Vector2 = Vector2.ZERO
 var vc2LastLook: Vector2 = Vector2.ZERO
 var bolDryClicked: bool = false
 var nodModel: Node3D
+var nodArms: OwnArms
 var nodFlash: MeshInstance3D
 var nodFlashLight: OmniLight3D
 var nodShot: AudioStreamPlayer
@@ -64,6 +68,9 @@ func setup(nodNewCamera: Camera3D, nodNewCombat: Combat) -> void:
 	intRounds = resSettings.intMagazine
 	nodModel = RifleModel.make()
 	add_child(nodModel)
+	nodArms = OwnArms.new()
+	nodCamera.add_child(nodArms)
+	nodArms.setup(nodModel)
 	_make_flash()
 	nodShot = _make_sound("res://drow/sound/rifle.wav", 6)
 	nodHands = _make_sound("res://drow/sound/reload.wav", 2)
@@ -105,10 +112,19 @@ func reload() -> void:
 	nodHands.play()
 
 
+## Your left hand gives a signal, if it is free: not while you fire, aim or reload.
+func signal_with(enmSign: PersonAnimator.Sign) -> void:
+	if bolReady and not is_busy() and not is_reloading():
+		nodArms.signal_with(enmSign)
+
+
 func _physics_process(fltDelta: float) -> void:
 	if nodCamera == null:
 		return
 	visible = bolReady
+	nodArms.visible = bolReady
+	if is_busy() or is_reloading() or not bolReady:
+		nodArms.stop_signal()
 	var bolAims: bool = bolReady and not is_reloading() and Input.is_action_pressed("drow_aim")
 	fltAim = move_toward(fltAim, 1.0 if bolAims else 0.0, fltDelta / resSettings.fltAimSeconds)
 	fltBloom = maxf(fltBloom - resSettings.fltSettles * fltDelta, 0.0)
@@ -159,7 +175,7 @@ func _fire() -> void:
 	nodShot.play()
 
 
-## What you see of it: back from the shot, lagging behind your turns, down to reload, up to the eye to aim.
+## What you see of it: back from the shot, lagging behind your turns, up in front of you to reload, at the eye to aim; and your hands on it.
 func _process(fltDelta: float) -> void:
 	if nodCamera == null:
 		return
@@ -176,9 +192,19 @@ func _process(fltDelta: float) -> void:
 	vc2Lag = ((vc2Lag + vc2Turned * 0.35) * exp(-10.0 * fltDelta)).limit_length(0.09)
 	var fltLoose: float = lerpf(1.0, 0.25, fltAim)
 	fltWallShove = lerpf(fltWallShove, _wall_shove(), 1.0 - exp(-14.0 * fltDelta))
-	var fltDown: float = sin(PI * clampf(fltReload / resSettings.fltReloadSeconds, 0.0, 1.0))
-	position = VC3_HIP.lerp(VC3_AIMED, smoothstep(0.0, 1.0, fltAim)) + Vector3(0.0, -0.12 * fltDown, fltShove + fltWallShove)
-	rotation = Vector3(-vc2Lag.y * fltLoose + fltShove * 0.6 * fltLoose - 0.55 * fltDown, -vc2Lag.x * fltLoose, 0.35 * fltDown)
+	# Up in front of you to reload, turned so that you see the magazine.
+	var fltThrough: float = 1.0 - fltReload / resSettings.fltReloadSeconds if is_reloading() else 0.0
+	var fltUp: float = smoothstep(0.0, 0.16, fltThrough) - smoothstep(0.84, 1.0, fltThrough)
+	var fltTap: float = _tap(fltThrough, 0.526) + 0.7 * _tap(fltThrough, 0.82) # The magazine going in, and the bolt.
+	position = VC3_HIP.lerp(VC3_AIMED, smoothstep(0.0, 1.0, fltAim)) + VC3_RELOAD * fltUp + Vector3(0.0, 0.012 * fltTap, fltShove + fltWallShove)
+	rotation = Vector3(-vc2Lag.y * fltLoose + fltShove * 0.6 * fltLoose, -vc2Lag.x * fltLoose, 0.0) + VC3_RELOAD_TURN * fltUp + Vector3(0.05 * fltTap, 0.0, 0.0)
+	nodArms.hold(transform, fltThrough if is_reloading() else -1.0, fltDelta)
+
+
+## A jolt at fltAt that is gone soon after.
+static func _tap(fltNow: float, fltAt: float) -> float:
+	var fltSince: float = (fltNow - fltAt) / 0.03
+	return fltSince * exp(1.0 - fltSince) if fltSince > 0.0 else 0.0
 
 
 ## How far it has to come back so as not to stick through what is in front of you, metres.

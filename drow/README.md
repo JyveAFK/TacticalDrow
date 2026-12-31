@@ -40,6 +40,10 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   One of the team passes each order on with a hand signal. No recorded clips: it is all worked out in code. Your own models take the mannequins' place (see "Your own
   characters"). Run in Godot 4.8 in the cloud: every movement checked for sliding feet, hands off the rifle and jumps, and looked at in pictures; whole missions
   played in two towers. Not tested: the frame rate on a real machine, a bought or downloaded character.
+- **Your own arms** (2026-12-31): both hands on your rifle, the same arms as the team's or your own model's. The left one reloads, in time with the sound, and gives
+  the hand signal for each order (not while you fire, aim or reload); one of the team passes it on. The rifle now comes up to reload instead of going down; how it
+  shoots, kicks and aims is as it was. Also: the mannequins' limbs were drawn inside out, and one signal now flows into the next. Run in Godot 4.8 in the
+  cloud: the people check, whole missions in two towers, pictures on the test range. Not tested: a bought or downloaded character, how it feels in play.
 - Next: 5 more kinds of mission and the way in and out made richer, 6 a city that reacts, 7 breadth.
 
 Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run, Space jump, C crouch (Ctrl while held), E the computer or a manhole,
@@ -64,7 +68,8 @@ Opened in the editor (F6), the same scene shows all they do side by side, on you
 ## Your own characters
 
 Save them as `user_models/scenes/people/team.glb` and `user_models/scenes/people/guard.glb` in the project's folder (or `.tscn`; or pick any file for `people/team` and
-`people/guard` in the Models dock, with a material if you like). Git ignores `user_models/`, so they never go to GitHub. Without one, the mannequin is shown.
+`people/guard` in the Models dock, with a material if you like). Your own arms are the team's; `you.glb` there gives you others: a whole character too, of whom only the
+arms are shown. Git ignores `user_models/`, so they never go to GitHub. Without one, the mannequin is shown.
 
 - They need a humanoid skeleton with the bone names of Mixamo, Unreal, Blender or Godot. No animations: their own are switched off.
 - Any size, facing either way, in a T or an A pose. One that is far from 1.8 m tall is made that tall. No more than 4 bones for each vertex; `.glb` rather than `.fbx`.
@@ -100,6 +105,8 @@ Save them as `user_models/scenes/people/team.glb` and `user_models/scenes/people
 - `people/person_animator.gd` (`PersonAnimator`): moves a person, whoever's model it is: all the poses, the hand signals (`_sign()`), falling and getting up. `people/person_pose.gd`
   (`PersonPose`): one pose, and mixing them. `people/person_steps.gd` (`PersonSteps`): where the feet go. `people/human_bones.gd` (`HumanBones`): finds and turns
   the bones of any humanoid skeleton. `people/mannequin.gd` (`Mannequin`): the dark elf and the guard the game comes with, made in code.
+- `people/own_arms.gd` (`OwnArms`): your arms, on the camera: cut out of a whole character, put on the Rifle each frame, reloading and signalling. Where the hands go in
+  each signal is in `_signal_hand()`.
 - `guards/corp_guard.gd` (`CorpGuard`): a corporate security guard.
 - `nav/nav_tiles.gd` (`NavTiles`): the walkable map: 40 m tiles within 100 m of you, baked from the districts' own collision. `path()`, `walk()`,
   `nearest()`, `has_tile()`. It knows nothing of moving cars. `add_place()`: somewhere with a map of its own (the Tower).
@@ -115,7 +122,7 @@ Save them as `user_models/scenes/people/team.glb` and `user_models/scenes/people
   The model is a placeholder. The script is the same file as in JyveAFK/VehicleControllers: make any fix in both.
 - `test/range.tscn` (+ `range.gd`, `range_player.gd`): the test range. Open it and press F6; it loads at once, without the city.
 - `test/check_mission.tscn` (+ `check_mission.gd`): plays a whole mission by itself; see "Checking a change".
-- `test/people.tscn` (+ `people.gd`): all the people do, side by side, and its check.
+- `test/people.tscn` (+ `people.gd`): all the people do, side by side, and its check (your own arms too).
 - `sound/`: placeholder sounds, made by `tools/make_sounds.py`.
 - `tools/check_overlaps.gd`: finds faces of the Tower's boxes in the same place, which flicker. Run it after changing `tower_plan.gd`; the first lines of the
   file say how.
