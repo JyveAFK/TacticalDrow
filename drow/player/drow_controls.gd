@@ -4,7 +4,7 @@ extends RefCounted
 ##   Left mouse / right trigger  fire        Right mouse / left trigger  aim        R / X on the pad  reload
 ##   T                           board or leave a subway train (R in BubbleCity)
 ##   C / B on the pad            crouch, until pressed again or you run      Ctrl   crouch while held
-##   1, 2, 3 / D-pad left, right, up   the team: follow me, hold where I look, attack
+##   1, 2, 3 / D-pad left, right, up   the team: follow, stick close, attack; again: cover (by twos), hold where I look, fall back
 ##   H / D-pad down              call the gunship, or send it off again
 ##   The gunship's own keys are in HelicopterController (P seat, G door, L land, V view, and flying it)
 ##   F4                          show where bots can walk
@@ -27,7 +27,7 @@ static func ensure() -> void:
 	_add_keys("drow_crouch", KEY_C, JOY_BUTTON_B)
 	_add_keys("drow_duck", KEY_CTRL)
 	_add_keys("drow_follow", KEY_1, JOY_BUTTON_DPAD_LEFT)
-	_add_keys("drow_hold", KEY_2, JOY_BUTTON_DPAD_RIGHT)
+	_add_keys("drow_close", KEY_2, JOY_BUTTON_DPAD_RIGHT)
 	_add_keys("drow_attack", KEY_3, JOY_BUTTON_DPAD_UP)
 	_add_keys("drow_call", KEY_H, JOY_BUTTON_DPAD_DOWN)
 

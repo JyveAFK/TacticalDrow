@@ -32,10 +32,14 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
 - **Milestone 1, safety net** (2026-12-31): one command plays a whole mission and says whether all of it worked (see "Checking a change"). The door gun's heat is
   easier to read: a bar under the crosshair, steam from the barrel, and shots that go wider as it gets hot. Played through by that check in eight different
   towers. Not tested: how the wider shots feel, the steam at a real frame rate.
+- **Order keys** (2026-12-31): six orders on three keys, each key's second one by pressing it again; the team panel shows which is on. New: sticking
+  close, falling back. Run in Godot 4.8 in the cloud: every order from its key, falling back in fights on most floors, a whole mission by twos and one
+  sticking close. The panel looked at in a picture. Not tested: how it feels in a fight, the D-pad.
 - Next: 5 more kinds of mission and the way in and out made richer, 6 a city that reacts, 7 breadth.
 
 Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run, Space jump, C crouch (Ctrl while held), E the computer or a manhole,
-1 2 3 the team: follow (again: by twos or all close), hold where you look, attack where you look, H call the gunship or send it off, T subway train, Esc menu, F3 frame rate, F4 where bots can walk, F fly over the city and back.
+H call the gunship or send it off, T subway train, Esc menu, F3 frame rate, F4 where bots can walk, F fly over the city and back.
+The team, press again for the second: 1 follow / cover (by twos; how they start), 2 stick close / hold where you look, 3 attack where you look / fall back behind you.
 In the gunship: right mouse zooms at the gun, P the gun or the pilot's seat, G the other door, L land on the roof. Flying: W S A D, Q E sideways, Space up, C down, mouse to look, V view.
 Puddles and reflections: Esc, Options.
 
@@ -78,11 +82,11 @@ press F6. A milestone that adds something to the mission adds its part to this c
 - `guards/corp_guard.gd` (`CorpGuard`): a corporate security guard.
 - `nav/nav_tiles.gd` (`NavTiles`): the walkable map: 40 m tiles within 100 m of you, baked from the districts' own collision. `path()`, `walk()`,
   `nearest()`, `has_tile()`. It knows nothing of moving cars. `add_place()`: somewhere with a map of its own (the Tower).
-- `squad/squad.gd` (`Squad`): the team: the orders, where each should be, who has to be fetched, who gets whom up.
+- `squad/squad.gd` (`Squad`): the team: the orders and their keys (`DIC_KEYS`), where each should be, who has to be fetched, who gets whom up.
   Following, you lead: they keep behind or beside you and out of your line of fire, and one at a time goes round the side of a group.
   The numbers are at the top of `squad.gd` and `team_mate.gd`.
   `squad/team_mate.gd` (`TeamMate`): one of them, a `Fighter`.
-- `squad/squad_pairs.gd` (`SquadPairs`): following by twos: you and a partner, and the other two, who cover while you move and then come up to you.
+- `squad/squad_pairs.gd` (`SquadPairs`): the order to cover, by twos: you and a partner, and the other two, who cover while you move and then come up to you.
   How far and how long are at its top.
 - `gunship/gunship.tscn` (+ `helicopter_controller.gd`, `HelicopterController`): the helicopter for the drop and the pick-up. It flies
   itself: `fly_along()`, `land_at()`, `hold_at()`, `circle()`; or you do: `sit()`, `read_stick()`, `bolAutopilotOnly`; passengers go at `seat_transform(i)`; each side door has a gun, whose zoom is `fltZoomFov` and heat is `fltHeatSeconds`,
