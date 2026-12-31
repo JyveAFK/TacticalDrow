@@ -176,10 +176,12 @@ static func _add_faces(pckTo: PackedVector3Array, objPart: TowerPlan.Part) -> vo
 			pckTo.append(trnPart * vc3P)
 
 
-## All of a floor in one mesh, a surface for each look.
+## All of a floor in one mesh: a surface for all the looks that are on the city's texture sheet (SheetParts), and one for each of the others.
 func _draw_level(objLevel: TowerPlan.Level, intLayer: int) -> void:
 	var mshAll: ArrayMesh = ArrayMesh.new()
+	var objSheet: SheetParts.Builder = SheetParts.Builder.new()
 	for intLook: int in range(arrLooks.size()):
+		var intArea: int = SheetParts.area(SheetParts.RES_LOOKS.dicTower.get(intLook, ""))
 		var pckVerts: PackedVector3Array = PackedVector3Array()
 		var pckNormals: PackedVector3Array = PackedVector3Array()
 		for objPart: TowerPlan.Part in objLevel.arrParts:
@@ -192,12 +194,16 @@ func _draw_level(objLevel: TowerPlan.Level, intLayer: int) -> void:
 					pckNormals.append(basPart * (arrFace[0] as Vector3))
 		if pckVerts.is_empty():
 			continue
+		if intArea >= 0:
+			objSheet.add(pckVerts, (arrLooks[intLook] as StandardMaterial3D).albedo_color, intArea)
+			continue
 		var arrSurface: Array = []
 		arrSurface.resize(Mesh.ARRAY_MAX)
 		arrSurface[Mesh.ARRAY_VERTEX] = pckVerts
 		arrSurface[Mesh.ARRAY_NORMAL] = pckNormals
 		mshAll.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrSurface)
 		mshAll.surface_set_material(mshAll.get_surface_count() - 1, arrLooks[intLook])
+	objSheet.put(mshAll)
 	var nodMesh: MeshInstance3D = MeshInstance3D.new()
 	nodMesh.name = objLevel.strName
 	nodMesh.mesh = mshAll

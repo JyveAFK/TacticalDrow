@@ -1473,6 +1473,19 @@ where, on the buildings the city already has; new building shapes come later.
   the shader draws on walls. Roofs share the stone texture. Highways, bridges, the subway and drains have
   no texture UV.
 
+### One sheet for the buildings and your own models (as built, 2026-12-31)
+
+- With a texture sheet in `user_models/shared_sheet/`, all buildings and the models that ask for it share one material
+  (`SharedSheet`, `building_sheet.gdshader`). A district's stone, metal and struts are then one surface (`CityChunk._join`). Without it, the
+  three materials above are used.
+- **Measured** (seed 1, dusk, downtown, 180 m up, all four ways): 465 to 488 draw calls in view become 376 to 399, and 302 to 405 for shadows become 240 to 308.
+  One material by itself saves nothing: each mesh is a draw call of its own, whatever its material.
+- **Repeating**: an area repeated inside one picture shows its neighbours at the edges from afar (its smaller copies mix them), so the
+  areas are layers of a `Texture2DArray`. Both renderers have it. Models use the whole picture.
+- **Telling a model from a building**: only buildings carry CUSTOM0. The seed in it is never 0, so a mesh with none is a model.
+- **Fewer pictures**: normal x and y, roughness and metal are one picture, as a browser allows only so many in a material.
+- **Windows** stay drawn by the shader: glass from one spot of the sheet, light from the columns of the glow map, each window at its own brightness.
+
 ### Peoples (as built, part 2b: elves, high elves, dark elves, the undead)
 
 - **Shapes** (`CityPeopleMeshElves`, by the same rules as part 2a): elven art nouveau (round corners, bows,
@@ -1584,6 +1597,50 @@ Jyve's go 2026-12-29, after NoisyRacer's: carrying on takes one press, and the s
   anything, so looking round never sets off the land survey.
 - **The pictures** (`RegionPicture`) are worked out from the region and seed on a worker, 26 km across: city by density, water
   and the bands. Streets, highways and airports are not on them.
+
+### The terrain editor and maps of your own (as built)
+
+Jyve's go 2026-12-31, part one: "but all done in game with sliders and live view". `game/terrain/editor/`.
+
+- **Way in**: "Edit terrain live" on the right of Change map, for the map and city number looked at there. Back leads to the
+  same card, on the map just saved if there is one.
+- **The live view**: the bare land, the water and the main roads' lines, about 14 km each way, by day and with no fog. Height lines every 10 m,
+  a bolder one every 50 m; roads steeper than 12% are striped. The land is made again on a worker as a slider moves.
+- **Sliders** (`LandValues`): hill height, hill size, steepest road, small bumps, where the hills start and the mountains; one that does
+  nothing on a map is off and says so. "San Francisco" sets hills of 80 m, 700 m across, and roads up to 20% (Claude's
+  pick); "As it is" goes back.
+- **"Show the city"** builds the real one, through the same `CityStreamer` as the world. Moving a slider goes back to the
+  bare land at once and throws the city away over some seconds.
+- **Saving** makes a map of your own (`OwnMaps`): the game's map it came from, a name and the values, in `user://maps/`. The
+  game's maps never change. It is on Change map, New game and Your saves like any other, and can be edited again.
+  One with a saved game can't be saved over or deleted, as the city under that game would change (Claude's pick). A
+  number is never given out twice, so a save can't end up on another map.
+- **Steep streets**: where a map's road limit is over 10% (`CityMeshBuilder.FLT_STEEP`), the ground, streets, paint and kerbs are cut
+  along one grid of 12.5 m triangles, so they lie on each other; one-level buildings stand level with their street, on a plain
+  wall down to the lowest ground; the small corner shops are built higher where the ground behind them rises. The game's own maps are
+  under the limit and are built as before.
+- **The compass** is the game's own (Jyve, 2026-12-31), left of the sliders. A map without mountains says how to get them.
+- **New map** (Jyve's go 2026-12-31: "add that option to create a new map type with values"; `NewMapMenu`, `MapLayout`), on Change map: a map
+  from scratch. It starts as Endless, a city all round. For north, south, east and west you pick city, sea, farmland, plains,
+  desert or mountains and where that begins (sea from 1.5 km, the others from 2 km, so there is always a city round the start); then the
+  city's size, lakes, and the mountains' height. The picture follows, with each direction named on it. It is saved as a map of your own with a
+  `[layout]` part in its file. "Edit layout" opens it again and keeps its hills; on a map with a saved game that makes a copy.
+- **Mountains on such a map** begin where the ground starts to rise. They reach full height 10 m further out for every metre of
+  height (`FLT_RISE`), as the highways could not climb anything steeper. Where they meet the sea they come down to the shore over 2 km
+  (`CityRegion.FLT_SEA_SLOPE`) instead of ending in a cliff.
+- **Drawn land** (Jyve's go 2026-12-31: "is there a way to draw a curve", "add this and build"; `CityLandCurve`, `CityDrawnLand`, `LandLineEdit`):
+  under "Made by" on New map, the land can be a line seen from the side: below 0 sea, 0 to 10 flat city, up to 30 hills, then mountains to 100.
+  Past the line's ends the land carries on as it is there.
+  - **Straight line** runs west to east. A second one, north to south, lifts or sinks the first: level, the land is the same all the way; dipped at one
+    end, a peninsula runs out into the sea.
+  - **Middle out** runs from a middle outwards: a big lake with the city round it and mountains for ever, or an island.
+  - **Random noise** runs the line through noise, from its lowest spots to its highest.
+  - **Wobble** moves the line up and down, and coasts to and fro, so a line that lies at 0 becomes scattered islands. It does less high in the mountains.
+  - The player still starts at world 0, 0, so the land is slid along until flat city lies there: where the Start flag was dragged, or the nearest flat
+    land, or else 2.5 km in from the sea on the widest flat stretch. The first kilometre round it is always flat land. With no flat land anywhere
+    the map can't be saved, and the card says so.
+  - Mountains rise about 9% at most (`FLT_STEEPEST`; the wobble adds some), so narrow ones come out lower than the slider says; the highways could not climb them else.
+- **Not in it yet**: pits, mounds, canyons and mesas. Airports, golf courses and mountain lakes only show with the city.
 
 ### Night and dawn (as built)
 
@@ -2007,8 +2064,14 @@ Jyve's go 2026-12-30 ("go for the round 3 of builds"); tested in Godot in the cl
 
 - **Police** (4) and **private security** (3) patrol: over the roofs to a place, down lower, and hover there for 25 to 60 seconds, swaying a little. Then up, a slow turn, the nose goes down, and only after that do they
   move off (`fltTiltFirst`, `fltTilt`). They pick streets and squares where they can come down lowest; police go to the news' checkpoints, lockdowns and closed roads first. Weapons are for show.
-- **Searchlights** (`AirSearch`): each sweeps the ground under it, or the way ahead in flight. The beam ends where it falls, on a street, a roof or a wall. It is drawn, not cast; the two nearest are real lights too, but not on phones and
-  the web. Off by day.
+- **Searchlights** (`AirSearch`): each sweeps the ground under it, or the way ahead in flight. The beam ends where its middle falls, on a street, a roof or a wall, and slides
+  there over an edge. Off by day.
+  - *What is in the beam is lit up* (`searchlight_lit.gdshader`, everywhere): a hull round each beam, whose pixels ask the depth picture what is seen there and light it if it is inside the cone and faces the lamp. So the light
+    spills over ground, walls, roofs and cars at once and has no flat patch to flip at a wall. Godot's own decals would do much the same, on the web too since 4.8, though the class docs still say not (not tried here). It goes on a few metres past the beam's end and casts no shadows.
+  - *The beam itself* fades out over the last 5 m before what is behind it, or its skins would draw rings on the wall.
+  - *Shadows* (Jyve, 2026-12-30; options card, Picture, "Searchlights throw shadows", off by default): the two nearest beams within 260 m are real lights and do most of the lighting instead, with shadows, as brightly however long the beam is. The shader keeps a third of its light
+    there, so that dark things still light up. The shadow atlas goes to 32 bits meanwhile: with 16, a wall that a long beam grazes shadows itself in bands. They hand over to the shader
+    smoothly further away or as another beam gets nearer. Not on phones and the web. Godot 4.8's new contact shadows are for the sun and moon only, so they do nothing here.
 - **Ambulances** (3): white, fast and smooth over the roofs, in from out of town to a corporate pad. The back hatch swings up, light falls out, it shuts again after 20 to 30 seconds and off they go, mostly out of town. The sign is a made-up
   company's heartbeat, not a red cross, which is protected.
 - **Limos** (4): glossy black, level all the way, from one corporate pad to another (`SkyMap.arrCorporate`), so there are none where there are no such pads. Half of them have two private security craft, 30 m before and behind and 11 m

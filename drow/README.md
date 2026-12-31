@@ -52,6 +52,8 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   Run in Godot 4.8 in the cloud: the mission check, which has a part for it, and whole missions in three towers with a jump every five seconds. Looked at in
   pictures. Not tested: whether it is fun, how the jump feels and sounds, a gamepad.
 - Next: 5 more kinds of mission and the way in and out made richer, 6 a city that reacts, 7 breadth.
+- **The city's texture sheet** (2026-12-31): BubbleCity's update with one sheet for all buildings, and the same sheet on the Tower's floors, the lift and the gunship.
+  Run in Godot 4.8 in the cloud with a made-up sheet: pictures with and without it, a whole mission both ways. Not tested: your real sheet, the real frame rate, how much longer loading takes.
 
 Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run, Space jump, C crouch (Ctrl while held), E the computer or a manhole,
 Q dreamwalk (into who you look at, or who is best; and home), 4 5 6 into this one,
@@ -59,6 +61,13 @@ H call the gunship or send it off, T subway train, Esc menu, F3 frame rate, F4 w
 The team, press again for the second: 1 follow / cover (by twos; how they start), 2 stick close / hold where you look, 3 attack where you look / fall back behind you.
 In the gunship: right mouse zooms at the gun, P the gun or the pilot's seat, G the other door, L land on the roof. Flying: W S A D, Q E sideways, Space up, C down, mouse to look, V view.
 Puddles and reflections: Esc, Options.
+
+## Your texture sheet
+
+The city's one texture sheet (docs/OWN_MODELS.md, "One sheet for everything") also paints the Tower's floors, its lift and the gunship. Copy `user_models/shared_sheet/`
+from your BubbleCity folder to the same place here: git ignores it, so it never goes to GitHub. Without it, or with Esc, Options, "Building textures" off, all is
+plain as before (off, or on again, counts from the next time the city loads). Which part gets which area of the sheet is in `looks/sheet_looks.tres`, with how much of each part's own colour and
+of the sheet's metal is kept. The people, the rifles, glass, plants and whatever glows keep their own looks.
 
 ## Checking a change
 
@@ -135,6 +144,8 @@ arms are shown. Git ignores `user_models/`, so they never go to GitHub. Without 
 - `test/range.tscn` (+ `range.gd`, `range_player.gd`): the test range. Open it and press F6; it loads at once, without the city.
 - `test/check_mission.tscn` (+ `check_mission.gd`): plays a whole mission by itself; see "Checking a change".
 - `test/people.tscn` (+ `people.gd`): all the people do, side by side, and its check (your own arms too).
+- `looks/sheet_parts.gd` (`SheetParts`, + `sheet_parts.gdshader`): paints the Tower, the lift and the gunship from the city's texture sheet, with one material that shows the
+  buildings' own pictures. `looks/sheet_looks.gd` (`SheetLooks`), `sheet_looks.tres`: **which area goes where**.
 - `sound/`: placeholder sounds, made by `tools/make_sounds.py`.
 - `tools/check_overlaps.gd`: finds faces of the Tower's boxes in the same place, which flicker. Run it after changing `tower_plan.gd`; the first lines of the
   file say how.

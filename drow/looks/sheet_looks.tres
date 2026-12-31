@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="SheetLooks" format=3]
+
+[ext_resource type="Script" path="res://drow/looks/sheet_looks.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+dicTower = Dictionary[int, String]({
+0: "tread plate",
+1: "concrete",
+2: "steel sheet",
+3: "steel sheet",
+4: "planks",
+7: "concrete",
+12: "concrete"
+})
+strLift = "steel sheet"
+strShipBody = "steel sheet"
+strShipTrim = "steel sheet"
+strShipFloor = "tread plate"
+strShipGuns = "steel sheet"

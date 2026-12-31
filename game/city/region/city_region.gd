@@ -23,6 +23,8 @@ const FLT_DENSITY_SCALE: float = 2600.0
 const FLT_STYLE_SCALE: float = 1800.0
 ## The size of the neighbourhoods that share a grid angle, metres.
 const FLT_ANGLE_SCALE: float = 1600.0
+## Mountains beside the sea take this far to reach their height, metres.
+const FLT_SEA_SLOPE: float = 2000.0
 
 var resPreset: CityRegionPreset
 ## Per direction (north, south, east, west): [start, band] pairs, nearest first.
@@ -36,6 +38,8 @@ var noiStyle: FastNoiseLite
 var noiAngle: FastNoiseLite
 var noiLake: FastNoiseLite
 var noiIsland: FastNoiseLite
+## The land drawn as a line, if the preset has one: then there are no bands each way.
+var objDrawn: CityDrawnLand
 var fltLakeCos: float = 1.0
 var fltLakeSin: float = 0.0
 
@@ -45,6 +49,8 @@ var fltLakeSin: float = 0.0
 ## the water shapes' textures.
 func _init(resPresetIn: CityRegionPreset, intSeed: int, arrExtraWater: Array[CityWaterOverride]) -> void:
 	resPreset = resPresetIn
+	if resPreset.resLandCurve != null:
+		objDrawn = CityDrawnLand.new(resPreset.resLandCurve, intSeed)
 	for resEdge: CityRegionEdge in resPreset.edges():
 		var arrS: Array[Vector2] = resEdge.starts()
 		arrStarts.append(arrS)
@@ -128,6 +134,11 @@ func sample_packed(fltX: float, fltZ: float) -> Vector4:
 		if arrFirstLand[intDir] > 0.0:
 			fltAhead = minf(fltAhead, arrFirstLand[intDir] - fltD)
 	var fltR: float = sqrt(fltX * fltX + fltZ * fltZ)
+	if objDrawn != null:
+		var vc3Drawn: Vector3 = _drawn_band(fltX, fltZ, fltR)
+		intBand = int(vc3Drawn.x)
+		fltInto = vc3Drawn.y
+		fltAhead = vc3Drawn.z
 	var bolWater: bool = intBand == Band.WATER
 	if bolWater and resPreset.fltIslandChance > 0.0 and fltInto > 150.0:
 		var fltIsland: float = noise_at(noiIsland, fltX, fltZ, maxf(resPreset.fltIslandSize, 50.0))
@@ -161,6 +172,30 @@ func sample_packed(fltX: float, fltZ: float) -> Vector4:
 	return Vector4(0.0, Band.CITY, 0.0, _density(fltX, fltZ, fltR, fltAhead))
 
 
+## Land drawn as a line: the band there, how far into it (about, metres), and how far ahead the city ends (INF: nowhere near).
+func _drawn_band(fltX: float, fltZ: float, fltR: float) -> Vector3:
+	var fltUp: float = objDrawn.up(fltX, fltZ)
+	if fltUp < 0.0:
+		return Vector3(Band.WATER, -fltUp * 300.0, INF)
+	if fltUp >= CityLandCurve.FLT_ROCK:
+		return Vector3(Band.MOUNTAINS, (fltUp - CityLandCurve.FLT_ROCK) * 300.0, INF)
+	if fltUp >= CityLandCurve.FLT_OPEN:
+		return Vector3(Band.PLAINS, (fltUp - CityLandCurve.FLT_OPEN) * 300.0, INF)
+	if resPreset.fltCityRadius > 0.0:
+		# Farms on the flat land past the city.
+		var fltPast: float = fltR + _city_edge(fltX, fltZ) - resPreset.fltCityRadius - resPreset.fltFringeWidth
+		if fltPast > 0.0:
+			return Vector3(Band.FARMLAND, fltPast, INF)
+	if fltUp <= CityLandCurve.FLT_CITY:
+		return Vector3(Band.CITY, 0.0, INF)
+	return Vector3(Band.CITY, 0.0, resPreset.fltFringeWidth * (CityLandCurve.FLT_OPEN - fltUp) / (CityLandCurve.FLT_OPEN - CityLandCurve.FLT_CITY))
+
+
+## How far the city's edge is moved in or out by noise at a spot, metres.
+func _city_edge(fltX: float, fltZ: float) -> float:
+	return noise_at(noiEdge, fltX + 911.0, fltZ + 577.0, maxf(resPreset.fltEdgeNoiseScale, 10.0)) * resPreset.fltEdgeNoiseMetres
+
+
 ## The city's density at a spot on city land (0 to 1): towers cluster where it is high, the
 ## core round the start is full, and it thins out at the city's radius and ahead of the
 ## first band each way.
@@ -171,7 +206,7 @@ func _density(fltX: float, fltZ: float, fltR: float, fltAhead: float) -> float:
 		fltBase = lerpf(fltBase, 1.0, fltCore)
 	var fltFringe: float = maxf(resPreset.fltFringeWidth, 1.0)
 	if resPreset.fltCityRadius > 0.0:
-		var fltRW: float = fltR + noise_at(noiEdge, fltX + 911.0, fltZ + 577.0, maxf(resPreset.fltEdgeNoiseScale, 10.0)) * resPreset.fltEdgeNoiseMetres
+		var fltRW: float = fltR + _city_edge(fltX, fltZ)
 		fltBase *= 1.0 - smoothstep(resPreset.fltCityRadius, resPreset.fltCityRadius + fltFringe, fltRW)
 	if fltAhead < INF:
 		fltBase *= smoothstep(0.0, fltFringe, fltAhead)
@@ -186,24 +221,38 @@ func _density(fltX: float, fltZ: float, fltR: float, fltAhead: float) -> float:
 ## fltFoothillWidth ahead of the band's start and reach the edge's fltMountainHeight a
 ## foothill width into it (more steeply when its fltMountainSteepness is high). The largest
 ## of the four directions wins. Uses the same wiggled edge as sample_packed, so foothills
-## follow the band's border.
+## follow the band's border. Where the mountains of one direction meet the sea of another they come
+## down to the shore over FLT_SEA_SLOPE, instead of ending in a wall as high as they are.
 func mountain_height(fltX: float, fltZ: float) -> float:
+	if objDrawn != null:
+		return objDrawn.rise(fltX, fltZ)
 	var fltBest: float = 0.0
 	var arrEdges: Array[CityRegionEdge] = resPreset.edges()
 	var fltNoise: float = resPreset.fltEdgeNoiseMetres
 	var fltNoiseScale: float = maxf(resPreset.fltEdgeNoiseScale, 10.0)
+	var fltSeaInto: float = -INF
+	var fltMountainInto: float = -INF
 	for intDir: int in range(4):
 		var resEdge: CityRegionEdge = arrEdges[intDir]
+		if resEdge.fltWaterAt > 0.0 and resEdge.fltMountainsAt <= 0.0:
+			var fltSeaD: float = fltX * ARR_DIRECTIONS[intDir].x + fltZ * ARR_DIRECTIONS[intDir].y
+			fltSeaD += noise_at(noiEdge, fltX + 7919.0 * float(intDir + 1), fltZ - 4271.0 * float(intDir + 1), fltNoiseScale) * fltNoise
+			fltSeaInto = maxf(fltSeaInto, fltSeaD - resEdge.fltWaterAt)
 		if resEdge.fltMountainsAt <= 0.0 or resEdge.fltMountainHeight <= 0.0:
 			continue
 		var vc2Dir: Vector2 = ARR_DIRECTIONS[intDir]
 		var fltD: float = fltX * vc2Dir.x + fltZ * vc2Dir.y
 		fltD += noise_at(noiEdge, fltX + 7919.0 * float(intDir + 1), fltZ - 4271.0 * float(intDir + 1), fltNoiseScale) * fltNoise
+		fltMountainInto = maxf(fltMountainInto, fltD - resEdge.fltMountainsAt)
 		var fltWidth: float = maxf(resEdge.fltFoothillWidth, 200.0)
 		var fltT: float = clampf((fltD - (resEdge.fltMountainsAt - fltWidth)) / (fltWidth * 2.0), 0.0, 1.0)
 		var fltRamp: float = fltT * fltT * (3.0 - 2.0 * fltT)
 		fltRamp = pow(fltRamp, lerpf(1.6, 0.8, resEdge.fltMountainSteepness))
 		fltBest = maxf(fltBest, fltRamp * resEdge.fltMountainHeight)
+	if fltBest > 0.0 and fltSeaInto > -INF:
+		# The sea wins where it reaches further in than the mountains, so the shore is where the two are equal.
+		var fltShore: float = maxf(-fltSeaInto, (fltMountainInto - fltSeaInto) * 0.7)
+		fltBest *= smoothstep(0.0, FLT_SEA_SLOPE, fltShore)
 	return fltBest
 
 
@@ -225,6 +274,8 @@ func is_water(fltX: float, fltZ: float) -> bool:
 func is_lake(fltX: float, fltZ: float) -> bool:
 	if not is_water(fltX, fltZ):
 		return false
+	if objDrawn != null:
+		return objDrawn.up(fltX, fltZ) >= 0.0
 	var fltNoise: float = resPreset.fltEdgeNoiseMetres
 	var fltNoiseScale: float = maxf(resPreset.fltEdgeNoiseScale, 10.0)
 	for intDir: int in range(4):

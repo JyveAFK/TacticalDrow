@@ -73,6 +73,9 @@ const STR_PRESET_PATHS: Array[String] = ["", "res://game/city/region/presets/end
 @export var fltFringeWidth: float = 1500.0
 ## Below this density (0 to 1) there is no city.
 @export var fltMinCityDensity: float = 0.08
+@export_group("Drawn land")
+## The land as a line from the side (a map of the player's own, MapLayout): its sea and mountains then come from this, not from the bands.
+@export var resLandCurve: CityLandCurve
 @export_group("Bands")
 @export var resNorth: CityRegionEdge
 @export var resSouth: CityRegionEdge
@@ -89,6 +92,9 @@ const STR_PRESET_PATHS: Array[String] = ["", "res://game/city/region/presets/end
 @export var fltHillsFullAt: float = 0.0
 @export var fltHillHeight: float = 30.0
 @export var fltHillSize: float = 2000.0
+## The small bumps on top of the hills: metres tall and across.
+@export var fltBumpHeight: float = 6.0
+@export var fltBumpSize: float = 600.0
 @export var bolHillsHaveBuildings: bool = true
 @export var fltHillBuildMaxSlope: float = 0.12
 ## The steepest the hills may be (rise over run: 0.08 is 8%), so the roads on them stay

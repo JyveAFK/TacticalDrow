@@ -185,6 +185,15 @@ static func _box(nodIn: Node3D, vc3Size: Vector3, vc3At: Vector3, matLook: Mater
 	mshBox.material = matLook
 	var nodBox: MeshInstance3D = MeshInstance3D.new()
 	nodBox.mesh = mshBox
+	# Its metal is on the city's texture sheet, if there is one; what glows isn't.
+	var matPlain: StandardMaterial3D = matLook as StandardMaterial3D
+	var intArea: int = SheetParts.area(SheetParts.RES_LOOKS.strLift)
+	if intArea >= 0 and matPlain != null and not matPlain.emission_enabled:
+		var objSheet: SheetParts.Builder = SheetParts.Builder.new()
+		objSheet.add(mshBox.get_faces(), matPlain.albedo_color, intArea)
+		var mshSheet: ArrayMesh = ArrayMesh.new()
+		objSheet.put(mshSheet)
+		nodBox.mesh = mshSheet
 	nodBox.position = vc3At
 	nodIn.add_child(nodBox)
 	return nodBox
