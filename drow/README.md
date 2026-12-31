@@ -61,7 +61,7 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   fair for a person, how it sounds, a gamepad.
 - **Smoother start** (2026-12-31): the city was still being made at full speed while you played, and that made frames late. The loading cover now waits for the districts
   within 1400 m, nearest first; the rest is made one at a time as you play (`FLT_AHEAD`, `INT_PLAY_BUILDERS` in `world/drow_streamer.gd`). In the cloud, no graphics
-  card, 4 processor cores: frames over 20 ms in the first half minute went from about 23% to 3% (2% with no building at all); loading took about
+  card, 4 processor cores: frames over 20 ms in the first half minute went from about 21% to 5% (2% with no building at all); loading took about
   2 seconds longer. Not tested: a real machine.
 - Next: 5 more kinds of mission and the way in and out made richer, 6 a city that reacts, 7 breadth.
 - **The city's texture sheet** (2026-12-31): BubbleCity's update with one sheet for all buildings, and the same sheet on the Tower's floors, the lift and the gunship.
