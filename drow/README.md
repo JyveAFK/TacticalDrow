@@ -20,7 +20,9 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
 - **Stage 4, a mission** (2026-12-31): the gunship brings you to a skyscraper; clear the roof, go down floor by floor, take the data from the vault on the
   lowest floor, which unlocks the lift, and get out on the gunship from the roof. Corporate security shoots, takes cover, hears shots and calls the
   others; the team shoots back, takes orders and gets you and each other up.
-  TESTED
+  Run in Godot 4.8 in the cloud with a scripted player: one whole mission won in about 3 minutes, three more from the lowest floor out to the end, others
+  part of the way; losing, starting over (in the air too) and the floating origin moving. Looked at in pictures. Not tested: how hard it is for a
+  person, the frame rate on a real machine, a gamepad, how it sounds, the orders in a real fight. The people, gunship, floors and sounds are placeholders.
 - Next: 5 more kinds of mission and the way in and out made richer, 6 a city that reacts, 7 breadth.
 
 Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run, Space jump, C crouch (Ctrl while held), E the computer or a manhole,

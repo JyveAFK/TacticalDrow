@@ -44,6 +44,15 @@ func setup(objNewPlan: TowerPlan, nodNewNav: NavTiles, nodNewCamera: Node3D) -> 
 			var bolGlass: bool = objPart.intLook == TowerPlan.Look.GLASS or objPart.intLook == TowerPlan.INT_UNSEEN_GLASS
 			_add_shape(nodGlass if bolGlass else nodSolid, objPart)
 			_add_faces(pckFaces, objPart)
+	# The lift is shut for the walkable map: nobody is put in it, or hides in it. You walk in yourself, and the team is brought along.
+	for intLevel: int in [0, objPlan.intFloors] as Array[int]:
+		const FLT_WIDE: float = TowerPlan.FLT_LIFT_HALF * 2.0 + 0.3
+		# In layers, or the map would have a floor inside the box.
+		for intI: int in range(5):
+			var objFull: TowerPlan.Part = TowerPlan.Part.new()
+			objFull.vc3Size = Vector3(FLT_WIDE, 0.5, FLT_WIDE)
+			objFull.vc3At = Vector3(0.0, objPlan.height_of(intLevel) + 0.25 + float(intI) * 0.5, TowerPlan.FLT_LIFT_Z)
+			_add_faces(pckFaces, objFull)
 	nodLift = TowerLift.new()
 	nodLift.name = "Lift"
 	add_child(nodLift)
