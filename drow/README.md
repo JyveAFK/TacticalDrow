@@ -51,6 +51,8 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   stay out, handed on from one to the next, until somebody gets it up (you can too); with everybody down it is lost. Also when you are in it as it goes down.
   Run in Godot 4.8 in the cloud: the mission check, which has a part for it, and whole missions in three towers with a jump every five seconds. Looked at in
   pictures. Not tested: whether it is fun, how the jump feels and sounds, a gamepad.
+- **Whoever is down lies still** (2026-12-31): running over fallen guards or team mates no longer moves or turns them. They were still making room for you, as the
+  living do. Run in Godot 4.8 in the cloud: the mission check, which now runs over the fallen guards on the roof, in two towers.
 - **Milestone 3, a quiet way in** (2026-12-31): the title offers it beside storming the roof, which is as it was. Nobody is on the roof, and the guards don't know you are there.
   They walk their rounds and notice you bit by bit: standing or crouched, how near, in the middle or at the edge of their view, running or walking (crouched you make no
   noise). Half noticed, they come to look. You can take one down from behind. A guard who knows raises the alarm after 7 seconds, unless nobody who knows is left; a camera

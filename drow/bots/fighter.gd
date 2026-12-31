@@ -142,7 +142,8 @@ func _physics_process(fltDelta: float) -> void:
 	if bolSeated:
 		_sit(fltDelta)
 		return
-	if nodBody.bolDown or (nodPerson != null and nodPerson.is_rising()): # On their feet first, then on.
+	bolLies = nodBody.bolDown or (nodPerson != null and nodPerson.is_rising())
+	if bolLies: # On their feet first, then on.
 		bolHasGoal = false
 		bolGoing = false
 		bolAims = false
