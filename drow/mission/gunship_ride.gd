@@ -23,6 +23,8 @@ const SCN_SHIP: PackedScene = preload("res://drow/gunship/gunship.tscn")
 const FLT_FAR: float = 240.0
 const ARR_HIGH: Array[float] = [25.0, 60.0, 110.0]
 const FLT_FAST: float = 34.0
+## How it meets its circle on the way in, best first: PI / 2 is right along it, 0 straight at the middle.
+const ARR_ALONG: Array[float] = [1.45, 1.2, 0.9]
 ## The circles it tries, from the roof's middle, the lowest and nearest first: with you at the gun, and waiting, out of the guards' sight.
 const ARR_RING_FAR: Array[float] = [44.0, 58.0, 74.0]
 const ARR_RING_HIGH: Array[float] = [14.0, 24.0, 38.0, 55.0, 80.0, 120.0, 180.0]
@@ -391,7 +393,7 @@ func _steer(fltDelta: float) -> void:
 		return
 	match enmStep:
 		Step.TO_RING:
-			if nodShip.global_position.distance_to(_ring_nearest()) < 18.0 and nodShip._arrNext.is_empty():
+			if nodShip.global_position.distance_to(_ring_nearest()) < 10.0 and nodShip._arrNext.is_empty():
 				enmStep = Step.RING
 				nodShip.circle(_middle(), fltRing, fltRingHigh, FLT_RING_FAST if enmPhase == Phase.IN else FLT_SAFE_FAST)
 		Step.WANTS_PAD:
@@ -472,12 +474,16 @@ func _pick_ring(arrFar: Array[float], arrHigh: Array[float]) -> void:
 	push_warning("[GunshipRide] No free circle round the tower; taking the highest")
 
 
-## Off to a circle from wherever it is, by the nearest free way, or straight up first.
+## Off to a circle from wherever it is, by the smoothest free way, or straight up first. From outside, that is the one that meets the circle at its
+## side, already going round, and not head-on with a sharp turn.
 func _go_round(arrFar: Array[float], arrHigh: Array[float], fltFast: float) -> void:
 	_pick_ring(arrFar, arrHigh)
 	enmStep = Step.TO_RING
 	var vc3From: Vector3 = nodShip.global_position
 	var fltHere: float = atan2(-(vc3From - _middle()).z, (vc3From - _middle()).x)
+	var fltAway: float = Vector2(vc3From.x - _middle().x, vc3From.z - _middle().z).length()
+	if fltAway > fltRing:
+		fltHere += acos(fltRing / fltAway) * (-1.0 if nodShip.strSide == "right" else 1.0)
 	for fltUp: float in [0.0, 12.0, 30.0, 60.0, 120.0, 200.0]:
 		# Off a roof or a street: up first, clear of what stands beside it.
 		if fltUp == 0.0 and nodShip.is_landed():
@@ -674,13 +680,14 @@ func _on_destroyed(_nodSource: Node) -> void:
 func _find_way() -> Array[Vector3]:
 	var fltFirst: float = randf() * TAU
 	for fltHigh: float in ARR_HIGH:
-		for intWay: int in range(INT_WAYS):
-			var fltAt: float = fltFirst + TAU * float(intWay) / float(INT_WAYS)
-			# In from outside, already more or less along it, the middle on the right.
-			var vc3Meet: Vector3 = _on_ring(fltAt)
-			var vc3Start: Vector3 = vc3Meet + Vector3.RIGHT.rotated(Vector3.UP, fltAt + 0.9) * FLT_FAR + Vector3.UP * fltHigh
-			if is_clear(vc3Start, vc3Meet):
-				return [vc3Start, vc3Meet]
+		for fltAlong: float in ARR_ALONG:
+			for intWay: int in range(INT_WAYS):
+				var fltAt: float = fltFirst + TAU * float(intWay) / float(INT_WAYS)
+				# In from outside, already along it or nearly, the middle on the right.
+				var vc3Meet: Vector3 = _on_ring(fltAt)
+				var vc3Start: Vector3 = vc3Meet + Vector3.RIGHT.rotated(Vector3.UP, fltAt + fltAlong) * FLT_FAR + Vector3.UP * fltHigh
+				if is_clear(vc3Start, vc3Meet):
+					return [vc3Start, vc3Meet]
 	var vc3Anyhow: Vector3 = _on_ring(fltFirst)
 	return [vc3Anyhow + Vector3.UP * 160.0, vc3Anyhow]
 

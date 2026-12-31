@@ -132,6 +132,10 @@ const FLT_CABIN_FLOOR: float = 0.6
 @export var fltAcceleration: float = 9.0
 ## How fast the nose comes round, degrees per second.
 @export var fltTurnRateDeg: float = 52.0
+## How softly the autopilot goes into a turn and out of it again: how fast the turning itself may change, degrees per second, each second.
+@export var fltTurnEaseDeg: float = 40.0
+## How softly it starts to speed up, slow down or change course: how fast its acceleration may change, m/s2 each second.
+@export var fltPushEase: float = 14.0
 ## How high above the pad land_at() comes in, metres.
 @export var fltApproachHeight: float = 25.0
 ## Fastest climb and sink on a landing, m/s.
@@ -279,6 +283,8 @@ var _vc2Round: Vector2 = Vector2.ZERO
 var _fltStill: float = 0.0
 var _vc3Landmark: Vector3 = Vector3.INF
 var _fltTurning: float = 0.0
+## What the autopilot is speeding up by, m/s2.
+var _vc3Pushing: Vector3 = Vector3.ZERO
 var _fltNoKnock: float = 0.0
 var _nodFeeler: AnimatableBody3D
 var _bolSettling: bool = false          # the hull is against a slope and it is being set down there
@@ -414,6 +420,8 @@ func place(trnAt: Transform3D, bolFlying: bool) -> void:
 	fltBank = 0.0
 	fltLean = 0.0
 	vc3Velocity = Vector3.ZERO
+	_vc3Pushing = Vector3.ZERO
+	_fltTurning = 0.0
 	global_transform = Transform3D(Basis(Vector3.UP, fltYaw), trnAt.origin)
 	_vc3Point = trnAt.origin
 	_arrNext.clear()
@@ -497,7 +505,7 @@ func take_controls() -> bool:
 		return false
 	vc3Stick = Vector3.ZERO
 	fltStickTurn = 0.0
-	_fltTurning = 0.0
+	_vc3Pushing = Vector3.ZERO
 	if enmMode != Mode.LANDED and enmMode != Mode.MANUAL:
 		enmMode = Mode.MANUAL
 		_arrNext.clear()
@@ -680,6 +688,8 @@ func _fly(fltDelta: float) -> void:
 	var vc3Flat: Vector3 = Vector3(vc3To.x, 0.0, vc3To.z)
 	var vc3Want: Vector3 = Vector3.ZERO
 	var vc3Face: Vector3 = forward()
+	# How fast the way it should face is itself coming round, radians a second to the left.
+	var fltRound: float = 0.0
 	match enmMode:
 		Mode.GOTO, Mode.HOLD:
 			if not _arrNext.is_empty() and vc3To.length() < maxf(vc3Velocity.length() * 1.2, FLT_ARRIVED):
@@ -694,13 +704,18 @@ func _fly(fltDelta: float) -> void:
 			# The way round that keeps the manned door facing in.
 			var vc3Along: Vector3 = Vector3.UP.cross(vc3Out) * (-1.0 if strSide == "right" else 1.0)
 			var fltAway: float = vc3Flat.length()
-			vc3Want = vc3Out * clampf((_fltRadius - fltAway) * 0.4, -12.0, 12.0) + Vector3.UP * clampf((vc3To.y + _fltHeight) * 0.6, -6.0, 6.0)
-			# Inwards enough to follow the curve instead of drifting wide.
-			vc3Want += vc3Along * _fltSpeed - vc3Out * (_fltSpeed * _fltSpeed / maxf(_fltRadius, 1.0)) * fltDelta
-			vc3Face = vc3Along
-			if fltAway > _fltRadius * 1.5:
-				vc3Want = -vc3Out * fltCruiseSpeed + Vector3.UP * vc3Want.y
-				vc3Face = -vc3Out
+			var fltFast: float = _fltSpeed
+			if fltAway > _fltRadius:
+				# From outside it makes for the side of the circle, not its middle, and so meets it already going round.
+				fltFast = clampf(_speed_for(fltAway - _fltRadius, fltCruiseSpeed), _fltSpeed, maxf(fltCruiseSpeed, _fltSpeed))
+				var fltAcross: float = _fltRadius / fltAway
+				var fltIn: float = minf(sqrt(1.0 - fltAcross * fltAcross), (fltAway - _fltRadius) * 0.5 / fltFast)
+				vc3Want = (vc3Along * sqrt(1.0 - fltIn * fltIn) - vc3Out * fltIn) * fltFast
+			else:
+				vc3Want = vc3Along * _fltSpeed + vc3Out * minf((_fltRadius - fltAway) * 0.4, 12.0)
+			vc3Face = vc3Want.normalized()
+			fltRound = vc3Want.dot(vc3Along) / maxf(fltAway, _fltRadius * 0.5) * (-1.0 if strSide == "right" else 1.0)
+			vc3Want.y = clampf((vc3To.y + _fltHeight) * 0.6, -6.0, 6.0)
 		Mode.LAND:
 			vc3Want = _landing_velocity(vc3To, vc3Flat)
 			if vc3Flat.length() > 12.0:
@@ -708,13 +723,13 @@ func _fly(fltDelta: float) -> void:
 			elif not is_nan(_fltPadYaw):
 				vc3Face = Basis(Vector3.UP, _fltPadYaw) * Vector3.FORWARD
 	var vc3Push: Vector3 = vc3Want - vc3Velocity
-	vc3Velocity = vc3Velocity.move_toward(vc3Want, fltAcceleration * fltDelta)
+	_ease_velocity(vc3Want, fltRound, fltDelta)
 	vc3Pos += vc3Velocity * fltDelta
 	var fltFloor: float = _ground_under(vc3Pos)
 	if vc3Pos.y < fltFloor:
 		vc3Pos.y = fltFloor
 		vc3Velocity.y = maxf(vc3Velocity.y, 0.0)
-	_turn(vc3Face, vc3Push, fltDelta)
+	_turn(vc3Face, fltRound, vc3Push, fltDelta)
 	global_transform = Transform3D(Basis(Vector3.UP, fltYaw) * Basis(Vector3.BACK, fltBank) * Basis(Vector3.RIGHT, fltLean), vc3Pos)
 	if enmMode == Mode.LAND and _bolComingDown and vc3Pos.y - maxf(_vc3Point.y, fltFloor) < 0.03:
 		_touch_down(maxf(_vc3Point.y, fltFloor))
@@ -754,6 +769,8 @@ func _landing_velocity(vc3To: Vector3, vc3Flat: Vector3) -> Vector3:
 func _touch_down(fltAt: float) -> void:
 	enmMode = Mode.LANDED
 	vc3Velocity = Vector3.ZERO
+	_vc3Pushing = Vector3.ZERO
+	_fltTurning = 0.0
 	fltBank = 0.0
 	fltLean = 0.0
 	global_transform = Transform3D(Basis(Vector3.UP, fltYaw), Vector3(global_position.x, fltAt, global_position.z))
@@ -761,10 +778,26 @@ func _touch_down(fltAt: float) -> void:
 	touched_down.emit()
 
 
-func _turn(vc3Face: Vector3, vc3Push: Vector3, fltDelta: float) -> void:
-	var fltOld: float = fltYaw
-	fltYaw = rotate_toward(fltYaw, atan2(-vc3Face.x, -vc3Face.z), deg_to_rad(fltTurnRateDeg) * fltDelta)
-	_tilt(angle_difference(fltOld, fltYaw) / fltDelta, vc3Push, fltDelta)
+## Towards the velocity it wants, the push building up and easing off.
+func _ease_velocity(vc3Want: Vector3, fltRound: float, fltDelta: float) -> void:
+	var vc3Off: Vector3 = vc3Want - vc3Velocity
+	# As hard as still lets it ease off in time; and what it takes to follow the curve.
+	var fltPush: float = minf(minf(fltAcceleration, sqrt(2.0 * fltPushEase * vc3Off.length()) * 0.7), vc3Off.length() * 3.0)
+	var vc3Push: Vector3 = vc3Off.normalized() * fltPush + Vector3.UP.cross(vc3Want) * fltRound
+	_vc3Pushing = _vc3Pushing.move_toward(vc3Push, fltPushEase * fltDelta)
+	vc3Velocity += _vc3Pushing * fltDelta
+
+
+## Brings the nose round to vc3Face: into the turn and out of it softly, without swinging past. fltRound: how fast vc3Face itself comes round.
+func _turn(vc3Face: Vector3, fltRound: float, vc3Push: Vector3, fltDelta: float) -> void:
+	var fltOff: float = angle_difference(fltYaw, atan2(-vc3Face.x, -vc3Face.z)) if Vector2(vc3Face.x, vc3Face.z).length() > 0.01 else 0.0
+	var fltEase: float = deg_to_rad(fltTurnEaseDeg)
+	var fltMost: float = deg_to_rad(fltTurnRateDeg)
+	# No faster than it can stop turning in what is left.
+	var fltTurn: float = signf(fltOff) * minf(sqrt(2.0 * fltEase * absf(fltOff)) * 0.7, absf(fltOff) * 1.5)
+	_fltTurning = move_toward(_fltTurning, clampf(fltTurn + fltRound, -fltMost, fltMost), fltEase * fltDelta)
+	fltYaw = wrapf(fltYaw + _fltTurning * fltDelta, -PI, PI)
+	_tilt(_fltTurning, vc3Push, fltDelta)
 
 
 ## Leans it: into a turn (fltRate, radians a second to the left), and the way it speeds up and flies.
