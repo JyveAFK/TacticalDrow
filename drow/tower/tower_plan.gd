@@ -166,12 +166,13 @@ func _level(intLevel: int) -> void:
 
 ## The floor, with a hole over the stairs down.
 func _slab(intLevel: int) -> void:
-	var fltX: float = FLT_LONG * 0.5
-	var fltZ: float = FLT_DEEP * 0.5
 	var intLook: int = Look.DARK if intLevel == 0 else Look.FLOOR
 	if intLevel == intFloors:
-		_span(Vector3(-fltX, -FLT_SLAB, -fltZ), Vector3(fltX, 0.0, fltZ), intLook)
+		_span(Vector3(-FLT_LONG * 0.5, -FLT_SLAB, -FLT_DEEP * 0.5), Vector3(FLT_LONG * 0.5, 0.0, FLT_DEEP * 0.5), intLook)
 		return
+	# Up to the outer walls of the floor below, which reach as high as this.
+	var fltX: float = FLT_LONG * 0.5 - FLT_WALL
+	var fltZ: float = FLT_DEEP * 0.5 - FLT_WALL
 	var fltSide: float = stairs_side(intLevel)
 	var fltIn: float = FLT_STAIR_X - FLT_STAIR_WIDE * 0.5
 	var fltOut: float = FLT_STAIR_X + FLT_STAIR_WIDE * 0.5
@@ -200,15 +201,19 @@ func _flight(fltSide: float) -> void:
 ## leave from, with a railing round the hole.
 func _stairs_room(fltSide: float, bolBelow: bool) -> void:
 	var fltIn: float = fltSide * (FLT_STAIR_X - FLT_STAIR_WIDE * 0.5 - 0.1)
+	# To the window: in the sill, not through it.
+	var fltEnd: float = fltSide * (FLT_LONG * 0.5 - 0.15)
 	arrTaken.append(Rect2(fltSide * FLT_STAIR_X - 2.8, -FLT_STAIR_HALF - 3.0, 5.6, FLT_STAIR_HALF * 2.0 + 6.0))
 	if bolBelow:
 		_span(Vector3(fltIn - 0.1, 0.0, -FLT_STAIR_HALF), Vector3(fltIn + 0.1, FLT_STOREY - FLT_SLAB, FLT_STAIR_HALF), Look.WALL)
-		_span(Vector3(fltIn, 0.0, -FLT_STAIR_HALF), Vector3(fltSide * FLT_LONG * 0.5, FLT_STOREY - FLT_SLAB, -FLT_STAIR_HALF + 0.2), Look.WALL)
-		_span(Vector3(fltIn - 0.12, 2.6, -FLT_STAIR_HALF), Vector3(fltIn + 0.12, 2.66, FLT_STAIR_HALF), Look.TRIM, false)
+		_span(Vector3(fltIn, 0.0, -FLT_STAIR_HALF), Vector3(fltEnd, FLT_STOREY - FLT_SLAB, -FLT_STAIR_HALF + 0.2), Look.WALL)
+		_span(Vector3(fltIn - 0.12, 2.6, -FLT_STAIR_HALF + 0.01), Vector3(fltIn + 0.12, 2.66, FLT_STAIR_HALF - 0.01), Look.TRIM, false)
+		return
+	if arrLevels.size() == 1: # On the roof the hut's walls are the railing.
 		return
 	_span(Vector3(fltIn - 0.06, 0.0, -FLT_STAIR_HALF), Vector3(fltIn + 0.06, 1.05, FLT_STAIR_HALF), Look.METAL)
-	_span(Vector3(fltIn, 0.0, FLT_STAIR_HALF), Vector3(fltSide * FLT_LONG * 0.5, 1.05, FLT_STAIR_HALF + 0.12), Look.METAL)
-	_span(Vector3(fltIn - 0.07, 1.05, -FLT_STAIR_HALF), Vector3(fltIn + 0.07, 1.09, FLT_STAIR_HALF), Look.TRIM, false)
+	_span(Vector3(fltIn, 0.0, FLT_STAIR_HALF), Vector3(fltEnd, 1.05, FLT_STAIR_HALF + 0.12), Look.METAL)
+	_span(Vector3(fltIn - 0.07, 1.05, -FLT_STAIR_HALF + 0.01), Vector3(fltIn + 0.07, 1.09, FLT_STAIR_HALF - 0.01), Look.TRIM, false)
 
 
 ## The outer walls: a sill, windows all round, a lintel and columns.
@@ -384,7 +389,7 @@ func _vault() -> void:
 		_span(Vector3(fltSide * FLT_X - 0.15, 0.0, FLT_FRONT), Vector3(fltSide * FLT_X + 0.15, fltHigh, FLT_BACK), Look.METAL)
 		for fltZ: float in [FLT_FRONT, FLT_BACK]:
 			_span(Vector3(fltSide * 1.2, 0.0, fltZ - 0.15), Vector3(fltSide * (FLT_X + 0.15), fltHigh, fltZ + 0.15), Look.METAL)
-			_span(Vector3(fltSide * 1.2, 0.0, fltZ - 0.17), Vector3(fltSide * 1.28, 2.5, fltZ + 0.17), Look.ALARM, false)
+			_span(Vector3(fltSide * 1.18, 0.0, fltZ - 0.17), Vector3(fltSide * 1.28, 2.5, fltZ + 0.17), Look.ALARM, false)
 	for fltZ: float in [FLT_FRONT, FLT_BACK]:
 		_span(Vector3(-1.2, 2.5, fltZ - 0.15), Vector3(1.2, fltHigh, fltZ + 0.15), Look.METAL)
 	arrTaken.append(Rect2(-FLT_X - 0.2, FLT_FRONT - 1.6, FLT_X * 2.0 + 0.4, FLT_BACK - FLT_FRONT + 3.2))
@@ -429,7 +434,9 @@ func _roof() -> void:
 	var fltAt: float = stairs_side(0) * FLT_STAIR_X
 	var fltWide: float = FLT_STAIR_WIDE * 0.5 + 0.1
 	for fltSide: float in [-1.0, 1.0]:
-		_span(Vector3(fltAt + fltSide * fltWide - 0.1, 0.0, -FLT_STAIR_HALF - 0.4), Vector3(fltAt + fltSide * fltWide + 0.1, 2.8, FLT_STAIR_HALF + 0.2), Look.WALL)
+		# A little thicker inwards on the parapet's side, to hide that and its trim.
+		var fltThick: float = 0.15 if fltSide == signf(fltAt) else 0.1
+		_span(Vector3(fltAt + fltSide * (fltWide - fltThick), 0.0, -FLT_STAIR_HALF - 0.4), Vector3(fltAt + fltSide * (fltWide + 0.1), 2.8, FLT_STAIR_HALF + 0.2), Look.WALL)
 		_span(Vector3(fltAt + fltSide * fltWide - 0.12, 0.0, -FLT_STAIR_HALF - 0.44), Vector3(fltAt + fltSide * fltWide + 0.12, 2.8, -FLT_STAIR_HALF - 0.4), Look.TRIM, false)
 	_span(Vector3(fltAt - fltWide, 0.0, FLT_STAIR_HALF), Vector3(fltAt + fltWide, 2.8, FLT_STAIR_HALF + 0.2), Look.WALL)
 	_span(Vector3(fltAt - fltWide - 0.2, 2.8, -FLT_STAIR_HALF - 0.6), Vector3(fltAt + fltWide + 0.2, 3.0, FLT_STAIR_HALF + 0.3), Look.DARK)

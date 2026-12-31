@@ -45,7 +45,7 @@ func setup(objNewPlan: TowerPlan, nodNewNav: NavTiles, nodNewCamera: Node3D) -> 
 			_add_shape(nodGlass if bolGlass else nodSolid, objPart)
 			_add_faces(pckFaces, objPart)
 	# The lift is shut for the walkable map: nobody is put in it, or hides in it. You walk in yourself, and the team is brought along.
-	for intLevel: int in [0, objPlan.intFloors] as Array[int]:
+	for intLevel: int in range(objPlan.intFloors + 1):
 		const FLT_WIDE: float = TowerPlan.FLT_LIFT_HALF * 2.0 + 0.3
 		# In layers, or the map would have a floor inside the box.
 		for intI: int in range(5):
