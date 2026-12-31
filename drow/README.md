@@ -51,6 +51,8 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   stay out, handed on from one to the next, until somebody gets it up (you can too); with everybody down it is lost. Also when you are in it as it goes down.
   Run in Godot 4.8 in the cloud: the mission check, which has a part for it, and whole missions in three towers with a jump every five seconds. Looked at in
   pictures. Not tested: whether it is fun, how the jump feels and sounds, a gamepad.
+- **Whoever is down lies still** (2026-12-31): running over fallen guards or team mates no longer moves or turns them. They were still making room for you, as the
+  living do. Run in Godot 4.8 in the cloud: the mission check, which now runs over the fallen guards on the roof, in two towers.
 - **Milestone 3, a quiet way in** (2026-12-31): the title offers it beside storming the roof, which is as it was. Nobody is on the roof, and the guards don't know you are there.
   They walk their rounds and notice you bit by bit: standing or crouched, how near, in the middle or at the edge of their view, running or walking (crouched you make no
   noise). Half noticed, they come to look. You can take one down from behind. A guard who knows raises the alarm after 7 seconds, unless nobody who knows is left; a camera
@@ -59,6 +61,10 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   Run in Godot 4.8 in the cloud: its own part of the mission check, in several towers. A scripted player going straight on is nearly always noticed; one that crouches,
   waits and uses the switch got across a floor unnoticed about half of the time, least often in the stores. Looked at in pictures. Not tested: whether it is fun and
   fair for a person, how it sounds, a gamepad.
+- **Smoother start** (2026-12-31): the city was still being made at full speed while you played, and that made frames late. The loading cover now waits for the districts
+  within 1400 m, nearest first; the rest is made one at a time as you play (`FLT_AHEAD`, `INT_PLAY_BUILDERS` in `world/drow_streamer.gd`). In the cloud, no graphics
+  card, 4 processor cores: frames over 20 ms in the first half minute went from about 21% to 5% (2% with no building at all); loading took about
+  2 seconds longer. Not tested: a real machine.
 - Next: 5 more kinds of mission and the way in and out made richer, 6 a city that reacts, 7 breadth.
 - **The city's texture sheet** (2026-12-31): BubbleCity's update with one sheet for all buildings, and the same sheet on the Tower's floors, the lift and the gunship.
   Run in Godot 4.8 in the cloud with a made-up sheet: pictures with and without it, a whole mission both ways. Not tested: your real sheet, the real frame rate, how much longer loading takes.
@@ -108,7 +114,7 @@ arms are shown. Git ignores `user_models/`, so they never go to GitHub. Without 
   steps left out, finds the building, and puts up the Tower and the mission. While the cover is up it also makes the models of what flies and stands about the streets, which BubbleCity does as you play.
   The time of night is `enmTime`; the building is looked for from `vc3Start` outwards.
 - `world/drow_streamer.gd` (`DrowStreamer`): BubbleCity's streamer, which also picks a skyscraper with a fitting roof and makes it lower by as much as the
-  Tower stands on it.
+  Tower stands on it. Also how many districts are made at once: many behind the cover, one while you play.
 - `mission/mission.tres` (`TowerMissionSettings`): **how hard the mission is**: floors, guards on each, how long you may be down.
   `bolQuiet` picks the quiet way in when you open the world itself (F6); from the title your choice there counts.
   `mission/tower_mission.gd` (`TowerMission`): the mission: puts the guards there, says what to do next, won or lost.
