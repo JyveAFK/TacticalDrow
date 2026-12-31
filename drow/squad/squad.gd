@@ -2,18 +2,28 @@ class_name Squad
 extends Node3D
 ## Your team: three team mates, their orders, and what they do between fights. Following, they keep a loose wedge behind you, stand looking outwards
 ## when you stop, and are fetched when they can't keep up: to a spot behind your back, where you don't see them arrive. They get each other up, and
-## you. How each one fights is TeamMate's and Fighter's. Following is by twos, taking turns (SquadPairs); the order to follow, given again, changes
-## between that and all of them staying close.
+## you. How each one fights is TeamMate's and Fighter's. Each order key has two orders: the second comes with pressing it again.
 
 signal ordered(enmNew: Order)
 
-## FOLLOW: with you. HOLD: at a spot you point at, and round it. ATTACK: goes for whoever is on this floor, then follows again.
-enum Order { FOLLOW, HOLD, ATTACK }
+## FOLLOW: all with you. COVER: with you by twos, taking turns (SquadPairs). CLOSE: right behind you. HOLD: at a spot you point at, and round it.
+## ATTACK: goes for whoever is on this floor, then goes on as before. FALL_BACK: leaves the fight for a spot behind you, shooting on the way, and
+## keeps behind you.
+enum Order { FOLLOW, COVER, CLOSE, HOLD, ATTACK, FALL_BACK }
+
+## What each order key gives, first and when pressed again.
+const DIC_KEYS: Dictionary[String, Array] = {
+	"drow_follow": [Order.FOLLOW, Order.COVER],
+	"drow_close": [Order.CLOSE, Order.HOLD],
+	"drow_attack": [Order.ATTACK, Order.FALL_BACK],
+}
 
 const INT_MATES: int = 3
 const ARR_NAMES: Array[String] = ["Vhaeris", "Szael", "Ilphrin"]
 ## Where each keeps to: to the right and behind, metres.
 const ARR_PLACES: Array[Vector2] = [Vector2(-1.9, 2.0), Vector2(2.0, 2.6), Vector2(-0.3, 4.4)]
+## The same, sticking close.
+const ARR_PLACES_CLOSE: Array[Vector2] = [Vector2(-1.2, 1.0), Vector2(1.2, 1.2), Vector2(0.0, 2.2)]
 ## Which way each looks when you stand still, from the way you were going, radians.
 const ARR_FACING: Array[float] = [1.2, -1.2, PI]
 const ARR_LINES: Array[Color] = [Color(0.1, 0.9, 1.0), Color(1.0, 0.45, 0.1), Color(0.4, 1.0, 0.35)]
@@ -35,9 +45,17 @@ const FLT_FETCH_AGAIN: float = 3.0
 ## Following, they leave a fight to come along when you are this far off, or on another floor, metres; and are back in it when this near.
 const FLT_PULL: float = 11.0
 const FLT_PULLED: float = 5.0
+## The same, sticking close; and falling back, from the spot behind you.
+const FLT_PULL_CLOSE: float = 6.0
+const FLT_PULLED_CLOSE: float = 4.0
+const FLT_PULL_BACK: float = 6.5
+const FLT_PULLED_BACK: float = 2.5
+## Falling back is to so far behind you, away from the guards, metres; or less where there is no room. A new spot once you have gone so far.
+const ARR_BACK: Array[float] = [8.0, 6.0, 4.0, 2.5]
+const FLT_BACK_AGAIN: float = 3.0
 const FLT_FLOOR: float = 2.5
-## How far they look for cover from where they are to be.
-const ARR_ROAM: Array[float] = [6.5, 6.0, 10.0]
+## How far they look for cover from where they are to be, for each order.
+const ARR_ROAM: Array[float] = [6.5, 6.5, 3.5, 6.0, 10.0, 4.0]
 ## The same for the one going round the side and for the second pair, from their own spots.
 const FLT_ROAM_APART: float = 5.0
 ## Nobody has been seen for this long: they hold their fire again until somebody opens it, seconds.
@@ -78,14 +96,18 @@ var bolOut: bool = false
 var bolSeated: bool = false
 ## How many times one was fetched (F4 and the checks).
 var intFetched: int = 0
-var enmOrder: Order = Order.FOLLOW
+var enmOrder: Order = Order.COVER
+## What they go back to after ATTACK.
+var enmBefore: Order = Order.COVER
 ## Where HOLD and ATTACK were pointed.
 var vc3Point: Vector3 = Vector3.ZERO
+## Where FALL_BACK is to, and where you were when that was chosen.
+var vc3Back: Vector3 = Vector3.ZERO
+var vc3BackBy: Vector3 = Vector3.INF
 ## Shots have been fired: they shoot at will.
 var bolLoose: bool = false
 var nodMarker: MeshInstance3D
 var objPairs: SquadPairs = SquadPairs.new(self)
-var bolByTwos: bool = true
 
 
 func setup(nodNewPlayer: DrowPlayer, nodNewNav: NavTiles, nodNewFight: Fight, nodNewOrigin: CityOrigin) -> void:
@@ -105,6 +127,8 @@ func _on_origin_shifted(vc3Offset: Vector3) -> void:
 		nodMate.shift(vc3Offset)
 	vc3Turned -= vc3Offset
 	vc3Point -= vc3Offset
+	vc3Back -= vc3Offset
+	vc3BackBy -= vc3Offset
 	nodMarker.position -= vc3Offset
 	objPairs.shift(vc3Offset)
 
@@ -119,7 +143,7 @@ func recall() -> void:
 	nodFlanker = null
 	bolLoose = false
 	bolSeated = false
-	order(Order.FOLLOW)
+	order(Order.COVER)
 
 
 # ---------------------------------------------------------------- orders
@@ -127,17 +151,24 @@ func recall() -> void:
 ## vc3At: the spot it is about, for HOLD and ATTACK.
 func order(enmNew: Order, vc3At: Vector3 = Vector3.INF) -> void:
 	enmOrder = enmNew
+	if enmOrder in [Order.FOLLOW, Order.COVER, Order.CLOSE]:
+		enmBefore = enmOrder
 	nodFlanker = null
 	objPairs.clear()
 	if vc3At != Vector3.INF:
 		vc3Point = nodNav.nearest(vc3At)
 	if enmOrder == Order.ATTACK:
 		bolLoose = true
+	if enmOrder == Order.FALL_BACK:
+		_pick_back(nodPlayer.nodWalker.global_position)
 	nodMarker.visible = enmOrder == Order.HOLD
 	nodMarker.global_position = vc3Point + Vector3.UP * 0.06
 	for nodMate: TeamMate in arrMates:
 		nodMate.vc3PlacedBy = Vector3.INF
 		nodMate.fltStay = 0.0
+		if enmOrder in [Order.CLOSE, Order.FALL_BACK]:
+			nodMate.drop_cover()
+			nodMate.bolPulled = true
 		nodMate.alarm()
 	ordered.emit(enmOrder)
 
@@ -163,14 +194,16 @@ func is_ready() -> bool:
 func _unhandled_input(evInput: InputEvent) -> void:
 	if get_tree().paused or not is_ready():
 		return
-	if evInput.is_action_pressed("drow_follow"):
-		if enmOrder == Order.FOLLOW:
-			bolByTwos = not bolByTwos
-		order(Order.FOLLOW)
-	elif evInput.is_action_pressed("drow_hold"):
-		order(Order.HOLD, pointed_at())
-	elif evInput.is_action_pressed("drow_attack"):
-		order(Order.ATTACK, pointed_at())
+	for strAction: String in DIC_KEYS:
+		if evInput.is_action_pressed(strAction):
+			var enmNew: Order = DIC_KEYS[strAction][1 if enmOrder == DIC_KEYS[strAction][0] else 0]
+			order(enmNew, pointed_at() if enmNew in [Order.HOLD, Order.ATTACK] else Vector3.INF)
+			return
+
+
+## Whether the order keeps them with you, wherever you go.
+func is_with_you() -> bool:
+	return enmOrder != Order.HOLD and enmOrder != Order.ATTACK
 
 
 ## Where a mate looks for cover, and how far round it.
@@ -180,6 +213,8 @@ func round_for(nodMate: TeamMate) -> Vector3:
 			return vc3Point
 		Order.ATTACK:
 			return nodMate.global_position.lerp(nodFight.last_seen(HitBody.Party.TEAM, nodMate.nodFoe), 0.4) if nodMate.nodFoe != null else nodMate.global_position
+		Order.FALL_BACK:
+			return vc3Back
 	if nodMate == nodFlanker and nodMate.nodFoe != null:
 		return _flank_spot(nodMate, nodFight.last_seen(HitBody.Party.TEAM, nodMate.nodFoe))
 	if objPairs.is_second(nodMate):
@@ -205,16 +240,31 @@ func roam_for(nodMate: TeamMate) -> float:
 func place_for(nodMate: TeamMate) -> Vector3:
 	var intI: int = arrMates.find(nodMate)
 	match enmOrder:
-		Order.HOLD:
-			var vc3Want: Vector3 = vc3Point + Vector3(1.6, 0.0, 0.0).rotated(Vector3.UP, TAU * float(intI) / float(INT_MATES))
+		Order.HOLD, Order.FALL_BACK:
+			var vc3Middle: Vector3 = vc3Point if enmOrder == Order.HOLD else vc3Back
+			var vc3Want: Vector3 = vc3Middle + Vector3(1.6, 0.0, 0.0).rotated(Vector3.UP, TAU * float(intI) / float(INT_MATES))
 			var vc3On: Vector3 = nodNav.nearest(vc3Want)
-			return vc3On if vc3On.distance_to(vc3Want) < 1.0 else vc3Point
+			return vc3On if vc3On.distance_to(vc3Want) < 1.0 else vc3Middle
 		Order.ATTACK:
 			var nodFoe: HitBody = _next_foe(nodMate.global_position)
 			return nodFoe.global_position if nodFoe != null else nodNav.nearest(vc3Point)
 	if objPairs.is_second(nodMate):
 		return objPairs.spot_of(nodMate)
 	return _place(intI, nodPlayer.nodWalker.global_position)
+
+
+## The spot to fall back to: as far behind you as there is room for, away from the guards they know of.
+func _pick_back(vc3You: Vector3) -> void:
+	vc3BackBy = vc3You
+	var basBack: Basis = Basis(Vector3.UP, objPairs.front(vc3You))
+	for fltFar: float in ARR_BACK:
+		for fltTurn: float in [0.0, 0.5, -0.5, 1.0, -1.0]:
+			var vc3Want: Vector3 = vc3You + basBack * Vector3(0.0, 0.0, fltFar).rotated(Vector3.UP, fltTurn)
+			var vc3On: Vector3 = nodNav.nearest(vc3Want)
+			if vc3On.distance_to(vc3Want) < 1.0 and _is_beside(vc3You, vc3On):
+				vc3Back = vc3On
+				return
+	vc3Back = nodNav.nearest(vc3You)
 
 
 ## The nearest of them on the same floor, seen or not: that is what they are sent to find.
@@ -253,10 +303,12 @@ func _physics_process(fltDelta: float) -> void:
 		return
 	_turn(vc3You)
 	_mind_fight(vc3You)
-	if enmOrder == Order.FOLLOW and bolByTwos:
+	if enmOrder == Order.FALL_BACK and vc3You.distance_to(vc3BackBy) > FLT_BACK_AGAIN:
+		_pick_back(vc3You)
+	if enmOrder == Order.COVER:
 		objPairs.tick(vc3You, FLT_EVERY)
 	if enmOrder == Order.ATTACK and _next_foe(arrMates[intNext].global_position) == null and arrMates[intNext].global_position.distance_to(vc3Point) < 4.0:
-		order(Order.FOLLOW)
+		order(enmBefore)
 	intNext = (intNext + 1) % arrMates.size()
 	_think(arrMates[intNext], vc3You)
 
@@ -276,7 +328,8 @@ func _think(nodMate: TeamMate, vc3You: Vector3) -> void:
 		return
 	var vc3Off: Vector3 = nodMate.global_position - vc3You
 	var bolAway: bool = absf(vc3Off.y) > FLT_FLOOR
-	nodMate.bolPulled = enmOrder == Order.FOLLOW and nodMate != nodFlanker and (bolAway or vc3Off.length() > (FLT_PULLED if nodMate.bolPulled else FLT_PULL))
+	var fltFar: float = nodMate.global_position.distance_to(vc3Back) if enmOrder == Order.FALL_BACK else vc3Off.length()
+	nodMate.bolPulled = is_with_you() and nodMate != nodFlanker and (bolAway or fltFar > _pull(nodMate.bolPulled))
 	var bolSecond: bool = objPairs.is_second(nodMate)
 	if bolSecond: # They have their own distance to keep, and leave a fight only to come up.
 		nodMate.bolPulled = objPairs.is_coming(nodMate)
@@ -292,12 +345,22 @@ func _think(nodMate: TeamMate, vc3You: Vector3) -> void:
 			_fetch(intNext, vc3You)
 		return
 	nodMate.bolHurry = nodPlayer.nodWalker.fltSpeed > nodPlayer.fltWalk + 0.5 or nodMate.bolPulled or enmOrder == Order.ATTACK
-	nodMate.fltFace = fltYaw + (0.0 if nodPlayer.nodWalker.fltSpeed > 0.5 else ARR_FACING[intNext])
+	nodMate.fltFace = fltYaw + (0.0 if nodPlayer.nodWalker.fltSpeed > 0.5 or enmOrder == Order.FALL_BACK else ARR_FACING[intNext])
 	if nodMate.vc3PlacedBy.distance_to(vc3You) > 0.4 or enmOrder == Order.ATTACK:
 		nodMate.vc3PlacedBy = vc3You
 		nodMate.go_to(place_for(nodMate))
-	if enmOrder == Order.FOLLOW and arrFetched[intNext] <= 0.0 and _is_lost(nodMate, vc3You):
+	if is_with_you() and arrFetched[intNext] <= 0.0 and _is_lost(nodMate, vc3You):
 		_fetch(intNext, vc3You)
+
+
+## How far off one may be before it leaves a fight to come; and, once it is coming, before it is back in it.
+func _pull(bolComing: bool) -> float:
+	match enmOrder:
+		Order.CLOSE:
+			return FLT_PULLED_CLOSE if bolComing else FLT_PULL_CLOSE
+		Order.FALL_BACK:
+			return FLT_PULLED_BACK if bolComing else FLT_PULL_BACK
+	return FLT_PULLED if bolComing else FLT_PULL
 
 
 ## Whoever stands beside somebody who is down gets them up; if nobody does, the nearest mate who can goes.
@@ -402,11 +465,11 @@ func _mind_fight(vc3You: Vector3) -> void:
 			nodFlanker = null
 			fltFlankWait = FLT_FLANK_AGAIN
 		return
-	if enmOrder != Order.FOLLOW or intKnown < INT_GROUP or fltFighting < FLT_FLANK_AFTER or fltFlankWait > 0.0 or standing() < 2 or nodPlayer.nodBody.bolDown:
+	if not (enmOrder in [Order.FOLLOW, Order.COVER]) or intKnown < INT_GROUP or fltFighting < FLT_FLANK_AFTER or fltFlankWait > 0.0 or standing() < 2 or nodPlayer.nodBody.bolDown:
 		return
 	var fltBest: float = 0.75
 	for nodMate: TeamMate in arrMates:
-		if nodMate.is_fighting() and nodMate.nodBody.share() > fltBest and (nodMate != objPairs.partner() or not bolByTwos) \
+		if nodMate.is_fighting() and nodMate.nodBody.share() > fltBest and (nodMate != objPairs.partner() or enmOrder != Order.COVER) \
 				and nodFight.last_seen(HitBody.Party.TEAM, nodMate.nodFoe).distance_to(vc3You) > FLT_FLANK_FROM:
 			fltBest = nodMate.nodBody.share()
 			nodFlanker = nodMate
@@ -418,13 +481,15 @@ func _mind_fight(vc3You: Vector3) -> void:
 ## Where the one with this number should be: its place in the wedge, or closer in where there is a wall in between.
 func _place(intI: int, vc3You: Vector3) -> Vector3:
 	var basTeam: Basis = Basis(Vector3.UP, fltYaw)
+	var bolClose: bool = enmOrder == Order.CLOSE
+	var vc2At: Vector2 = ARR_PLACES_CLOSE[intI] if bolClose else ARR_PLACES[intI]
 	for fltShare: float in [1.0, 0.6]:
-		var vc3Want: Vector3 = vc3You + basTeam * Vector3(ARR_PLACES[intI].x * fltShare, 0.0, ARR_PLACES[intI].y)
+		var vc3Want: Vector3 = vc3You + basTeam * Vector3(vc2At.x * fltShare, 0.0, vc2At.y)
 		var vc3On: Vector3 = nodNav.nearest(vc3Want)
 		if vc3On.distance_to(vc3Want) < 1.5 and _is_beside(vc3You, vc3On):
 			return vc3On
 	# In a tight spot: straight behind one another.
-	var vc3Behind: Vector3 = nodNav.nearest(vc3You + basTeam * Vector3(0.0, 0.0, 1.5 + float(intI) * 1.2))
+	var vc3Behind: Vector3 = nodNav.nearest(vc3You + basTeam * Vector3(0.0, 0.0, 1.1 + float(intI) * 1.0 if bolClose else 1.5 + float(intI) * 1.2))
 	return vc3Behind if _is_beside(vc3You, vc3Behind) else nodNav.nearest(vc3You)
 
 

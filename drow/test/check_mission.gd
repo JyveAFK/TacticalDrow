@@ -6,7 +6,7 @@ extends Node
 ## To watch it play, open the scene in the editor and press F6 (in real time then).
 ##
 ## The parts: the door gun's heat; the gunship lands; roof, every floor, the data, the lift, the gunship home; another go, with the floating origin
-## moved in the air; everybody down is lost; starting over in the air; nobody is put in the lift shaft. Any error Godot reports on the way counts too.
+## moved in the air; the team's orders; everybody down is lost; starting over in the air; nobody is put in the lift shaft. Any error Godot reports on the way counts too.
 ## You can't go down here, so a run says nothing about how hard the mission is; it does print what you would have lost. Street and air traffic,
 ## trains, rain and the city's sound stand still, to be quicker.
 
@@ -272,6 +272,7 @@ func _check_again() -> void:
 	if not _expect(await _wait_for(TowerMission.Stage.DOWN, 60.0), "It lands"):
 		return
 	await _seconds(2.0)
+	await _check_orders()
 	bolSafe = false
 	for nodMate: TeamMate in nodWorld.nodSquad.arrMates:
 		_put_down(nodMate.nodBody)
@@ -288,6 +289,36 @@ func _check_again() -> void:
 	var nodMission: TowerMission = nodWorld.nodMission
 	_expect(nodMission.left_on(0) == nodMission.resSettings.arrGuards[0] and nodWorld.nodSquad.arrMates.size() == Squad.INT_MATES and not nodWorld.nodDark.visible,
 			"All as at the start: %d guards, %d mates" % [nodMission.left_on(0), nodWorld.nodSquad.arrMates.size()])
+
+
+## The order keys, once and again, with guards about: which order is on, and where the team goes.
+func _check_orders() -> void:
+	var nodSquad: Squad = nodWorld.nodSquad
+	for nodMate: TeamMate in nodSquad.arrMates:
+		nodMate.nodBody.fltLeast = 1.0
+	_expect(nodSquad.enmOrder == Squad.Order.COVER, "The team starts by twos")
+	var vc3You: Vector3 = nodWorld.nodPlayer.nodWalker.global_position
+	for strKey: String in Squad.DIC_KEYS:
+		for enmWant: Squad.Order in Squad.DIC_KEYS[strKey]:
+			_tap(strKey)
+			await _seconds(0.1)
+			var strOrder: String = (Squad.Order.keys()[enmWant] as String).capitalize()
+			if not _expect(nodSquad.enmOrder == enmWant, "%s: %s" % [strKey, strOrder]):
+				continue
+			await _seconds(6.0 if enmWant in [Squad.Order.CLOSE, Squad.Order.FALL_BACK] else 1.0)
+			vc3You = nodWorld.nodPlayer.nodWalker.global_position
+			var fltFront: float = nodSquad.objPairs.front(vc3You)
+			var fltFar: float = 0.0
+			var fltBehind: float = INF
+			for nodMate: TeamMate in nodSquad.arrMates:
+				var vc3Off: Vector3 = nodMate.global_position - vc3You
+				fltFar = maxf(fltFar, vc3Off.length())
+				fltBehind = minf(fltBehind, vc3Off.dot(Vector3.BACK.rotated(Vector3.UP, fltFront)))
+			if enmWant == Squad.Order.CLOSE:
+				_expect(fltFar < Squad.FLT_PULL_CLOSE + 1.0, "They are close: the furthest %.1f m off" % fltFar)
+			elif enmWant == Squad.Order.FALL_BACK:
+				_expect(fltBehind > 0.0, "They are behind you, by %.1f m at least" % fltBehind)
+	nodSquad.order(Squad.Order.COVER)
 
 
 func _put_down(nodBody: HitBody) -> void:

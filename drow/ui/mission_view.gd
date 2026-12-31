@@ -15,7 +15,9 @@ const FLT_HEAT_UNDER: float = 62.0
 const VC2_HEAT: Vector2 = Vector2(170.0, 9.0)
 ## A hit shows for this long, seconds.
 const FLT_HIT: float = 1.4
-const ARR_ORDERS: Array[String] = ["Staying close", "Holding", "Attacking"]
+## For each of Squad.Order: what the team does, and the name on its key. The order to cover says what the pairs do.
+const ARR_ORDERS: Array[String] = ["Following", "Cover", "Sticking close", "Holding here", "Attacking", "Falling back"]
+const ARR_ON_KEYS: Array[String] = ["Follow", "Cover", "Close", "Hold", "Attack", "Fall back"]
 
 
 class Hit:
@@ -221,7 +223,7 @@ func _draw_ship_health(fltShare: float) -> void:
 
 func _draw_team() -> void:
 	var fltY: float = size.y - FLT_MARGIN - 14.0
-	draw_rect(Rect2(FLT_MARGIN, fltY - 96.0, FLT_BAR + 28.0, 124.0), COL_BACK)
+	draw_rect(Rect2(FLT_MARGIN, fltY - 118.0, FLT_BAR + 28.0, 146.0), COL_BACK)
 	_bar(Vector2(FLT_MARGIN + 14.0, fltY), 12.0, nodPlayer.nodBody, COL_GOOD)
 	for intI: int in range(nodSquad.arrMates.size()):
 		var nodMate: TeamMate = nodSquad.arrMates[intI]
@@ -232,12 +234,29 @@ func _draw_team() -> void:
 		else:
 			_bar(Vector2(FLT_MARGIN + 90.0, fltRow - 3.0), 6.0, nodMate.nodBody, Squad.ARR_LINES[intI], FLT_BAR - 76.0)
 	var strOrder: String = ARR_ORDERS[nodSquad.enmOrder]
-	if nodSquad.enmOrder == Squad.Order.FOLLOW and nodSquad.bolByTwos:
+	if nodSquad.enmOrder == Squad.Order.COVER:
 		strOrder = nodSquad.objPairs.text(nodPlayer.nodWalker.global_position)
 		if strOrder != strPairs:
 			strPairs = strOrder
 			fltOrder = maxf(fltOrder, 1.2)
-	draw_string(resFont, Vector2(FLT_MARGIN + 14.0, fltY - 78.0), "%s   (1 2 3)" % strOrder, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 14, COL_WAY if fltOrder > 0.0 else Ui.COL_SOFT)
+	draw_string(resFont, Vector2(FLT_MARGIN + 14.0, fltY - 100.0), strOrder, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 14, COL_WAY if fltOrder > 0.0 else Ui.COL_SOFT)
+	_draw_keys(Vector2(FLT_MARGIN + 14.0, fltY - 80.0))
+
+
+## The three order keys: the one in use is lit and says which of its two orders is on, the others what pressing them gives.
+func _draw_keys(vc2At: Vector2) -> void:
+	var intKey: int = 0
+	for strAction: String in Squad.DIC_KEYS:
+		var arrTwo: Array = Squad.DIC_KEYS[strAction]
+		var bolOn: bool = nodSquad.enmOrder in arrTwo
+		var enmShown: Squad.Order = nodSquad.enmOrder if bolOn else arrTwo[0]
+		var vc2Key: Vector2 = vc2At + Vector2(float(intKey) * 63.0, 0.0)
+		var strKey: String = "%d %s" % [intKey + 1, ARR_ON_KEYS[enmShown]]
+		if bolOn:
+			var fltWide: float = resFont.get_string_size(strKey, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12).x
+			draw_rect(Rect2(vc2Key + Vector2(-4.0, -12.0), Vector2(fltWide + 8.0, 17.0)), Color(COL_WAY, 0.22))
+		draw_string(resFont, vc2Key, strKey, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12, COL_WAY if bolOn else Ui.COL_SOFT)
+		intKey += 1
 
 
 func _bar(vc2At: Vector2, fltHigh: float, nodBody: HitBody, colBar: Color, fltLong: float = FLT_BAR) -> void:

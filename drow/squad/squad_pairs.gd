@@ -79,7 +79,7 @@ func is_coming(nodMate: TeamMate) -> bool:
 	return enmPhase == Phase.CLOSING and dicSpots.has(nodMate) and nodMate.global_position.distance_to(dicSpots[nodMate]) > FLT_THERE
 
 
-## Now and then, while following (Squad).
+## Now and then, with the order to cover (Squad).
 func tick(vc3You: Vector3, fltSince: float) -> void:
 	_sort()
 	if dicSpots.is_empty():
@@ -125,7 +125,7 @@ func _is_their_turn(vc3You: Vector3, fltSince: float) -> bool:
 	var fltFar: float = 0.0
 	var bolHidden: bool = true
 	var bolAhead: bool = false
-	var vc3Way: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, _front(vc3You))
+	var vc3Way: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, front(vc3You))
 	for nodMate: TeamMate in dicSpots:
 		var vc3Off: Vector3 = dicSpots[nodMate] - vc3You
 		if absf(vc3Off.y) > Squad.FLT_FLOOR * 0.8:
@@ -138,7 +138,7 @@ func _is_their_turn(vc3You: Vector3, fltSince: float) -> bool:
 
 
 ## Which way is forward: to the nearest guard they know of on this floor, or else the way the team faces.
-func _front(vc3You: Vector3) -> float:
+func front(vc3You: Vector3) -> float:
 	var nodFoe: HitBody = nodSquad.nodFight.nearest_known(HitBody.Party.TEAM, vc3You)
 	if nodFoe == null:
 		return nodSquad.fltYaw
@@ -149,7 +149,7 @@ func _front(vc3You: Vector3) -> float:
 ## Spots beside you, each to whoever is nearest to it.
 func _pick(vc3You: Vector3) -> void:
 	vc3Picked = vc3You
-	var basTeam: Basis = Basis(Vector3.UP, _front(vc3You))
+	var basTeam: Basis = Basis(Vector3.UP, front(vc3You))
 	var arrFree: Array[Vector3] = []
 	for vc2Spot: Vector2 in ARR_SPOTS:
 		var vc3Want: Vector3 = vc3You + basTeam * Vector3(vc2Spot.x, 0.0, vc2Spot.y)
@@ -181,16 +181,16 @@ func _sees_kneeling(vc3At: Vector3) -> bool:
 
 ## Which way one of them looks from its spot: past you, the way you are going; with you standing still among them, one looks back.
 func facing(nodMate: TeamMate, vc3You: Vector3) -> float:
-	var vc3To: Vector3 = vc3You + Vector3.FORWARD.rotated(Vector3.UP, _front(vc3You)) * 8.0 - nodMate.global_position
+	var vc3To: Vector3 = vc3You + Vector3.FORWARD.rotated(Vector3.UP, front(vc3You)) * 8.0 - nodMate.global_position
 	if fltStill > 2.0 and nodMate == dicSpots.keys()[-1] and nodMate.global_position.distance_to(vc3You) < FLT_LEAST:
-		return _front(vc3You) + PI
+		return front(vc3You) + PI
 	return atan2(-vc3To.x, -vc3To.z)
 
 
 ## For the screen.
 func text(vc3You: Vector3) -> String:
 	if dicSpots.is_empty():
-		return "Following"
+		return "Covering"
 	if enmPhase == Phase.CLOSING:
 		return "Two moving up"
 	for nodMate: TeamMate in dicSpots:

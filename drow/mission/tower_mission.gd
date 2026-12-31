@@ -312,7 +312,7 @@ func _on_lift_arrived() -> void:
 	intHere = 0
 	nodRide.fetch()
 	nodFight.forget_all()
-	nodSquad.order(Squad.Order.FOLLOW)
+	nodSquad.order(nodSquad.enmBefore)
 	for nodMate: TeamMate in nodSquad.arrMates:
 		nodMate.forget_way()
 		nodMate.drop_cover()
