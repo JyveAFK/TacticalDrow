@@ -6,6 +6,14 @@ extends Resource
 enum Way { AS_SET, QUIET, LOUD }
 
 static var enmAsked: Way = Way.AS_SET
+## The building chosen on the title: the wide one (WidePlan) or the Tower. Each has a file of these settings.
+static var bolWideAsked: bool = true
+
+const STR_TOWER: String = "res://drow/mission/mission.tres"
+const STR_WIDE: String = "res://drow/mission/wide.tres"
+
+## The wide building: hand-made rooms, a lift and long stairs on the way down. Off: the Tower.
+@export var bolWide: bool = false
 
 ## The quiet way in: nobody on the roof, guards who don't know you are there, cameras and an alarm (drow/quiet). Off: you storm the roof.
 @export var bolQuiet: bool = false
@@ -29,6 +37,10 @@ static var enmAsked: Way = Way.AS_SET
 @export var fltLeaves: float = 5.0
 ## Only the autopilot flies the gunship: you can't take the pilot's seat.
 @export var bolAutopilotOnly: bool = false
+
+
+static func chosen() -> TowerMissionSettings:
+	return load(STR_WIDE if bolWideAsked else STR_TOWER) as TowerMissionSettings
 
 
 func is_quiet() -> bool:

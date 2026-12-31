@@ -19,9 +19,16 @@ var objPlan: TowerPlan
 var nodNav: NavTiles
 var nodCamera: Node3D
 var nodRegion: NavigationRegion3D
+## The lift that takes you out, and those part of the way down, by the floor they start from.
 var nodLift: TowerLift
+var dicLifts: Dictionary[int, TowerLift] = {}
+var nodDoors: TowerDoors
 var arrLamps: Array[Node3D] = []
 var arrLooks: Array[Material] = []
+## The wide building's maps, one for each floor, and how many are done.
+var arrMaps: Array[NavigationMesh] = []
+var intMapped: int = 0
+var arrFloorMaps: Array[NavigationRegion3D] = []
 var bolNavReady: bool = false
 var fltWait: float = 0.0
 
@@ -33,7 +40,6 @@ func setup(objNewPlan: TowerPlan, nodNewNav: NavTiles, nodNewCamera: Node3D) -> 
 	_make_looks()
 	var nodSolid: StaticBody3D = _body(1)
 	var nodGlass: StaticBody3D = _body(INT_GLASS_LAYER)
-	var pckFaces: PackedVector3Array = PackedVector3Array()
 	for intLevel: int in range(objPlan.arrLevels.size()):
 		var objLevel: TowerPlan.Level = objPlan.arrLevels[intLevel]
 		_draw_level(objLevel, ARR_RENDER_LAYERS[intLevel % 2])
@@ -43,21 +49,37 @@ func setup(objNewPlan: TowerPlan, nodNewNav: NavTiles, nodNewCamera: Node3D) -> 
 				continue
 			var bolGlass: bool = objPart.intLook == TowerPlan.Look.GLASS or objPart.intLook == TowerPlan.INT_UNSEEN_GLASS
 			_add_shape(nodGlass if bolGlass else nodSolid, objPart)
-			_add_faces(pckFaces, objPart)
-	# Where the lift only passes, its shaft is not to be walked in. At its two ends it is, to get out of it again; is_in_lift() keeps others out there.
-	for intLevel: int in range(1, objPlan.intFloors):
-		const FLT_WIDE: float = TowerPlan.FLT_LIFT_HALF * 2.0 + 0.3
-		# In layers, or the map would have a floor inside the box.
-		for intI: int in range(5):
-			var objFull: TowerPlan.Part = TowerPlan.Part.new()
-			objFull.vc3Size = Vector3(FLT_WIDE, 0.5, FLT_WIDE)
-			objFull.vc3At = Vector3(0.0, objPlan.height_of(intLevel) + 0.25 + float(intI) * 0.5, TowerPlan.FLT_LIFT_Z)
-			_add_faces(pckFaces, objFull)
-	nodLift = TowerLift.new()
-	nodLift.name = "Lift"
-	add_child(nodLift)
-	nodLift.setup(self)
-	_bake(pckFaces)
+	nodLift = _make_lift(_on_floor(objPlan.vc2Lift, objPlan.intFloors), _on_floor(objPlan.vc2Lift, 0))
+	var objWide: WidePlan = objPlan as WidePlan
+	if objWide != null:
+		for intLevel: int in range(objPlan.intFloors):
+			var objLink: WidePlan.Link = objWide.arrLinks[intLevel]
+			if objLink.enmWay == TowerPlan.Way.LIFT:
+				dicLifts[intLevel] = _make_lift(_on_floor(objLink.cabin(), intLevel), _on_floor(objLink.cabin(), intLevel + 1))
+				dicLifts[intLevel].unlock()
+	nodDoors = TowerDoors.new()
+	add_child(nodDoors)
+	nodDoors.setup(objPlan, ARR_RENDER_LAYERS)
+	if objWide == null:
+		var resMesh: NavigationMesh = new_map()
+		NavigationServer3D.bake_from_source_geometry_data_async(resMesh, solid_of(objPlan), _on_baked.bind(resMesh))
+		return
+	for intLevel: int in range(objPlan.arrLevels.size()):
+		var resFloor: NavigationMesh = WideMap.floor_map(objWide, intLevel)
+		arrMaps.append(resFloor)
+		NavigationServer3D.bake_from_source_geometry_data_async(resFloor, WideMap.floor_solid(objWide, intLevel), _on_floor_baked)
+
+
+func _on_floor(vc2At: Vector2, intLevel: int) -> Vector3:
+	return Vector3(vc2At.x, objPlan.height_of(intLevel), vc2At.y)
+
+
+func _make_lift(vc3From: Vector3, vc3To: Vector3) -> TowerLift:
+	var nodNew: TowerLift = TowerLift.new()
+	nodNew.name = "Lift"
+	add_child(nodNew, true)
+	nodNew.setup(self, vc3From, vc3To)
+	return nodNew
 
 
 func _exit_tree() -> void:
@@ -74,9 +96,9 @@ func shift(vc3Offset: Vector3) -> void:
 ## Which floor a spot in the world is on: 0 the roof, objPlan.intFloors the lowest; -1 outside.
 func level_of(vc3At: Vector3) -> int:
 	var vc3Here: Vector3 = to_local(vc3At)
-	if absf(vc3Here.x) > TowerPlan.FLT_LONG * 0.5 + 0.5 or absf(vc3Here.z) > TowerPlan.FLT_DEEP * 0.5 + 0.5 or vc3Here.y < TowerPlan.FLT_FOOT - 1.0:
+	if absf(vc3Here.x) > objPlan.fltLong * 0.5 + 0.5 or absf(vc3Here.z) > objPlan.fltDeep * 0.5 + 0.5 or vc3Here.y < TowerPlan.FLT_FOOT - 1.0:
 		return -1
-	return clampi(ceili((objPlan.top() - vc3Here.y - 1.0) / TowerPlan.FLT_STOREY), 0, objPlan.intFloors)
+	return objPlan.level_at(vc3Here.y)
 
 
 func name_of(intLevel: int) -> String:
@@ -91,6 +113,20 @@ func stairs_foot(intLevel: int) -> Vector3:
 	return to_global(objPlan.stairs_foot(intLevel))
 
 
+## The way down from a floor: where the stairs begin, or the inside of the lift.
+func way_down(intLevel: int) -> Vector3:
+	return dicLifts[intLevel].entrance() if dicLifts.has(intLevel) else stairs_top(intLevel)
+
+
+func kind_down(intLevel: int) -> TowerPlan.Way:
+	return objPlan.arrLevels[intLevel].enmDown
+
+
+## As lifts count them: how many floors under the roof.
+func storey_of(intLevel: int) -> int:
+	return objPlan.storey_of(intLevel)
+
+
 ## Where you stand to switch a floor's cameras off, or Vector3.INF if it has none.
 func switch_at(intLevel: int) -> Vector3:
 	var vc3At: Vector3 = objPlan.arrLevels[intLevel].vc3Switch
@@ -103,23 +139,31 @@ func goal() -> Vector3:
 
 ## Where the gunship lands: on the roof's surface, -z the way its nose should point.
 func pad() -> Transform3D:
-	return global_transform * Transform3D(Basis.IDENTITY, Vector3(TowerPlan.VC2_PAD.x, objPlan.top(), TowerPlan.VC2_PAD.y))
+	return global_transform * Transform3D(Basis.IDENTITY, Vector3(objPlan.vc2Pad.x, objPlan.top(), objPlan.vc2Pad.y))
 
 
-## In the lift or its doorway, on any floor: nowhere to stand about or hide.
+## In a lift or its doorway, on any floor: nowhere to stand about or hide.
 func is_in_lift(vc3At: Vector3) -> bool:
 	var vc3Here: Vector3 = to_local(vc3At)
-	return absf(vc3Here.x) < TowerPlan.FLT_LIFT_HALF + 0.2 and absf(vc3Here.z - TowerPlan.FLT_LIFT_Z) < TowerPlan.FLT_LIFT_HALF + 0.3
+	if absf(vc3Here.x - objPlan.vc2Lift.x) < TowerPlan.FLT_LIFT_HALF + 0.2 and absf(vc3Here.z - objPlan.vc2Lift.y) < TowerPlan.FLT_LIFT_HALF + 0.3:
+		return true
+	for intLevel: int in dicLifts:
+		if dicLifts[intLevel].is_in(vc3At):
+			return true
+	return false
 
 
-## A random spot on a floor that can be walked to from the stairs, or Vector3.INF if none came up. Not until bolNavReady.
-func random_spot(intLevel: int) -> Vector3:
-	var vc3Want: Vector3 = to_global(Vector3(randf_range(-1.0, 1.0) * (TowerPlan.FLT_LONG * 0.5 - 1.5), objPlan.height_of(intLevel), randf_range(-1.0, 1.0) * (TowerPlan.FLT_DEEP * 0.5 - 1.5)))
+## A random spot on a floor that can be walked to from the stairs, or Vector3.INF if none came up; within fltFar of vc3Round, if given. Not until bolNavReady.
+func random_spot(intLevel: int, vc3Round: Vector3 = Vector3.INF, fltFar: float = 0.0) -> Vector3:
+	var vc3Want: Vector3 = to_global(Vector3(randf_range(-1.0, 1.0) * (objPlan.fltLong * 0.5 - 1.5), objPlan.height_of(intLevel), randf_range(-1.0, 1.0) * (objPlan.fltDeep * 0.5 - 1.5)))
+	if vc3Round != Vector3.INF:
+		var vc3Off: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * sqrt(randf()) * fltFar
+		vc3Want = Vector3(vc3Round.x + vc3Off.x, vc3Want.y, vc3Round.z + vc3Off.z)
 	var vc3On: Vector3 = nodNav.nearest(vc3Want)
 	if absf(vc3On.y - vc3Want.y) > 0.5 or level_of(vc3On) != intLevel or is_in_lift(vc3On):
 		return Vector3.INF
 	var vc3Door: Vector3 = stairs_foot(intLevel - 1) if intLevel > 0 else stairs_top(0)
-	return vc3On if nodNav.walk(vc3Door, vc3On, 90.0) < INF else Vector3.INF
+	return vc3On if nodNav.walk(vc3Door, vc3On, (objPlan.fltLong + objPlan.fltDeep) * 1.5) < INF else Vector3.INF
 
 
 func _process(fltDelta: float) -> void:
@@ -131,13 +175,20 @@ func _process(fltDelta: float) -> void:
 		return
 	fltWait = 0.2
 	var intHere: int = level_of(nodCamera.global_position)
+	nodDoors.intHere = maxi(intHere, 0)
 	for intLevel: int in range(arrLamps.size()):
 		arrLamps[intLevel].visible = intHere < 0 or absi(intLevel - intHere) <= INT_LIT
 
 
 ## Godot takes a baked floor into its map in the background, some frames later. Asks for this tower's own: one just taken down may still be on it.
 func _is_on_map() -> bool:
-	return NavigationServer3D.map_get_closest_point_owner(get_world_3d().navigation_map, pad().origin) == nodRegion.get_rid()
+	var ridMap: RID = get_world_3d().navigation_map
+	if NavigationServer3D.map_get_closest_point_owner(ridMap, pad().origin) != nodRegion.get_rid():
+		return false
+	for intLevel: int in range(1, arrFloorMaps.size()):
+		if NavigationServer3D.map_get_closest_point_owner(ridMap, stairs_foot(intLevel - 1)) != arrFloorMaps[intLevel].get_rid():
+			return false
+	return true
 
 
 # ---------------------------------------------------------------- making
@@ -251,6 +302,9 @@ func _make_looks() -> void:
 	matGlass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	matGlass.cull_mode = BaseMaterial3D.CULL_DISABLED
 	arrLooks[TowerPlan.Look.GLASS] = matGlass
+	arrLooks[TowerPlan.Look.WHITE] = _look(Color(0.72, 0.75, 0.78), 0.4)
+	arrLooks[TowerPlan.Look.CLOTH] = _look(Color(0.27, 0.1, 0.34), 0.95)
+	arrLooks[TowerPlan.Look.GOO] = _glow(Color(0.25, 1.0, 0.45), 1.6)
 
 
 static func _look(colLook: Color, fltRough: float, fltMetal: float = 0.0) -> StandardMaterial3D:
@@ -269,9 +323,32 @@ static func _glow(colLook: Color, fltBright: float) -> StandardMaterial3D:
 	return matOut
 
 
-func _bake(pckFaces: PackedVector3Array) -> void:
+## All that is solid, for the walkable map.
+static func solid_of(objPlanOf: TowerPlan) -> NavigationMeshSourceGeometryData3D:
+	var pckFaces: PackedVector3Array = PackedVector3Array()
+	for objLevel: TowerPlan.Level in objPlanOf.arrLevels:
+		for objPart: TowerPlan.Part in objLevel.arrParts:
+			if objPart.bolSolid:
+				_add_faces(pckFaces, objPart)
+	# Where the lift only passes, its shaft is not to be walked in. At its two ends it is, to get out of it again; is_in_lift() keeps others out there.
+	for intLevel: int in range(1, objPlanOf.intFloors):
+		const FLT_WIDE: float = TowerPlan.FLT_LIFT_HALF * 2.0 + 0.3
+		fill_faces(pckFaces, Vector3(objPlanOf.vc2Lift.x, objPlanOf.height_of(intLevel), objPlanOf.vc2Lift.y), Vector3(FLT_WIDE, 0.0, FLT_WIDE))
 	var resSource: NavigationMeshSourceGeometryData3D = NavigationMeshSourceGeometryData3D.new()
 	resSource.add_faces(pckFaces, Transform3D.IDENTITY)
+	return resSource
+
+
+## A block nobody can walk in, from the middle of its foot. In layers, or the map would have a floor inside the box.
+static func fill_faces(pckTo: PackedVector3Array, vc3Foot: Vector3, vc3Size: Vector3) -> void:
+	for intI: int in range(5):
+		var objFull: TowerPlan.Part = TowerPlan.Part.new()
+		objFull.vc3Size = Vector3(vc3Size.x, 0.5, vc3Size.z)
+		objFull.vc3At = vc3Foot + Vector3.UP * (0.25 + float(intI) * 0.5)
+		_add_faces(pckTo, objFull)
+
+
+static func new_map() -> NavigationMesh:
 	var resMesh: NavigationMesh = NavigationMesh.new()
 	resMesh.cell_size = NavTiles.FLT_CELL
 	resMesh.cell_height = NavTiles.FLT_CELL_HIGH
@@ -280,14 +357,41 @@ func _bake(pckFaces: PackedVector3Array) -> void:
 	resMesh.agent_max_climb = NavTiles.FLT_CLIMB
 	resMesh.agent_max_slope = NavTiles.FLT_SLOPE
 	resMesh.region_min_size = 8.0
-	NavigationServer3D.bake_from_source_geometry_data_async(resMesh, resSource, _on_baked.bind(resMesh))
+	return resMesh
+
+
+## All floors first, so that they get into Godot's map together.
+func _on_floor_baked() -> void:
+	intMapped += 1
+	if intMapped < arrMaps.size() or not is_inside_tree():
+		return
+	var objWide: WidePlan = objPlan as WidePlan
+	for resFloor: NavigationMesh in arrMaps:
+		arrFloorMaps.append(_put_map(resFloor))
+	_put_map(WideMap.stairs_map(objWide))
+	for pckJoin: PackedVector3Array in WideMap.joins(objWide):
+		var nodJoin: NavigationLink3D = NavigationLink3D.new()
+		nodJoin.start_position = pckJoin[0]
+		nodJoin.end_position = pckJoin[1]
+		add_child(nodJoin)
+	_put_place(arrFloorMaps[0])
+
+
+func _put_map(resMesh: NavigationMesh) -> NavigationRegion3D:
+	var nodNew: NavigationRegion3D = NavigationRegion3D.new()
+	nodNew.navigation_mesh = resMesh
+	add_child(nodNew)
+	return nodNew
 
 
 func _on_baked(resMesh: NavigationMesh) -> void:
 	if not is_inside_tree():
 		return
-	nodRegion = NavigationRegion3D.new()
-	nodRegion.navigation_mesh = resMesh
-	add_child(nodRegion)
-	var vc3Half: Vector3 = Vector3(TowerPlan.FLT_LONG * 0.5 + 0.5, 0.0, TowerPlan.FLT_DEEP * 0.5 + 0.5)
+	_put_place(_put_map(resMesh))
+
+
+## Tells NavTiles that there is a map here. nodNew: the roof's, or that of everything.
+func _put_place(nodNew: NavigationRegion3D) -> void:
+	nodRegion = nodNew
+	var vc3Half: Vector3 = Vector3(objPlan.fltLong * 0.5 + 0.5, 0.0, objPlan.fltDeep * 0.5 + 0.5)
 	nodNav.add_place(nodRegion, AABB(Vector3(-vc3Half.x, TowerPlan.FLT_FOOT - 1.0, -vc3Half.z), Vector3(vc3Half.x * 2.0, objPlan.top() - TowerPlan.FLT_FOOT + 9.0, vc3Half.z * 2.0)))

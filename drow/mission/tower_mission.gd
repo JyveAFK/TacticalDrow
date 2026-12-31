@@ -56,6 +56,13 @@ func setup(resNewSettings: TowerMissionSettings, nodNewTower: Tower, nodNewPlaye
 	nodTower.nodLift.cbRiders = _riders
 	nodTower.nodLift.left.connect(_on_lift_left)
 	nodTower.nodLift.arrived.connect(_on_lift_arrived)
+	for intLevel: int in nodTower.dicLifts:
+		var nodDown: TowerLift = nodTower.dicLifts[intLevel]
+		nodDown.cbRiders = _riders_from.bind(intLevel)
+		nodDown.left.connect(_bar_dreams.bind(true))
+		nodDown.stayed.connect(_bar_dreams.bind(false))
+		nodDown.arrived.connect(_on_down_arrived)
+	nodTower.nodDoors.cbWho = nodFight.spots.bind(null)
 	nodFight.cbBarred = nodTower.is_in_lift
 	nodRide = GunshipRide.new()
 	nodRide.name = "GunshipRide"
@@ -142,7 +149,7 @@ func _put(intLevel: int, intMany: int, vc3From: Vector3, fltLeast: float, fltMos
 	var intTries: int = 0
 	while arrOut.size() < intMany and intTries < intMany * 30:
 		intTries += 1
-		var vc3At: Vector3 = nodTower.random_spot(intLevel)
+		var vc3At: Vector3 = nodTower.random_spot(intLevel) if fltMost > 50.0 else nodTower.random_spot(intLevel, vc3From, fltMost)
 		if vc3At == Vector3.INF or vc3At.distance_to(vc3From) < fltLeast or vc3At.distance_to(vc3From) > fltMost:
 			continue
 		var bolFree: bool = true
@@ -330,6 +337,25 @@ func _riders() -> Array[WalkController]:
 	return arrOut
 
 
+## Of a lift part of the way down: only while you are on its floor.
+func _riders_from(intLevel: int) -> Array[WalkController]:
+	var arrOut: Array[WalkController] = []
+	if intHere == intLevel and enmStage == Stage.DOWN:
+		arrOut = _riders()
+	return arrOut
+
+
+func _bar_dreams(bolBarred: bool) -> void:
+	nodSquad.nodDream.bolBarred = bolBarred
+
+
+func _on_down_arrived() -> void:
+	_bar_dreams(false)
+	for nodMate: TeamMate in nodSquad.arrMates:
+		nodMate.forget_goal()
+		nodMate.drop_cover()
+
+
 func _on_lift_left() -> void:
 	enmStage = Stage.RIDING
 	nodSquad.nodDream.bolBarred = true # Whoever you jumped into may be outside, and the lift would wait for you again.
@@ -344,7 +370,7 @@ func _on_lift_arrived() -> void:
 	nodFight.forget_all()
 	nodSquad.order(nodSquad.enmBefore)
 	for nodMate: TeamMate in nodSquad.arrMates:
-		nodMate.forget_way()
+		nodMate.forget_goal()
 		nodMate.drop_cover()
 		nodMate.nodBody.get_up(0.7)
 	for intLevel: int in dicGuards:
@@ -353,7 +379,7 @@ func _on_lift_arrived() -> void:
 	dicGuards.clear()
 	if not is_expected():
 		return
-	for nodGuard: CorpGuard in _put(0, resSettings.intTopGuards, nodTower.nodLift.entrance() + Vector3.UP * (nodTower.objPlan.top() - TowerPlan.FLT_FOOT), 11.0, 100.0):
+	for nodGuard: CorpGuard in _put(0, resSettings.intTopGuards, nodTower.nodLift.way_out(), 11.0, 100.0):
 		_send(nodGuard)
 
 
@@ -379,9 +405,11 @@ func task() -> String:
 				return "The roof is clear: land" if nodQuiet == null else "Nobody on the roof: set down"
 			return "Clear the roof   ·   %s" % strGuards
 		Stage.DOWN:
-			var strFloor: String = "Roof" if intHere == 0 else "Floor %d of %d: %s" % [intHere, resSettings.intFloors, nodTower.name_of(intHere).to_lower()]
+			var strFloor: String = "Roof" if intHere == 0 else _floor_name()
 			if intHere == resSettings.intFloors:
 				return "%s   ·   %s" % [strFloor, "Take the data" if intLeft == 0 else strGuards + ", then take the data"]
+			if resSettings.bolWide: # Too big to look for the last of them.
+				return "%s   ·   %s   ·   %s" % [strFloor, "clear" if intLeft == 0 else strGuards, _way_name()]
 			return "%s   ·   %s" % [strFloor, "clear, go down the stairs" if intLeft == 0 else strGuards]
 		Stage.LIFT:
 			return "You have it. Get to the lift"
@@ -394,12 +422,26 @@ func task() -> String:
 	return ""
 
 
+func _floor_name() -> String:
+	return "Floor %d of %d: %s" % [nodTower.storey_of(intHere), nodTower.storey_of(resSettings.intFloors), nodTower.name_of(intHere).to_lower()]
+
+
+func _way_name() -> String:
+	var intDown: int = nodTower.storey_of(intHere + 1) - nodTower.storey_of(intHere)
+	match nodTower.kind_down(intHere):
+		TowerPlan.Way.LIFT:
+			return "take the lift, %d floors down" % intDown
+		TowerPlan.Way.LONG_STAIRS:
+			return "take the long stairs, %d floors down" % intDown
+	return "get to the stairs"
+
+
 func _quiet_task(intLeft: int) -> String:
 	if intHere == 0:
 		return "Nobody knows you are here. Go down the stairs"
-	var strFloor: String = "Floor %d of %d: %s" % [intHere, resSettings.intFloors, nodTower.name_of(intHere).to_lower()]
+	var strFloor: String = _floor_name()
 	var strGuards: String = "floor clear" if intLeft == 0 else ("1 guard" if intLeft == 1 else "%d guards" % intLeft)
-	return "%s   ·   %s   ·   %s" % [strFloor, strGuards, "take the data" if intHere == resSettings.intFloors else "get to the stairs"]
+	return "%s   ·   %s   ·   %s" % [strFloor, strGuards, "take the data" if intHere == resSettings.intFloors else _way_name()]
 
 
 ## Where that is, or Vector3.INF for nowhere in particular.
@@ -410,7 +452,7 @@ func target() -> Vector3:
 		Stage.DOWN:
 			if intHere == resSettings.intFloors:
 				return nodTower.goal() + Vector3.UP * 1.2
-			return nodTower.stairs_top(intHere) + Vector3.UP * 1.2 if left_on(intHere) == 0 or nodQuiet != null else Vector3.INF
+			return nodTower.way_down(intHere) + Vector3.UP * 1.2 if left_on(intHere) == 0 or nodQuiet != null or resSettings.bolWide and intHere > 0 else Vector3.INF
 		Stage.LIFT:
 			return nodTower.nodLift.entrance() + Vector3.UP * 1.4
 		Stage.TOP:

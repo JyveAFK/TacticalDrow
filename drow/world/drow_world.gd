@@ -145,9 +145,13 @@ func _make_city() -> void:
 	CityChunk.set_clock(nodClock.hour())
 	resStreet = StreetSettings.load_shared()
 	CityClutter.resSettings = resStreet
-	resMission = load("res://drow/mission/mission.tres") as TowerMissionSettings
+	resMission = TowerMissionSettings.chosen()
 	nodStreamer = DrowStreamer.new()
-	nodStreamer.fltTowerHigh = _plan().top()
+	var arrPlans: Array[TowerPlan] = [_plan()]
+	if resMission.bolWide: # Where no roof is wide enough for it, the Tower.
+		arrPlans.append(TowerPlan.make(1, resMission.intFloors))
+	for objOne: TowerPlan in arrPlans:
+		nodStreamer.arrStands.append(Vector3(objOne.fltLong, objOne.fltDeep, objOne.top()))
 	nodStreamer.tower_found.connect(_on_tower_found)
 	_add(nodStreamer, "City")
 	CityTrees.setup(resCitySettings, get_tree().root)
@@ -284,6 +288,9 @@ func _on_tower_found() -> void:
 	var objSite: DrowStreamer.Site = nodStreamer.objSite
 	if objSite == null:
 		return
+	if nodStreamer.intWanted > 0:
+		push_warning("[DrowWorld] No roof wide enough for the wide building near the start: it is the Tower instead")
+		resMission = load(TowerMissionSettings.STR_TOWER) as TowerMissionSettings
 	vc3Start = Vector3(objSite.fltX, 0.0, objSite.fltZ)
 	nodOrigin.teleport(objSite.fltX, objSite.fltZ)
 	nodCamera.global_position.y = CityGen.ground_height(objSite.fltX, objSite.fltZ) + objSite.fltHeight + 30.0
@@ -291,7 +298,8 @@ func _on_tower_found() -> void:
 
 
 func _plan() -> TowerPlan:
-	return TowerPlan.make(resMission.intSeed if resMission.intSeed != 0 else randi(), resMission.intFloors, resMission.is_quiet())
+	var intSeed: int = resMission.intSeed if resMission.intSeed != 0 else randi()
+	return WidePlan.build(intSeed, resMission.intFloors, resMission.is_quiet()) if resMission.bolWide else TowerPlan.make(intSeed, resMission.intFloors, resMission.is_quiet())
 
 
 ## Stands the Tower on the building's roof, once that is solid. False until then.

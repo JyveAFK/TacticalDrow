@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="TowerMissionSettings" format=3]
+
+[ext_resource type="Script" path="res://drow/mission/tower_mission_settings.gd" id="1_set"]
+
+[resource]
+script = ExtResource("1_set")
+bolWide = true
+arrQuietGuards = Array[int]([0, 5, 6, 6, 7, 7])
+arrGuards = Array[int]([6, 7, 8, 8, 9, 9])
+intLate = 4
+intChase = 5
+intTopGuards = 6

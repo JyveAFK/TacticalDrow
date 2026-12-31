@@ -59,7 +59,7 @@ func keep_watch(resNewQuiet: QuietSettings, nodNewPlayer: DrowPlayer) -> void:
 	for intI: int in range(INT_ROUND * 6):
 		if arrRound.size() >= INT_ROUND:
 			break
-		var vc3Next: Vector3 = nodTower.random_spot(intLevel)
+		var vc3Next: Vector3 = nodTower.random_spot(intLevel, global_position, 13.0)
 		if vc3Next != Vector3.INF and vc3Next.distance_to(arrRound[-1]) > 4.0 and vc3Next.distance_to(global_position) < 13.0:
 			arrRound.append(vc3Next)
 	_be_calm()
@@ -118,7 +118,7 @@ func _idle(fltDelta: float) -> void:
 		fltFace = randf() * TAU
 		fltIdle = randf_range(4.0, 11.0)
 	if randf() < 0.45 or bolHunts:
-		var vc3To: Vector3 = nodTower.random_spot(intLevel)
+		var vc3To: Vector3 = nodTower.random_spot(intLevel) if bolAlert else nodTower.random_spot(intLevel, global_position, 12.0)
 		if vc3To != Vector3.INF and (bolAlert or vc3To.distance_to(global_position) < 12.0):
 			go_to(vc3To)
 

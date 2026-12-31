@@ -30,7 +30,10 @@ class Site:
 	var strAddress: String = ""
 
 
-## How much to take off the building, metres. Set before it is found.
+## What is to stand on it: the first of these that fits somewhere, each a plan's length and depth and how high it is. Set before it is found.
+var arrStands: Array[Vector3] = []
+## Which of them it is, and how much to take off the building for it, metres.
+var intWanted: int = 0
 var fltTowerHigh: float = 0.0
 var objSite: Site
 var intFinding: int = -1
@@ -63,6 +66,15 @@ func _process(fltDelta: float) -> void:
 ## On a worker thread: the first good one, district by district from the start outwards.
 func _find(fltX: float, fltZ: float) -> void:
 	var vc2iHere: Vector2i = objLayout.cell_at(fltX, fltZ)
+	for intI: int in range(arrStands.size()):
+		objSite = _find_for(vc2iHere, Vector2(arrStands[intI].x, arrStands[intI].y))
+		if objSite != null:
+			intWanted = intI
+			fltTowerHigh = arrStands[intI].z
+			return
+
+
+func _find_for(vc2iHere: Vector2i, vc2Plan: Vector2) -> Site:
 	for intRing: int in range(INT_CELLS + 1):
 		for intDz: int in range(-intRing, intRing + 1):
 			for intDx: int in range(-intRing, intRing + 1):
@@ -70,13 +82,14 @@ func _find(fltX: float, fltZ: float) -> void:
 					continue
 				var vc2iCell: Vector2i = vc2iHere + Vector2i(intDx, intDz)
 				if objLayout.cell_builds(vc2iCell):
-					objSite = _best(objLayout.make_cell(vc2iCell))
-				if objSite != null:
-					return
+					var objHere: Site = _best(objLayout.make_cell(vc2iCell), vc2Plan)
+					if objHere != null:
+						return objHere
+	return null
 
 
 ## The best one in a district, nearest its middle, or null.
-static func _best(objData: CityCellData) -> Site:
+static func _best(objData: CityCellData, vc2Plan: Vector2) -> Site:
 	var objOut: Site = null
 	var fltNearest: float = INF
 	for objBlock: CityCellData.Block in objData.arrBlocks:
@@ -87,7 +100,7 @@ static func _best(objData: CityCellData) -> Site:
 			var vc2Middle: Vector2 = CityGeom.centroid(objLot.pckPolygon)
 			if vc2Middle.distance_to(objData.vc2Site) >= fltNearest:
 				continue
-			var fltTurn: float = _fit(objLot.pckPolygon, vc2Middle)
+			var fltTurn: float = _fit(objLot.pckPolygon, vc2Middle, vc2Plan)
 			if is_nan(fltTurn):
 				continue
 			fltNearest = vc2Middle.distance_to(objData.vc2Site)
@@ -105,13 +118,13 @@ static func _best(objData: CityCellData) -> Site:
 
 
 ## How to turn the Tower for its foot to stand on a roof, along one of the roof's edges, or NAN if it can't.
-static func _fit(pckRoof: PackedVector2Array, vc2Middle: Vector2) -> float:
+static func _fit(pckRoof: PackedVector2Array, vc2Middle: Vector2, vc2Plan: Vector2) -> float:
 	for intI: int in range(pckRoof.size()):
 		var vc2Edge: Vector2 = pckRoof[(intI + 1) % pckRoof.size()] - pckRoof[intI]
-		if vc2Edge.length() < TowerPlan.FLT_LONG * 0.8:
+		if vc2Edge.length() < vc2Plan.x * 0.8:
 			continue
-		var vc2U: Vector2 = vc2Edge.normalized() * (TowerPlan.FLT_LONG * 0.5 + FLT_ROOM)
-		var vc2V: Vector2 = vc2Edge.normalized().orthogonal() * (TowerPlan.FLT_DEEP * 0.5 + FLT_ROOM)
+		var vc2U: Vector2 = vc2Edge.normalized() * (vc2Plan.x * 0.5 + FLT_ROOM)
+		var vc2V: Vector2 = vc2Edge.normalized().orthogonal() * (vc2Plan.y * 0.5 + FLT_ROOM)
 		var bolFits: bool = true
 		for vc2Corner: Vector2 in [vc2U + vc2V, vc2U - vc2V, -vc2U + vc2V, -vc2U - vc2V] as Array[Vector2]:
 			bolFits = bolFits and Geometry2D.is_point_in_polygon(vc2Middle + vc2Corner, pckRoof)
@@ -141,7 +154,7 @@ func _work(vc2iCell: Vector2i, intGeneration: int) -> void:
 	# No craft land in the Tower.
 	for intI: int in range(objData.arrRoofPads.size() - 1, -1, -1):
 		var objPad: RoofPads.Pad = objData.arrRoofPads[intI]
-		if Vector2(objPad.fltX - objSite.fltX, objPad.fltZ - objSite.fltZ).length() < 20.0:
+		if Vector2(objPad.fltX - objSite.fltX, objPad.fltZ - objSite.fltZ).length() < arrStands[intWanted].x * 0.56:
 			objData.arrRoofPads.remove_at(intI)
 	_raise_sky(objData.objTops)
 	if resSettings.bolTaskTerrainCopy:
@@ -157,5 +170,5 @@ func _raise_sky(objTops: SkyTops) -> void:
 	for intZ: int in range(objTops.intDeep):
 		for intX: int in range(objTops.intWide):
 			var vc2At: Vector2 = Vector2(float(objTops.intX0 + intX) + 0.5, float(objTops.intZ0 + intZ) + 0.5) * float(SkyTops.INT_SQUARE)
-			if vc2At.distance_to(Vector2(objSite.fltX, objSite.fltZ)) < 26.0:
+			if vc2At.distance_to(Vector2(objSite.fltX, objSite.fltZ)) < arrStands[intWanted].x * 0.72:
 				objTops.pckTops[intZ * objTops.intWide + intX] += fltTowerHigh + 6.0
