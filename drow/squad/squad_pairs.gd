@@ -125,7 +125,7 @@ func _is_their_turn(vc3You: Vector3, fltSince: float) -> bool:
 	var fltFar: float = 0.0
 	var bolHidden: bool = true
 	var bolAhead: bool = false
-	var vc3Way: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, nodSquad.fltYaw)
+	var vc3Way: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, _front(vc3You))
 	for nodMate: TeamMate in dicSpots:
 		var vc3Off: Vector3 = dicSpots[nodMate] - vc3You
 		if absf(vc3Off.y) > Squad.FLT_FLOOR * 0.8:
@@ -137,10 +137,19 @@ func _is_their_turn(vc3You: Vector3, fltSince: float) -> bool:
 	return fltFar > FLT_MOST or (fltFar > FLT_LEAST and (fltStill > FLT_STOPPED or fltHidden > FLT_HIDDEN)) or (bolAhead and fltStill > FLT_STOPPED)
 
 
+## Which way is forward: to the nearest guard they know of on this floor, or else the way the team faces.
+func _front(vc3You: Vector3) -> float:
+	var nodFoe: HitBody = nodSquad.nodFight.nearest_known(HitBody.Party.TEAM, vc3You)
+	if nodFoe == null:
+		return nodSquad.fltYaw
+	var vc3Off: Vector3 = nodSquad.nodFight.last_seen(HitBody.Party.TEAM, nodFoe) - vc3You
+	return atan2(-vc3Off.x, -vc3Off.z)
+
+
 ## Spots beside you, each to whoever is nearest to it.
 func _pick(vc3You: Vector3) -> void:
 	vc3Picked = vc3You
-	var basTeam: Basis = Basis(Vector3.UP, nodSquad.fltYaw)
+	var basTeam: Basis = Basis(Vector3.UP, _front(vc3You))
 	var arrFree: Array[Vector3] = []
 	for vc2Spot: Vector2 in ARR_SPOTS:
 		var vc3Want: Vector3 = vc3You + basTeam * Vector3(vc2Spot.x, 0.0, vc2Spot.y)
@@ -172,9 +181,9 @@ func _sees_kneeling(vc3At: Vector3) -> bool:
 
 ## Which way one of them looks from its spot: past you, the way you are going; with you standing still among them, one looks back.
 func facing(nodMate: TeamMate, vc3You: Vector3) -> float:
-	var vc3To: Vector3 = vc3You + Vector3.FORWARD.rotated(Vector3.UP, nodSquad.fltYaw) * 8.0 - nodMate.global_position
+	var vc3To: Vector3 = vc3You + Vector3.FORWARD.rotated(Vector3.UP, _front(vc3You)) * 8.0 - nodMate.global_position
 	if fltStill > 2.0 and nodMate == dicSpots.keys()[-1] and nodMate.global_position.distance_to(vc3You) < FLT_LEAST:
-		return nodSquad.fltYaw + PI
+		return _front(vc3You) + PI
 	return atan2(-vc3To.x, -vc3To.z)
 
 

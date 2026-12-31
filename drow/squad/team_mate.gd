@@ -73,9 +73,14 @@ func _past_you(vc3At: Vector3, vc3Foe: Vector3) -> Vector2:
 	return Vector2(vc3Off.dot(vc3Way), absf(vc3Off.cross(vc3Way).y))
 
 
+## Between you and the foe, or in the middle of your view, whoever you are shooting at.
 func _is_in_line(vc3At: Vector3, vc3Foe: Vector3) -> bool:
-	var vc2Past: Vector2 = _past_you(vc3At, vc3Foe)
-	return vc2Past.x > 0.3 and vc2Past.y < FLT_LINE
+	var vc3Look: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, nodSquad.nodPlayer.fltCamYaw) * 20.0
+	for vc3To: Vector3 in [vc3Foe, nodSquad.nodPlayer.nodWalker.global_position + vc3Look] as Array[Vector3]:
+		var vc2Past: Vector2 = _past_you(vc3At, vc3To)
+		if vc2Past.x > 0.3 and vc2Past.x < 25.0 and vc2Past.y < FLT_LINE:
+			return true
+	return false
 
 
 func spot_cost(vc3At: Vector3, vc3Foe: Vector3) -> float:

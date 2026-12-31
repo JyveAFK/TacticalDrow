@@ -44,8 +44,8 @@ func setup(objNewPlan: TowerPlan, nodNewNav: NavTiles, nodNewCamera: Node3D) -> 
 			var bolGlass: bool = objPart.intLook == TowerPlan.Look.GLASS or objPart.intLook == TowerPlan.INT_UNSEEN_GLASS
 			_add_shape(nodGlass if bolGlass else nodSolid, objPart)
 			_add_faces(pckFaces, objPart)
-	# The lift is shut for the walkable map: nobody is put in it, or hides in it. You walk in yourself, and the team is brought along.
-	for intLevel: int in range(objPlan.intFloors + 1):
+	# Where the lift only passes, its shaft is not to be walked in. At its two ends it is, to get out of it again; is_in_lift() keeps others out there.
+	for intLevel: int in range(1, objPlan.intFloors):
 		const FLT_WIDE: float = TowerPlan.FLT_LIFT_HALF * 2.0 + 0.3
 		# In layers, or the map would have a floor inside the box.
 		for intI: int in range(5):
@@ -100,11 +100,17 @@ func pad() -> Transform3D:
 	return global_transform * Transform3D(Basis.IDENTITY, Vector3(TowerPlan.VC2_PAD.x, objPlan.top(), TowerPlan.VC2_PAD.y))
 
 
+## In the lift or its doorway, on any floor: nowhere to stand about or hide.
+func is_in_lift(vc3At: Vector3) -> bool:
+	var vc3Here: Vector3 = to_local(vc3At)
+	return absf(vc3Here.x) < TowerPlan.FLT_LIFT_HALF + 0.2 and absf(vc3Here.z - TowerPlan.FLT_LIFT_Z) < TowerPlan.FLT_LIFT_HALF + 0.3
+
+
 ## A random spot on a floor that can be walked to from the stairs, or Vector3.INF if none came up. Not until bolNavReady.
 func random_spot(intLevel: int) -> Vector3:
 	var vc3Want: Vector3 = to_global(Vector3(randf_range(-1.0, 1.0) * (TowerPlan.FLT_LONG * 0.5 - 1.5), objPlan.height_of(intLevel), randf_range(-1.0, 1.0) * (TowerPlan.FLT_DEEP * 0.5 - 1.5)))
 	var vc3On: Vector3 = nodNav.nearest(vc3Want)
-	if absf(vc3On.y - vc3Want.y) > 0.5 or level_of(vc3On) != intLevel:
+	if absf(vc3On.y - vc3Want.y) > 0.5 or level_of(vc3On) != intLevel or is_in_lift(vc3On):
 		return Vector3.INF
 	var vc3Door: Vector3 = stairs_foot(intLevel - 1) if intLevel > 0 else stairs_top(0)
 	return vc3On if nodNav.walk(vc3Door, vc3On, 90.0) < INF else Vector3.INF

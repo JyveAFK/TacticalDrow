@@ -53,6 +53,7 @@ func setup(resNewSettings: TowerMissionSettings, nodNewTower: Tower, nodNewPlaye
 	nodTower.nodLift.cbRiders = _riders
 	nodTower.nodLift.left.connect(_on_lift_left)
 	nodTower.nodLift.arrived.connect(_on_lift_arrived)
+	nodFight.cbBarred = nodTower.is_in_lift
 	nodRide = GunshipRide.new()
 	nodRide.name = "GunshipRide"
 	add_child(nodRide)
