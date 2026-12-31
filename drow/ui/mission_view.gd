@@ -184,7 +184,7 @@ func _draw_ride() -> void:
 		strKeys = "%s  to the gun     %s  view     %s     W S A D  fly     Q E  sideways     Space C  up, down" % [GameSettings.prompt_text("helicopter_seat"), GameSettings.prompt_text("helicopter_view"), strLand]
 		_draw_ship_health(clampf(nodShip.fltHealth / nodShip.fltMaxHealth, 0.0, 1.0))
 	else:
-		strKeys = "%s  other door     %s" % [GameSettings.prompt_text("helicopter_swap_side"), strLand]
+		strKeys = "Right mouse, %s  zoom     %s  other door     %s" % [GameSettings.prompt_text("drow_aim"), GameSettings.prompt_text("helicopter_swap_side"), strLand]
 		if not nodShip.bolAutopilotOnly:
 			strKeys = "%s  fly it yourself     %s" % [GameSettings.prompt_text("helicopter_seat"), strKeys]
 		_draw_heat(nodShip)

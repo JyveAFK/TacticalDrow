@@ -5,7 +5,7 @@ extends Node
 ## After "--": seed=5 for other rooms and guards; quick for the mission alone, without the parts after it.
 ## To watch it play, open the scene in the editor and press F6 (in real time then).
 ##
-## The parts: the door gun's heat; the gunship lands; roof, every floor, the data, the lift, the gunship home; another go, with the floating origin
+## The parts: the door gun's zoom and heat; the gunship lands; roof, every floor, the data, the lift, the gunship home; another go, with the floating origin
 ## moved in the air; the team's orders; everybody down is lost; starting over in the air; nobody is put in the lift shaft. Any error Godot reports on the way counts too.
 ## You can't go down here, so a run says nothing about how hard the mission is; it does print what you would have lost. Street and air traffic,
 ## trains, rain and the city's sound stand still, to be quicker.
@@ -154,6 +154,7 @@ func _run() -> void:
 	if not _expect(await _wait_for(TowerMission.Stage.ARRIVING, 10.0), "You sit in the gunship"):
 		_finish()
 		return
+	await _check_zoom()
 	await _check_heat()
 	await _play()
 	if not bolQuick and nodWorld.nodMission.enmStage == TowerMission.Stage.WON:
@@ -221,6 +222,23 @@ func _check_heat() -> void:
 	Input.action_release("drow_fire")
 	await _seconds(6.0)
 	_expect(not nodSteam.emitting and nodShip.fltHeat <= 0.0, "Left alone, it is cold again")
+
+
+## Held, the aim button zooms at the door gun and slows your look down; let go, and in the pilot's seat, the view is as usual.
+func _check_zoom() -> void:
+	var nodRifle: Rifle = nodWorld.nodPlayer.nodRifle
+	var nodShip: HelicopterController = nodWorld.nodMission.nodRide.nodShip
+	Input.action_press("drow_aim")
+	await _seconds(0.5)
+	_expect(absf(nodRifle.nodCamera.fov - nodShip.fltZoomFov) < 0.1 and nodRifle.look_share() < 0.5,
+		"The door gun zooms: %.0f degrees, looking round at %.2f of the usual" % [nodRifle.nodCamera.fov, nodRifle.look_share()])
+	_tap("helicopter_seat")
+	await _seconds(0.5)
+	_expect(nodWorld.nodMission.nodRide.is_pilot() and absf(nodRifle.nodCamera.fov - nodRifle.fltUsualView) < 0.1, "No zoom in the pilot's seat")
+	Input.action_release("drow_aim")
+	_tap("helicopter_seat")
+	await _seconds(0.5)
+	_expect(nodWorld.nodMission.nodRide.is_gunner() and absf(nodRifle.nodCamera.fov - nodRifle.fltUsualView) < 0.1, "Let go, the view is as usual")
 
 
 ## From the air to the end.

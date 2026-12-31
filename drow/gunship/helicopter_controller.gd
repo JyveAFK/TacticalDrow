@@ -24,7 +24,8 @@ extends Node3D
 ##   5. The door gun: aim_at(), then set bolTrigger. It needs half a second to spin up, and overheats after
 ##      twelve seconds of firing. Hot, it steams (bolSteam) and its rounds go wider (fltHotSpreadDeg, spread_deg()). Rounds hit on intShotMask and call take_damage(amount, position, direction,
 ##      source) on the collider or its first parent with that method. For your own bullets turn bolOwnRounds
-##      off and use the signal round_fired.
+##      off and use the signal round_fired. bolZoom zooms in, eased: with your own camera, give it view_fov() and
+##      turn it at look_share() of the usual speed.
 ##      With bolPlayerControlled you sit in it: it makes the view and reads the keys below.
 ##   6. Hits on it: its hull is a body on intHullLayer (0: nothing can touch it), open at the doors, which
 ##      passes on take_damage() and take_blast(). With bolHullOnlyLanded it is there only on the ground, so
@@ -49,6 +50,7 @@ extends Node3D
 ##   Mouse        look round                  V            from behind or from the cockpit
 ## In the gunner's seat:
 ##   Mouse        aim                         Left mouse   fire
+##   Right mouse  zoom in while held
 ##   G            across to the other door
 
 signal lifted_off
@@ -105,6 +107,7 @@ const DIC_DEFAULT_PAD_AXES: Dictionary[String, Vector2i] = {
 	"helicopter_down": Vector2i(JOY_AXIS_TRIGGER_LEFT, 1),
 }
 const STR_FIRE: String = "helicopter_fire"
+const STR_ZOOM: String = "helicopter_zoom"
 const FLT_GRAVITY: float = 9.8
 ## Closer to its point than this, fly_to() has arrived.
 const FLT_ARRIVED: float = 2.0
@@ -201,6 +204,10 @@ const FLT_CABIN_FLOOR: float = 0.6
 ## Mouse look speed, radians a pixel.
 @export var fltMouseSensitivity: float = 0.0025
 @export var fltViewFov: float = 75.0
+## The view zoomed in at the door gun, degrees: smaller is closer. Looking round slows down to match.
+@export_range(5.0, 75.0) var fltZoomFov: float = 25.0
+## From the usual view to zoomed in, seconds.
+@export var fltZoomSeconds: float = 0.2
 
 ## Where you start.
 @export var enmStartSeat: Seat = Seat.GUNNER
@@ -247,6 +254,10 @@ var bolTrigger: bool = false
 var bolFiring: bool = false
 var bolOverheated: bool = false
 var fltHeat: float = 0.0
+## Zoom in at the door gun. In the pilot's seat it does nothing.
+var bolZoom: bool = false
+## From the usual view (0) to zoomed in (1).
+var fltZoom: float = 0.0
 var nodCamera: Camera3D
 var nodModel: Node3D
 
@@ -345,6 +356,11 @@ static func ensure_actions() -> void:
 		var evButton: InputEventMouseButton = InputEventMouseButton.new()
 		evButton.button_index = MOUSE_BUTTON_LEFT
 		InputMap.action_add_event(STR_FIRE, evButton)
+	if not InputMap.has_action(STR_ZOOM):
+		InputMap.add_action(STR_ZOOM)
+		var evZoom: InputEventMouseButton = InputEventMouseButton.new()
+		evZoom.button_index = MOUSE_BUTTON_RIGHT
+		InputMap.action_add_event(STR_ZOOM, evZoom)
 
 
 # ---------------------------------------------------------------- orders
@@ -555,9 +571,11 @@ func _read_keys() -> void:
 	var bolReads: bool = bolInputEnabled
 	if enmSeat == Seat.GUNNER:
 		bolTrigger = bolReads and Input.is_action_pressed(STR_FIRE)
+		bolZoom = bolReads and Input.is_action_pressed(STR_ZOOM)
 		aim_at(_look_point())
 		return
 	bolTrigger = false
+	bolZoom = false
 	read_stick(bolReads)
 
 
@@ -790,6 +808,16 @@ func aim_at(vc3Target: Vector3) -> void:
 	nodGun.basis = _door_basis(strSide) * Basis(Vector3.UP, fltAcross) * Basis(Vector3.RIGHT, fltUp)
 
 
+## How wide the gunner sees now, degrees: from fltUsual down to fltZoomFov.
+func view_fov(fltUsual: float) -> float:
+	return lerpf(fltUsual, minf(fltZoomFov, fltUsual), smoothstep(0.0, 1.0, fltZoom))
+
+
+## Looking round, as a share of the usual speed: things cross the screen as fast zoomed in as not.
+func look_share(fltUsual: float) -> float:
+	return tan(deg_to_rad(view_fov(fltUsual) * 0.5)) / tan(deg_to_rad(fltUsual * 0.5))
+
+
 ## Across to the other door's gun. While circling, it goes round the other way to match.
 func swap_side() -> void:
 	strSide = "left" if strSide == "right" else "right"
@@ -886,7 +914,7 @@ func _unhandled_input(evInput: InputEvent) -> void:
 			_vc2Round = Vector2(wrapf(_vc2Round.x, -PI, PI), clampf(_vc2Round.y, -1.2, 1.0))
 			_fltStill = 0.0
 			return
-		_vc2Look -= evMouse.relative * fltMouseSensitivity
+		_vc2Look -= evMouse.relative * fltMouseSensitivity * look_share(fltViewFov)
 		_vc2Look.x = clampf(_vc2Look.x, -deg_to_rad(vc3GunArcDeg.x), deg_to_rad(vc3GunArcDeg.x))
 		_vc2Look.y = clampf(_vc2Look.y, -deg_to_rad(vc3GunArcDeg.y), deg_to_rad(vc3GunArcDeg.z))
 	elif evInput.is_action_pressed("helicopter_seat"):
@@ -909,6 +937,10 @@ func _process(fltDelta: float) -> void:
 	if _nodTailBlades != null:
 		_nodTailBlades.rotate_object_local(Vector3.RIGHT, fltDelta * 40.0 * fltRotor)
 	_update_steam()
+	if enmSeat == Seat.PILOT:
+		fltZoom = 0.0
+	else:
+		fltZoom = move_toward(fltZoom, 1.0 if bolZoom and not is_down() else 0.0, fltDelta / maxf(fltZoomSeconds, 0.001))
 	# Flying on, the pilot's look comes back to straight ahead once the mouse rests.
 	_fltStill += fltDelta
 	if _fltStill > 1.5 and vc3Velocity.length() > 5.0:
@@ -942,6 +974,7 @@ func gunner_eye() -> Vector3:
 
 ## The gunner turns no further than the gun swings.
 func _place_camera() -> void:
+	nodCamera.fov = view_fov(fltViewFov)
 	var trnDrawn: Transform3D = get_global_transform_interpolated()
 	if enmSeat == Seat.PILOT:
 		var fltDrawnYaw: float = trnDrawn.basis.get_euler().y

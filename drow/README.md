@@ -40,7 +40,7 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
 Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run, Space jump, C crouch (Ctrl while held), E the computer or a manhole,
 H call the gunship or send it off, T subway train, Esc menu, F3 frame rate, F4 where bots can walk, F fly over the city and back.
 The team, press again for the second: 1 follow / cover (by twos; how they start), 2 stick close / hold where you look, 3 attack where you look / fall back behind you.
-In the gunship: P the gun or the pilot's seat, G the other door, L land on the roof. Flying: W S A D, Q E sideways, Space up, C down, mouse to look, V view.
+In the gunship: right mouse zooms at the gun, P the gun or the pilot's seat, G the other door, L land on the roof. Flying: W S A D, Q E sideways, Space up, C down, mouse to look, V view.
 Puddles and reflections: Esc, Options.
 
 ## Checking a change
@@ -89,7 +89,7 @@ press F6. A milestone that adds something to the mission adds its part to this c
 - `squad/squad_pairs.gd` (`SquadPairs`): the order to cover, by twos: you and a partner, and the other two, who cover while you move and then come up to you.
   How far and how long are at its top.
 - `gunship/gunship.tscn` (+ `helicopter_controller.gd`, `HelicopterController`): the helicopter for the drop and the pick-up. It flies
-  itself: `fly_along()`, `land_at()`, `hold_at()`, `circle()`; or you do: `sit()`, `read_stick()`, `bolAutopilotOnly`; passengers go at `seat_transform(i)`; each side door has a gun, whose heat is `fltHeatSeconds`,
+  itself: `fly_along()`, `land_at()`, `hold_at()`, `circle()`; or you do: `sit()`, `read_stick()`, `bolAutopilotOnly`; passengers go at `seat_transform(i)`; each side door has a gun, whose zoom is `fltZoomFov` and heat is `fltHeatSeconds`,
   `fltHotFrom`, `fltHotSpreadDeg` (0: shots don't go wider) and `bolSteam`. Solid only while it stands.
   The model is a placeholder. The script is the same file as in JyveAFK/VehicleControllers: make any fix in both.
 - `test/range.tscn` (+ `range.gd`, `range_player.gd`): the test range. Open it and press F6; it loads at once, without the city.

@@ -311,6 +311,7 @@ func _work_seat() -> void:
 	var bolReads: bool = is_flying_you() and nodPlayer.is_afoot()
 	nodShip.read_stick(bolReads and is_pilot())
 	nodShip.bolTrigger = bolReads and is_gunner() and Input.is_action_pressed("drow_fire")
+	nodShip.bolZoom = bolReads and is_gunner() and Input.is_action_pressed("drow_aim")
 	if is_gunner():
 		nodShip.aim_at(_look_point())
 	if nodShip.is_by_hand():
@@ -346,6 +347,7 @@ func _process(fltDelta: float) -> void:
 	fltDrawnYaw = fltYaw
 	nodPlayer.vc3EyeAt = Vector3.INF
 	if is_gunner():
+		nodPlayer.nodRifle.fltMountedView = nodShip.view_fov(nodPlayer.nodRifle.fltUsualView)
 		var vc3Arc: Vector3 = nodShip.vc3GunArcDeg * deg_to_rad(1.0)
 		var fltDoor: float = _door_yaw(fltYaw)
 		nodPlayer.fltCamYaw = wrapf(fltDoor + clampf(angle_difference(fltDoor, nodPlayer.fltCamYaw), -vc3Arc.x, vc3Arc.x), -PI, PI)

@@ -29,6 +29,8 @@ var bolReady: bool = false
 var bolMounted: bool = false
 ## How far off the middle that gun's shots can go, degrees.
 var fltMountedSpread: float = 0.0
+## How wide you see at that gun, degrees: less is zoomed in.
+var fltMountedView: float = 75.0
 var intRounds: int = 0
 var fltReload: float = 0.0
 ## From the hip (0) to aiming (1).
@@ -70,6 +72,8 @@ func setup(nodNewCamera: Camera3D, nodNewCombat: Combat) -> void:
 
 ## Looking round, as a share of the usual: slower while aiming.
 func look_share() -> float:
+	if bolMounted:
+		return tan(deg_to_rad(fltMountedView * 0.5)) / tan(deg_to_rad(fltUsualView * 0.5))
 	return lerpf(1.0, resSettings.fltAimedLook, fltAim)
 
 
@@ -165,7 +169,7 @@ func _process(fltDelta: float) -> void:
 	nodFlashLight.visible = fltFlash > 0.0
 	nodFlash.scale = Vector3.ONE * lerpf(1.0, 0.45, fltAim) # Smaller while aiming, or you can't see what you shoot at.
 	fltFlash = maxf(fltFlash - fltDelta, 0.0) # After showing it, so that even a slow frame has it once.
-	nodCamera.fov = lerpf(fltUsualView, resSettings.fltAimedView, smoothstep(0.0, 1.0, fltAim))
+	nodCamera.fov = fltMountedView if bolMounted else lerpf(fltUsualView, resSettings.fltAimedView, smoothstep(0.0, 1.0, fltAim))
 	var vc2Look: Vector2 = Vector2(nodCamera.global_rotation.y, nodCamera.global_rotation.x)
 	var vc2Turned: Vector2 = Vector2(wrapf(vc2Look.x - vc2LastLook.x, -PI, PI), vc2Look.y - vc2LastLook.y)
 	vc2LastLook = vc2Look
