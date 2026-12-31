@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="RifleSettings" format=3]
+
+[ext_resource type="Script" path="res://drow/combat/rifle_settings.gd" id="1_set"]
+
+[resource]
+script = ExtResource("1_set")
+fltDamage = 26.0
+fltHeadTimes = 2.0
+fltRange = 450.0

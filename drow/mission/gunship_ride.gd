@@ -1,28 +1,43 @@
 class_name GunshipRide
 extends Node3D
-## Brings you and the team in on the gunship, and takes you out again. In: seated at the open doors, from far off, along the edge of the roof with
-## your side towards it, down onto the pad, and off you hop. Out: it comes to the pad, and once you stand at a door everybody gets in and it goes.
+## You and the team in the gunship: in, round and out again. On the way in it circles the roof and you work the gun in the door, or take the pilot's
+## seat and fly it yourself. Once the roof is clear it lands by itself (sooner if you say so), and off you hop. Then it lifts off and circles at a safe
+## distance until you call it, or until it comes to take you home (fetch).
 ##
-## The flying is HelicopterController's; this picks a way with nothing in it, and moves whoever sits. Everybody else asks bolSeated.
+## The flying is HelicopterController's; this picks ways with nothing in them, and moves whoever sits. Everybody else asks bolSeated.
 
 ## All are off, on the roof.
 signal set_down
 ## All are in, and it lifts off.
 signal picked_up
+## You flew it into the ground.
+signal lost
 
-enum Phase { AWAY, IN, OFF, LEAVING, COMING, WAITING, BOARDING, OUT }
+## IN: flying with you in it. LEAVING: empty, about to lift off or on its way to AROUND, which is circling far off.
+enum Phase { AWAY, IN, OFF, LEAVING, COMING, WAITING, BOARDING, OUT, AROUND }
+## What the autopilot is at: on its way to the circle, circling, waiting for a free way to the pad, on its way there, coming down.
+enum Step { NONE, TO_RING, RING, WANTS_PAD, TO_PAD, DOWN }
 
 const SCN_SHIP: PackedScene = preload("res://drow/gunship/gunship.tscn")
-## How far off it starts, and how high over the roof the run in may be, metres.
+## How far off it starts, and how high over the circle, metres.
 const FLT_FAR: float = 240.0
 const ARR_HIGH: Array[float] = [25.0, 60.0, 110.0]
 const FLT_FAST: float = 34.0
-## Along the roof: how far from its middle, how high over it, how fast, and how far round, in steps, radians.
-const FLT_RING: float = 34.0
-const FLT_RING_HIGH: float = 9.0
+## The circles it tries, from the roof's middle, the lowest and nearest first: with you at the gun, and waiting, out of the guards' sight.
+const ARR_RING_FAR: Array[float] = [44.0, 58.0, 74.0]
+const ARR_RING_HIGH: Array[float] = [14.0, 24.0, 38.0, 55.0, 80.0, 120.0, 180.0]
 const FLT_RING_FAST: float = 13.0
-const FLT_RING_STEP: float = 0.4
-const ARR_RING_STEPS: Array[int] = [6, 3, 0]
+const ARR_SAFE_FAR: Array[float] = [130.0, 105.0, 85.0]
+const ARR_SAFE_HIGH: Array[float] = [35.0, 55.0, 80.0, 120.0, 180.0, 240.0]
+const FLT_SAFE_FAST: float = 22.0
+## Over the pad, before it comes down, metres.
+const FLT_OVER: float = 14.0
+## How long it waits on its circle for a free way to the pad before it goes over the top, seconds.
+const FLT_WAITS: float = 35.0
+## By hand: no further from the pad than this, metres; the city is only built round you.
+const FLT_LEASH: float = 420.0
+## Landed this near to the pad's middle counts, metres.
+const FLT_ON_PAD: float = 9.0
 ## It needs this much room to either side.
 const FLT_ROOM: float = 7.5
 const INT_WAYS: int = 24
@@ -33,11 +48,17 @@ const FLT_HOP_NEXT: float = 0.3
 const FLT_BOARD: float = 3.6
 ## Shots at somebody in it while it flies go this much wider, degrees.
 const FLT_HARDER: float = 2.5
+## Nobody goes down in it: this much of their health stays.
+const FLT_LEAST: float = 25.0
+## Where the team sits: two on your side.
+const ARR_MATE_SEATS: Array[int] = [0, 2, 1]
+const RES_GUN: RifleSettings = preload("res://drow/gunship/door_gun.tres")
 
 
 class Rider:
 	extends RefCounted
 	var nodWho: WalkController
+	## Yours is -1: at the gun or the stick.
 	var intSeat: int = 0
 	## In a seat, or on the way: from 0 (where it set off from) to 1, after waiting fltWait. Both ends as the gunship sees them.
 	var fltHop: float = 1.0
@@ -54,8 +75,24 @@ var enmPhase: Phase = Phase.AWAY
 var arrRiders: Array[Rider] = []
 ## It holds still until this is off (while the loading cover is up).
 var bolHolds: bool = false
-var arrRing: Array[Vector3] = []
-var bolRing: bool = false
+var enmStep: Step = Step.NONE
+var fltRing: float = 60.0
+var fltRingHigh: float = 24.0
+## The roof is clear (TowerMission says so), and it lands when it is.
+var bolRoofClear: bool = false
+var bolLands: bool = true
+## The next time you get in, it takes you home.
+var bolHome: bool = false
+## Only the autopilot flies.
+var bolLocked: bool = false
+var bolCrashing: bool = false
+var fltLook: float = 0.0
+var fltWaited: float = 0.0
+var vc2LastView: Vector2 = Vector2.ZERO
+var fltStill: float = 0.0
+## A word to you, for a few seconds.
+var strNote: String = ""
+var fltNote: float = 0.0
 var fltSince: float = 0.0
 var fltDrawnYaw: float = 0.0
 var nodRotor: AudioStreamPlayer3D
@@ -74,8 +111,6 @@ func setup(nodNewTower: Tower, nodNewPlayer: DrowPlayer, nodNewSquad: Squad) -> 
 
 
 func shift(vc3Offset: Vector3) -> void:
-	for intI: int in range(arrRing.size()):
-		arrRing[intI] -= vc3Offset
 	if nodShip != null:
 		nodShip.shift(vc3Offset)
 
@@ -85,10 +120,16 @@ func clear() -> void:
 	for objRider: Rider in arrRiders:
 		_seat(objRider.nodWho, false)
 	arrRiders.clear()
+	nodSquad.bolSeated = false
 	if nodShip != null:
 		nodShip.queue_free()
 		nodShip = null
 	enmPhase = Phase.AWAY
+	enmStep = Step.NONE
+	bolHome = false
+	bolLands = true
+	bolCrashing = false
+	fltNote = 0.0
 
 
 func is_landed() -> bool:
@@ -102,48 +143,132 @@ func far_from_you() -> float:
 
 # ---------------------------------------------------------------- orders
 
-## You and the team in the seats, far off, on the way in.
+## You and the team in it, far off, on the way in; you are at the gun.
 func bring() -> void:
 	clear()
+	_pick_ring(ARR_RING_FAR, ARR_RING_HIGH)
 	_make_ship()
-	var arrAll: Array[WalkController] = [nodPlayer.nodWalker]
-	for nodMate: TeamMate in nodSquad.arrMates:
-		arrAll.append(nodMate)
-	for intI: int in range(mini(arrAll.size(), nodShip.seat_count())):
-		var objRider: Rider = Rider.new()
-		objRider.nodWho = arrAll[intI]
-		objRider.intSeat = intI
-		arrRiders.append(objRider)
-		_seat(objRider.nodWho, true)
+	_add_riders()
 	_place_riders(0.0)
 	for objRider: Rider in arrRiders:
 		objRider.nodWho.reset_physics_interpolation()
-	# Out of the right door, a little forward.
-	nodPlayer.fltCamYaw = wrapf(nodShip.fltYaw - PI * 0.5 + 0.45, -PI, PI)
-	nodPlayer.fltCamPitch = -0.1
+	_look_ahead()
 	enmPhase = Phase.IN
 
 
-## To the pad, to take you out.
+## To the pad, to take you home.
 func fetch() -> void:
-	clear()
-	_make_ship()
+	bolHome = true
+	if enmPhase == Phase.WAITING or enmPhase == Phase.COMING:
+		return
+	if nodShip == null or nodShip.is_down():
+		clear()
+		bolHome = true
+		_pick_ring(ARR_SAFE_FAR, ARR_SAFE_HIGH)
+		_make_ship()
 	enmPhase = Phase.COMING
+	_head_for_pad()
+
+
+## Your call: to the pad, or away again.
+func call_or_send() -> void:
+	if bolHome:
+		return
+	match enmPhase:
+		Phase.AROUND, Phase.LEAVING:
+			if nodShip.is_landed():
+				enmPhase = Phase.WAITING
+				return
+			enmPhase = Phase.COMING
+			_head_for_pad()
+			note("The gunship is coming")
+		Phase.COMING, Phase.WAITING:
+			enmPhase = Phase.LEAVING
+			fltSince = 0.0
+			enmStep = Step.NONE
+			if not nodShip.is_landed():
+				_go_round(ARR_SAFE_FAR, ARR_SAFE_HIGH, FLT_SAFE_FAST)
+			note("The gunship is waiting out there")
+
+
+func note(strNew: String) -> void:
+	strNote = strNew
+	fltNote = 3.5
+
+
+## You sit in it, and it flies.
+func is_flying_you() -> bool:
+	return enmPhase == Phase.IN and nodShip != null
+
+
+func is_pilot() -> bool:
+	return is_flying_you() and nodShip.enmSeat == HelicopterController.Seat.PILOT
+
+
+func is_gunner() -> bool:
+	return is_flying_you() and nodShip.enmSeat == HelicopterController.Seat.GUNNER
+
+
+## You can get in, with a key.
+func can_board() -> bool:
+	return enmPhase == Phase.WAITING and nodPlayer.can_shoot() and far_from_you() < FLT_BOARD
+
+
+func _unhandled_input(evInput: InputEvent) -> void:
+	if not is_flying_you() or bolHolds or bolCrashing or not nodPlayer.is_afoot():
+		if can_board() and not bolHome and evInput.is_action_pressed("move_use"):
+			get_viewport().set_input_as_handled()
+			_board()
+		return
+	if evInput.is_action_pressed("helicopter_seat"):
+		_swap_seat()
+	elif evInput.is_action_pressed("helicopter_land"):
+		if not nodShip.is_landed() or not is_on_pad():
+			_head_for_pad()
+	elif evInput.is_action_pressed("helicopter_view"):
+		nodShip.bolChaseView = not nodShip.bolChaseView
+	elif evInput.is_action_pressed("helicopter_swap_side") and is_gunner():
+		nodShip.swap_side()
+		_look_ahead()
+	elif not evInput.is_action_pressed("move_use"): # Not for the city either: it is a flying key now.
+		return
+	get_viewport().set_input_as_handled()
+
+
+func _swap_seat() -> void:
+	if is_pilot():
+		nodShip.sit(HelicopterController.Seat.GUNNER)
+		# From wherever you left it.
+		if enmStep < Step.WANTS_PAD and not (nodShip.is_landed() and is_on_pad()):
+			_go_round(ARR_RING_FAR, ARR_RING_HIGH, FLT_RING_FAST)
+	elif nodShip.sit(HelicopterController.Seat.PILOT):
+		enmStep = Step.NONE
+	else:
+		note("The pilot keeps the controls on this one")
+	_look_ahead()
 
 
 # ---------------------------------------------------------------- each tick
 
 func _physics_process(fltDelta: float) -> void:
+	fltNote = maxf(fltNote - fltDelta, 0.0)
+	if nodShip != null:
+		nodShip.process_mode = Node.PROCESS_MODE_DISABLED if bolHolds else Node.PROCESS_MODE_INHERIT
 	if nodShip == null or bolHolds:
 		_place_riders(0.0)
 		return
 	fltSince += fltDelta
+	if not bolCrashing:
+		_work_seat()
+		_steer(fltDelta)
 	match enmPhase:
-		Phase.IN, Phase.COMING:
-			_fly_in()
+		Phase.IN:
+			if nodShip.is_landed() and is_on_pad() and nodShip.vc3Stick.y < 0.15 and not bolCrashing:
+				_landed()
+		Phase.COMING:
 			_shove(fltDelta)
 			if nodShip.is_landed():
-				_landed()
+				enmPhase = Phase.WAITING
 		Phase.OFF:
 			if arrRiders.is_empty():
 				enmPhase = Phase.LEAVING
@@ -151,46 +276,219 @@ func _physics_process(fltDelta: float) -> void:
 				set_down.emit()
 		Phase.LEAVING:
 			# Not while you stand under its tail or on its skids.
-			if nodShip.is_landed():
-				if fltSince > 1.2 and (far_from_you() > 5.0 or fltSince > 8.0):
-					_fly_out()
-			elif nodShip.global_position.distance_to(nodTower.pad().origin) > FLT_FAR * 0.8:
-				clear()
-				return
+			if not nodShip.is_landed():
+				enmPhase = Phase.AROUND
+			elif fltSince > 1.2 and (far_from_you() > 5.0 or fltSince > 8.0):
+				_go_round(ARR_SAFE_FAR, ARR_SAFE_HIGH, FLT_SAFE_FAST)
 		Phase.WAITING:
-			if nodPlayer.can_shoot() and far_from_you() < FLT_BOARD:
+			if bolHome and can_board():
 				_board()
 		Phase.BOARDING:
 			var bolAll: bool = true
 			for objRider: Rider in arrRiders:
 				bolAll = bolAll and objRider.fltHop >= 1.0
 			if bolAll:
-				enmPhase = Phase.OUT
-				_fly_out()
-				picked_up.emit()
+				_all_in()
 	_place_riders(fltDelta)
 
 
-## The view turns with the gunship.
-func _process(_fltDelta: float) -> void:
+func _all_in() -> void:
+	if bolHome:
+		enmPhase = Phase.OUT
+		enmStep = Step.NONE
+		_fly_out()
+	else:
+		# Up again for another round; it lands by itself only if there is somebody left on the roof to clear.
+		enmPhase = Phase.IN
+		bolLands = not bolRoofClear
+		_go_round(ARR_RING_FAR, ARR_RING_HIGH, FLT_RING_FAST)
+	_look_ahead()
+	picked_up.emit()
+
+
+## The gun or the stick, from your keys.
+func _work_seat() -> void:
+	var bolReads: bool = is_flying_you() and nodPlayer.is_afoot()
+	nodShip.read_stick(bolReads and is_pilot())
+	nodShip.bolTrigger = bolReads and is_gunner() and Input.is_action_pressed("drow_fire")
+	if is_gunner():
+		nodShip.aim_at(_look_point())
+	if nodShip.is_by_hand():
+		enmStep = Step.NONE
+		if nodShip.global_position.distance_to(nodTower.pad().origin) > FLT_LEASH:
+			note("Too far out: the autopilot takes you back")
+			_swap_seat()
+
+
+func _look_point() -> Vector3:
+	var vc3From: Vector3 = nodPlayer.nodCamera.global_position
+	var vc3To: Vector3 = vc3From - nodPlayer.nodCamera.global_basis.z * RES_GUN.fltRange
+	var dicHit: Dictionary = get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(vc3From, vc3To, Combat.INT_SHOT_MASK))
+	return vc3To if dicHit.is_empty() else dicHit["position"]
+
+
+func _on_round_fired(vc3Muzzle: Vector3, vc3Way: Vector3) -> void:
+	var nodCombat: Combat = nodPlayer.nodRifle.nodCombat
+	nodCombat.bang(vc3Muzzle, RES_GUN.colTracer, 0.72)
+	var objHit: ShotHit = nodCombat.shoot(vc3Muzzle, vc3Way, vc3Muzzle, RES_GUN, [], Combat.INT_SHOT_MASK, nodPlayer.nodBody)
+	if objHit != null:
+		nodPlayer.nodRifle.landed.emit(objHit)
+
+
+## You see through the gunner's or the pilot's eyes, and the view turns with the gunship.
+func _process(fltDelta: float) -> void:
 	if nodShip == null:
 		return
 	var fltYaw: float = nodShip.get_global_transform_interpolated().basis.get_euler().y
 	if nodPlayer.bolSeated:
 		nodPlayer.fltCamYaw = wrapf(nodPlayer.fltCamYaw + angle_difference(fltDrawnYaw, fltYaw), -PI, PI)
+		vc2LastView.x += angle_difference(fltDrawnYaw, fltYaw)
 	fltDrawnYaw = fltYaw
+	nodPlayer.vc3EyeAt = Vector3.INF
+	if is_gunner():
+		var vc3Arc: Vector3 = nodShip.vc3GunArcDeg * deg_to_rad(1.0)
+		var fltDoor: float = _door_yaw(fltYaw)
+		nodPlayer.fltCamYaw = wrapf(fltDoor + clampf(angle_difference(fltDoor, nodPlayer.fltCamYaw), -vc3Arc.x, vc3Arc.x), -PI, PI)
+		nodPlayer.fltCamPitch = clampf(nodPlayer.fltCamPitch, -vc3Arc.y, vc3Arc.z)
+		nodPlayer.vc3EyeAt = nodShip.gunner_eye()
+	elif is_pilot():
+		# Flying on, your look comes back to straight ahead once the mouse rests.
+		var vc2View: Vector2 = Vector2(nodPlayer.fltCamYaw, nodPlayer.fltCamPitch)
+		fltStill = fltStill + fltDelta if absf(angle_difference(vc2View.x, vc2LastView.x)) + absf(vc2View.y - vc2LastView.y) < 0.002 else 0.0
+		if fltStill > 1.5 and nodShip.vc3Velocity.length() > 5.0:
+			nodPlayer.fltCamYaw = lerp_angle(nodPlayer.fltCamYaw, fltYaw, 1.0 - exp(-2.5 * fltDelta))
+			nodPlayer.fltCamPitch = lerpf(nodPlayer.fltCamPitch, -0.12, 1.0 - exp(-2.5 * fltDelta))
+		vc2LastView = Vector2(nodPlayer.fltCamYaw, nodPlayer.fltCamPitch)
+		nodPlayer.vc3EyeAt = nodShip.pilot_eye(Basis(Vector3.UP, nodPlayer.fltCamYaw) * Basis(Vector3.RIGHT, nodPlayer.fltCamPitch))
 
 
-func _fly_in() -> void:
-	if arrRing.is_empty():
+func _door_yaw(fltYaw: float) -> float:
+	return fltYaw - PI * 0.5 if nodShip.strSide == "right" else fltYaw + PI * 0.5
+
+
+## Your view to where your seat faces: out of the door and down, or ahead.
+func _look_ahead() -> void:
+	if is_pilot():
+		nodPlayer.fltCamYaw = nodShip.fltYaw
+		nodPlayer.fltCamPitch = -0.12
+	else:
+		nodPlayer.fltCamYaw = wrapf(_door_yaw(nodShip.fltYaw), -PI, PI)
+		nodPlayer.fltCamPitch = -0.2
+	vc2LastView = Vector2(nodPlayer.fltCamYaw, nodPlayer.fltCamPitch)
+
+
+# ---------------------------------------------------------------- the autopilot
+
+func is_on_pad() -> bool:
+	var vc3Off: Vector3 = nodShip.global_position - nodTower.pad().origin
+	return absf(vc3Off.y) < 1.0 and Vector2(vc3Off.x, vc3Off.z).length() < FLT_ON_PAD
+
+
+func _steer(fltDelta: float) -> void:
+	if nodShip.is_by_hand():
 		return
-	if not bolRing and nodShip.global_position.distance_to(arrRing[0]) < 50.0:
-		bolRing = true
-		if arrRing.size() > 1:
-			nodShip.fly_along(arrRing, FLT_RING_FAST)
-	if bolRing and (arrRing.size() < 2 or nodShip.global_position.distance_to(arrRing[-1]) < 12.0):
-		arrRing.clear()
-		nodShip.land_at(nodTower.pad().origin, _pad_yaw())
+	match enmStep:
+		Step.TO_RING:
+			if nodShip.global_position.distance_to(_ring_nearest()) < 18.0 and nodShip._arrNext.is_empty():
+				enmStep = Step.RING
+				nodShip.circle(_middle(), fltRing, fltRingHigh, FLT_RING_FAST if enmPhase == Phase.IN else FLT_SAFE_FAST)
+		Step.WANTS_PAD:
+			fltWaited += fltDelta
+			fltLook -= fltDelta
+			if fltLook <= 0.0:
+				fltLook = 0.2
+				_try_pad(fltWaited > FLT_WAITS)
+		Step.TO_PAD:
+			if nodShip.global_position.distance_to(_over_pad()) < 3.0:
+				enmStep = Step.DOWN
+				nodShip.land_at(nodTower.pad().origin, _pad_yaw())
+	if enmPhase == Phase.IN and bolLands and bolRoofClear and (enmStep == Step.TO_RING or enmStep == Step.RING):
+		note("The roof is clear: going down")
+		_head_for_pad()
+
+
+func _head_for_pad() -> void:
+	# On its circle it can wait for a free way; from anywhere else it goes now.
+	var bolWaits: bool = enmStep == Step.RING
+	enmStep = Step.WANTS_PAD
+	fltWaited = 0.0
+	fltLook = 0.0
+	if not bolWaits:
+		_try_pad(true)
+
+
+## Sets off for the pad if nothing is in the way. bolAnyhow: over the top then.
+func _try_pad(bolAnyhow: bool) -> void:
+	var vc3From: Vector3 = nodShip.global_position
+	var vc3Over: Vector3 = _over_pad()
+	if is_clear(vc3From, vc3Over):
+		enmStep = Step.TO_PAD
+		nodShip.fly_to(vc3Over, FLT_FAST * 0.7)
+		return
+	if not bolAnyhow:
+		return
+	enmStep = Step.TO_PAD
+	var vc3High: Vector3 = vc3Over
+	for fltHigh: float in ARR_SAFE_HIGH:
+		vc3High = Vector3(vc3Over.x, vc3Over.y + fltHigh, vc3Over.z)
+		var vc3Up: Vector3 = Vector3(vc3From.x, maxf(vc3High.y, vc3From.y), vc3From.z)
+		if is_clear(vc3Up, vc3High):
+			break
+	nodShip.fly_along([Vector3(vc3From.x, maxf(vc3High.y, vc3From.y), vc3From.z), vc3High, vc3Over] as Array[Vector3], FLT_FAST * 0.7)
+
+
+func _over_pad() -> Vector3:
+	return nodTower.pad().origin + Vector3.UP * FLT_OVER
+
+
+func _middle() -> Vector3:
+	return nodTower.global_position + Vector3.UP * nodTower.objPlan.top()
+
+
+func _on_ring(fltAt: float) -> Vector3:
+	return _middle() + Vector3.RIGHT.rotated(Vector3.UP, fltAt) * fltRing + Vector3.UP * fltRingHigh
+
+
+func _ring_nearest() -> Vector3:
+	var vc3Out: Vector3 = nodShip.global_position - _middle()
+	return _on_ring(atan2(-vc3Out.z, vc3Out.x))
+
+
+## The lowest, then nearest circle with nothing in it.
+func _pick_ring(arrFar: Array[float], arrHigh: Array[float]) -> void:
+	for fltHigh: float in arrHigh:
+		for fltFar: float in arrFar:
+			fltRing = fltFar
+			fltRingHigh = fltHigh
+			var bolFree: bool = true
+			for intWay: int in range(INT_WAYS):
+				if not is_clear(_on_ring(TAU * float(intWay) / float(INT_WAYS)), _on_ring(TAU * float(intWay + 1) / float(INT_WAYS))):
+					bolFree = false
+					break
+			if bolFree:
+				return
+	push_warning("[GunshipRide] No free circle round the tower; taking the highest")
+
+
+## Off to a circle from wherever it is, by the nearest free way, or straight up first.
+func _go_round(arrFar: Array[float], arrHigh: Array[float], fltFast: float) -> void:
+	_pick_ring(arrFar, arrHigh)
+	enmStep = Step.TO_RING
+	var vc3From: Vector3 = nodShip.global_position
+	var fltHere: float = atan2(-(vc3From - _middle()).z, (vc3From - _middle()).x)
+	for fltUp: float in [0.0, 12.0, 30.0, 60.0, 120.0, 200.0]:
+		# Off a roof or a street: up first, clear of what stands beside it.
+		if fltUp == 0.0 and nodShip.is_landed():
+			continue
+		var vc3Up: Vector3 = vc3From + Vector3.UP * fltUp
+		for intWay: int in range(INT_WAYS):
+			var vc3To: Vector3 = _on_ring(fltHere + TAU * float((intWay + 1) >> 1) / float(INT_WAYS) * (1.0 if intWay % 2 == 0 else -1.0))
+			if is_clear(vc3Up, vc3To):
+				var arrWay: Array[Vector3] = [vc3Up, vc3To]
+				nodShip.fly_along(arrWay if fltUp > 0.0 else arrWay.slice(1), maxf(fltFast, 20.0))
+				return
+	var vc3High: Vector3 = _on_ring(fltHere)
+	nodShip.fly_along([Vector3(vc3From.x, vc3High.y + 60.0, vc3From.z), vc3High] as Array[Vector3], 20.0)
 
 
 ## Its nose along the roof, so that both doors look over it; whichever way round is less of a turn.
@@ -199,15 +497,43 @@ func _pad_yaw() -> float:
 	return fltYaw if absf(angle_difference(nodShip.fltYaw, fltYaw)) < PI * 0.5 else fltYaw + PI
 
 
+# ---------------------------------------------------------------- getting on and off
+
 func _landed() -> void:
-	if enmPhase == Phase.COMING:
-		enmPhase = Phase.WAITING
-		return
 	enmPhase = Phase.OFF
+	enmStep = Step.NONE
 	for intI: int in range(arrRiders.size()):
 		var objRider: Rider = arrRiders[intI]
-		var vc3Seat: Vector3 = nodShip.arrSeats[objRider.intSeat]
-		_hop(objRider, vc3Seat, Vector3(signf(vc3Seat.x) * (2.7 if intI < 2 else 3.2), 0.05, vc3Seat.z * 1.25), float(intI) * FLT_HOP_NEXT)
+		var vc3Seat: Vector3 = _seat_at(objRider)
+		var fltSide: float = signf(vc3Seat.x) if objRider.intSeat >= 0 else (1.0 if nodShip.strSide == "right" else -1.0)
+		var vc3To: Vector3 = Vector3(fltSide * (2.7 if intI < 2 else 3.2), 0.05, vc3Seat.z * 1.25)
+		_hop(objRider, vc3Seat, vc3To, float(intI) * FLT_HOP_NEXT)
+		if objRider.intSeat < 0:
+			nodShip.sit(HelicopterController.Seat.GUNNER)
+			nodPlayer.fltCamPitch = -0.1
+
+
+## You at the gun (or the stick), the team in the seats.
+func _add_riders() -> void:
+	arrRiders.clear()
+	var arrAll: Array[WalkController] = [nodPlayer.nodWalker]
+	for nodMate: TeamMate in nodSquad.arrMates:
+		arrAll.append(nodMate)
+	for intI: int in range(mini(arrAll.size(), ARR_MATE_SEATS.size() + 1)):
+		var objRider: Rider = Rider.new()
+		objRider.nodWho = arrAll[intI]
+		objRider.intSeat = -1 if intI == 0 else ARR_MATE_SEATS[intI - 1]
+		arrRiders.append(objRider)
+		_seat(objRider.nodWho, true)
+
+
+## Where a rider's feet are, as the gunship sees it.
+func _seat_at(objRider: Rider) -> Vector3:
+	if objRider.intSeat >= 0:
+		return nodShip.arrSeats[objRider.intSeat]
+	if nodShip.enmSeat == HelicopterController.Seat.PILOT:
+		return Vector3(0.0, 0.8, -2.9)
+	return Vector3(1.0 if nodShip.strSide == "right" else -1.0, 0.79, 0.0)
 
 
 func _hop(objRider: Rider, vc3From: Vector3, vc3To: Vector3, fltWait: float) -> void:
@@ -217,28 +543,20 @@ func _hop(objRider: Rider, vc3From: Vector3, vc3To: Vector3, fltWait: float) -> 
 	objRider.fltHop = 0.0
 
 
-## You first, at the door you stand at; the others take what is left, from beside it if they are further off.
+## You first, at the door you stand at; those who are further off come from beside it.
 func _board() -> void:
 	enmPhase = Phase.BOARDING
-	var fltSide: float = 1.0 if nodShip.to_local(nodPlayer.nodWalker.global_position).x >= 0.0 else -1.0
-	var arrLeft: Array[int] = [0, 1, 2, 3]
-	if fltSide < 0.0:
-		arrLeft = [1, 0, 3, 2]
-	var arrAll: Array[WalkController] = [nodPlayer.nodWalker]
+	nodShip.strSide = "right" if nodShip.to_local(nodPlayer.nodWalker.global_position).x >= 0.0 else "left"
 	for nodMate: TeamMate in nodSquad.arrMates:
 		nodMate.nodBody.get_up(0.4)
-		arrAll.append(nodMate)
-	for intI: int in range(mini(arrAll.size(), arrLeft.size())):
-		var objRider: Rider = Rider.new()
-		objRider.nodWho = arrAll[intI]
-		objRider.intSeat = arrLeft[intI]
-		var vc3Seat: Vector3 = nodShip.arrSeats[objRider.intSeat]
-		var vc3From: Vector3 = nodShip.to_local(arrAll[intI].global_position)
+	_add_riders()
+	for intI: int in range(arrRiders.size()):
+		var objRider: Rider = arrRiders[intI]
+		var vc3Seat: Vector3 = _seat_at(objRider)
+		var vc3From: Vector3 = nodShip.to_local(objRider.nodWho.global_position)
 		if vc3From.length() > 7.0 or signf(vc3From.x) != signf(vc3Seat.x):
 			vc3From = Vector3(signf(vc3Seat.x) * 3.0, 0.05, vc3Seat.z * 1.6)
 		_hop(objRider, vc3From, vc3Seat, float(intI) * FLT_HOP_NEXT)
-		arrRiders.append(objRider)
-		_seat(objRider.nodWho, true)
 
 
 func _seat(nodWho: WalkController, bolSits: bool) -> void:
@@ -248,21 +566,26 @@ func _seat(nodWho: WalkController, bolSits: bool) -> void:
 	nodWho.fltSpeed = 0.0
 	if nodWho == nodPlayer.nodWalker:
 		nodPlayer.bolSeated = bolSits
+		nodPlayer.vc3EyeAt = Vector3.INF
 		nodPlayer.nodBody.fltHarder = FLT_HARDER if bolSits else 0.0
+		nodPlayer.nodBody.fltLeast = FLT_LEAST if bolSits else 0.0
 		nodWho.set_physics_process(not bolSits)
 	else:
 		var nodMate: TeamMate = nodWho as TeamMate
 		nodMate.bolSeated = bolSits
 		nodMate.nodBody.fltHarder = FLT_HARDER if bolSits else 0.0
+		nodMate.nodBody.fltLeast = FLT_LEAST if bolSits else 0.0
 		nodMate.forget_way()
 		nodMate.drop_cover()
 	nodSquad.bolSeated = bolSits
 
 
 func _place_riders(fltDelta: float) -> void:
+	nodPlayer.bolMans = is_flying_you()
+	nodPlayer.nodRifle.bolMounted = is_gunner()
 	for intI: int in range(arrRiders.size() - 1, -1, -1):
 		var objRider: Rider = arrRiders[intI]
-		var vc3Seat: Vector3 = nodShip.arrSeats[objRider.intSeat]
+		var vc3Seat: Vector3 = _seat_at(objRider)
 		var fltSeatYaw: float = nodShip.fltYaw - signf(vc3Seat.x) * PI * 0.5
 		var vc3At: Vector3 = vc3Seat
 		var bolOff: bool = false
@@ -298,20 +621,24 @@ func _shove(fltDelta: float) -> void:
 # ---------------------------------------------------------------- the way
 
 func _make_ship() -> void:
-	arrRing.clear()
-	bolRing = false
 	fltSince = 0.0
-	var vc3Start: Vector3 = _find_way()
+	var arrWay: Array[Vector3] = _find_way()
+	var vc3Start: Vector3 = arrWay[0]
 	nodShip = SCN_SHIP.instantiate() as HelicopterController
 	nodShip.name = "Gunship"
 	nodShip.bolStartFlying = true
 	nodShip.bolPlayerControlled = false
+	nodShip.bolAutopilotOnly = bolLocked
 	nodShip.fltApproachHeight = 9.0
 	nodShip.position = vc3Start
-	var vc3To: Vector3 = arrRing[0] - vc3Start
+	var vc3To: Vector3 = arrWay[1] - vc3Start
 	nodShip.rotation.y = atan2(-vc3To.x, -vc3To.z)
 	add_child(nodShip)
 	nodShip.reset_physics_interpolation()
+	nodShip.set_landmark(_middle(), fltRing, fltRingHigh)
+	nodShip.round_fired.connect(_on_round_fired)
+	nodShip.destroyed.connect(_on_destroyed)
+	nodShip.crashed.connect(func() -> void: lost.emit())
 	fltDrawnYaw = nodShip.rotation.y
 	var nodLamp: OmniLight3D = OmniLight3D.new()
 	nodLamp.position = Vector3(0.0, 2.2, 0.0)
@@ -330,38 +657,29 @@ func _make_ship() -> void:
 	nodRotor.position = Vector3(0.0, 3.0, 0.0)
 	nodShip.add_child(nodRotor)
 	nodRotor.play()
-	nodShip.fly_along([arrRing[0], arrRing[-1]] as Array[Vector3] if arrRing.size() > 1 else arrRing.duplicate() as Array[Vector3], FLT_FAST)
+	enmStep = Step.TO_RING
+	nodShip.fly_to(arrWay[1], FLT_FAST)
 
 
-## Where it starts; arrRing becomes where it goes from there, along the roof's edge with the right door inwards. The longest way round that has
-## nothing in it, from a direction that has nothing in it either; straight over the roof from high up if there is none.
-func _find_way() -> Vector3:
-	var vc3Middle: Vector3 = nodTower.global_position + Vector3.UP * (nodTower.objPlan.top() + FLT_RING_HIGH)
-	var vc3Over: Vector3 = nodTower.pad().origin + Vector3.UP * 14.0
+func _on_destroyed(_nodSource: Node) -> void:
+	bolCrashing = true
+	enmStep = Step.NONE
+	note("You are going down")
+
+
+## Where it starts, and where it meets its circle from there with nothing in between.
+func _find_way() -> Array[Vector3]:
 	var fltFirst: float = randf() * TAU
-	for intSteps: int in ARR_RING_STEPS:
+	for fltHigh: float in ARR_HIGH:
 		for intWay: int in range(INT_WAYS):
 			var fltAt: float = fltFirst + TAU * float(intWay) / float(INT_WAYS)
-			var arrTry: Array[Vector3] = []
-			for intI: int in range(intSteps + 1):
-				# Clockwise from above, so the middle is on the right.
-				arrTry.append(vc3Middle + Vector3.RIGHT.rotated(Vector3.UP, fltAt - float(intI) * FLT_RING_STEP) * FLT_RING)
-			if intSteps == 0:
-				arrTry[0].y = vc3Over.y + 4.0
-			var bolFree: bool = is_clear(arrTry[-1], vc3Over)
-			for intI: int in range(intSteps):
-				bolFree = bolFree and is_clear(arrTry[intI], arrTry[intI + 1])
-			if not bolFree:
-				continue
-			# In from outside, already more or less along the edge.
-			var vc3Out: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, fltAt + 0.9)
-			for fltHigh: float in ARR_HIGH:
-				var vc3Start: Vector3 = arrTry[0] + vc3Out * FLT_FAR + Vector3.UP * fltHigh
-				if is_clear(vc3Start, arrTry[0]):
-					arrRing = arrTry
-					return vc3Start
-	arrRing = [vc3Over + Vector3.UP * 6.0]
-	return vc3Over + Vector3.RIGHT.rotated(Vector3.UP, fltFirst) * 60.0 + Vector3.UP * 160.0
+			# In from outside, already more or less along it, the middle on the right.
+			var vc3Meet: Vector3 = _on_ring(fltAt)
+			var vc3Start: Vector3 = vc3Meet + Vector3.RIGHT.rotated(Vector3.UP, fltAt + 0.9) * FLT_FAR + Vector3.UP * fltHigh
+			if is_clear(vc3Start, vc3Meet):
+				return [vc3Start, vc3Meet]
+	var vc3Anyhow: Vector3 = _on_ring(fltFirst)
+	return [vc3Anyhow + Vector3.UP * 160.0, vc3Anyhow]
 
 
 func is_clear(vc3From: Vector3, vc3To: Vector3) -> bool:

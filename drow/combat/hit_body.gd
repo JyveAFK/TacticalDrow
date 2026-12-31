@@ -26,6 +26,8 @@ var bolDown: bool = false
 var bolAbsent: bool = false
 ## Shots at them go this much wider, degrees (in the gunship).
 var fltHarder: float = 0.0
+## They keep at least this much (in the gunship).
+var fltLeast: float = 0.0
 var fltSinceHurt: float = 100.0
 ## How far somebody is with getting them up, 0 to 1.
 var fltHelped: float = 0.0
@@ -82,6 +84,7 @@ func take_hit(objHit: ShotHit) -> void:
 	if bolDown:
 		return
 	fltHealth -= objHit.fltDamage * (objHit.fltHeadTimes if objHit.intShape == INT_HEAD else 1.0)
+	fltHealth = maxf(fltHealth, fltLeast)
 	fltSinceHurt = 0.0
 	if fltHealth > 0.0:
 		objHit.enmResult = ShotHit.Result.HURT

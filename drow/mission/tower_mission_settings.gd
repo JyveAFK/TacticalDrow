@@ -18,3 +18,5 @@ extends Resource
 @export var fltBleeds: float = 25.0
 ## Seconds in the air, on the way out, until it is over.
 @export var fltLeaves: float = 5.0
+## Only the autopilot flies the gunship: you can't take the pilot's seat.
+@export var bolAutopilotOnly: bool = false

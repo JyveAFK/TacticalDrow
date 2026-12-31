@@ -23,10 +23,17 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   Run in Godot 4.8 in the cloud with a scripted player: one whole mission won in about 3 minutes, three more from the lowest floor out to the end, others
   part of the way; losing, starting over (in the air too) and the floating origin moving. Looked at in pictures. Not tested: how hard it is for a
   person, the frame rate on a real machine, a gamepad, how it sounds, the orders in a real fight. The people, gunship, floors and sounds are placeholders.
+- **The gunship, yours to fly** (2026-12-31): you arrive at the gun in its door while it circles the roof, or take the pilot's seat and fly. It lands by itself
+  once the roof is clear, or when told; then it circles out of the guards' sight until you call it, or until you have the data and are back on the roof.
+  Getting in before that is another round, not the end. `bolAutopilotOnly` in `mission/mission.tres` keeps you out of the pilot's seat.
+  Run in Godot 4.8 in the cloud with a scripted player: clearing the roof from the gun, landing by itself, when told and by hand, calling it and sending it
+  off, another round, crashing, flying too far out, starting over from each seat, a whole mission won. Looked at in pictures. Not tested: how it feels to
+  fly, a gamepad, the frame rate on a real machine.
 - Next: 5 more kinds of mission and the way in and out made richer, 6 a city that reacts, 7 breadth.
 
 Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run, Space jump, C crouch (Ctrl while held), E the computer or a manhole,
-1 2 3 the team: follow, hold where you look, attack where you look, T subway train, Esc menu, F3 frame rate, F4 where bots can walk, F fly over the city and back.
+1 2 3 the team: follow, hold where you look, attack where you look, H call the gunship or send it off, T subway train, Esc menu, F3 frame rate, F4 where bots can walk, F fly over the city and back.
+In the gunship: P the gun or the pilot's seat, G the other door, L land on the roof. Flying: W S A D, Q E sideways, Space up, C down, mouse to look, V view.
 Puddles and reflections: Esc, Options.
 
 ## What is where
@@ -39,7 +46,8 @@ Puddles and reflections: Esc, Options.
   Tower stands on it.
 - `mission/mission.tres` (`TowerMissionSettings`): **how hard the mission is**: floors, guards on each, how long you may be down.
   `mission/tower_mission.gd` (`TowerMission`): the mission: puts the guards there, says what to do next, won or lost.
-  `mission/gunship_ride.gd` (`GunshipRide`): the way in and out: a way with nothing in it, the seats, getting off and on.
+  `mission/gunship_ride.gd` (`GunshipRide`): the gunship in the mission: ways and circles with nothing in them, the seats and your view from them, when it
+  lands, waits, comes and goes. `gunship/door_gun.tres`: what the door gun's bullets do.
 - `tower/tower_plan.gd` (`TowerPlan`): what each floor is made of, from a number; plain boxes. `tower/tower.gd` (`Tower`): those boxes built, lit, solid and
   walkable. `tower/tower_lift.gd` (`TowerLift`). BubbleCity's buildings are empty shells, so the floors are ours.
 - `player/drow_player.gd` (`DrowPlayer`): you. A `CityPlayer` on foot with the view at the eyes; walking itself is `game/player/walk_controller.gd`.
@@ -60,7 +68,7 @@ Puddles and reflections: Esc, Options.
 - `squad/squad.gd` (`Squad`): the team: the orders, where each should be, who has to be fetched, who gets whom up.
   `squad/team_mate.gd` (`TeamMate`): one of them, a `Fighter`.
 - `gunship/gunship.tscn` (+ `helicopter_controller.gd`, `HelicopterController`): the helicopter for the drop and the pick-up. It flies
-  itself: `fly_along()`, `land_at()`, `hold_at()`, `circle()`; passengers go at `seat_transform(i)`; each side door has a gun. Solid only while it stands.
+  itself: `fly_along()`, `land_at()`, `hold_at()`, `circle()`; or you do: `sit()`, `read_stick()`, `bolAutopilotOnly`; passengers go at `seat_transform(i)`; each side door has a gun. Solid only while it stands.
   The model is a placeholder. The script is the same file as in JyveAFK/VehicleControllers: make any fix in both.
 - `test/range.tscn` (+ `range.gd`, `range_player.gd`): the test range. Open it and press F6; it loads at once, without the city.
 - `sound/`: placeholder sounds, made by `tools/make_sounds.py`.

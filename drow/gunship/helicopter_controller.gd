@@ -1,11 +1,13 @@
 class_name HelicopterController
 extends Node3D
-## A transport helicopter with a pilot of its own: tell it where to go and it flies there, holds, circles a
-## point with a side door facing in, or lands and lifts off again. It banks into turns, leans into speeding
-## up, carries passengers in seats, and has a machine gun in each side door that a player (or your code) can
-## work. Hurt badly it smokes; shot down it spins, falls and crashes.
-## Flown by hand, not by the physics engine: its place eases towards where it wants to be.
-## You don't fly it with a stick: it is the gunship from JyveAFK/militarymissions made to stand alone.
+## A transport helicopter to fly yourself or leave to its autopilot. The pilot's seat: fly it by hand, land and
+## lift off. The gunner's seat: the autopilot circles the landmark with your door facing in, and you work the
+## machine gun. By code: tell the autopilot where to go and it flies there, holds, circles, or lands and lifts
+## off again. It banks into turns, leans into speeding up and carries passengers in seats. Hurt badly it smokes;
+## shot down it spins, falls and crashes.
+## Moved by code, not by the physics engine: its place eases towards where it wants to be. By hand it stops at
+## walls, rotor included, and hard knocks hurt it; the autopilot goes where it is told. It started as the
+## gunship of JyveAFK/militarymissions.
 ##
 ## Drop it in:
 ##   1. Make a HelicopterController node. Its origin is the ground under the middle of the cabin, and it
@@ -23,7 +25,7 @@ extends Node3D
 ##      twelve seconds of firing. Rounds hit on intShotMask and call take_damage(amount, position, direction,
 ##      source) on the collider or its first parent with that method. For your own bullets turn bolOwnRounds
 ##      off and use the signal round_fired.
-##      With bolPlayerControlled you are the gunner: it makes the view from the door and reads the keys below.
+##      With bolPlayerControlled you sit in it: it makes the view and reads the keys below.
 ##   6. Hits on it: its hull is a body on intHullLayer (0: nothing can touch it), open at the doors, which
 ##      passes on take_damage() and take_blast(). With bolHullOnlyLanded it is there only on the ground, so
 ##      it can't push passengers about in the air.
@@ -32,19 +34,33 @@ extends Node3D
 ##      Blades_Back, turned about their own Y and X.
 ##   8. In a world with a floating origin, connect shift(): it moves this node too.
 ##
-## Keys (the default actions, with bolPlayerControlled):
-##   Mouse        aim the door gun
-##   Left mouse   fire
+##   9. Flying by hand: sit(Seat.PILOT) or take_controls(), then set vc3Stick and fltStickTurn each tick (with
+##      bolPlayerControlled the keys do). sit(Seat.GUNNER) or release_controls() gives it back to the autopilot,
+##      which circles the landmark: set_landmark(), or the last circle(), or else the spot right below. Any
+##      order takes the controls from the pilot; moving the stick takes them back. bolAutopilotOnly locks them:
+##      nobody can take over. Near the ground it slows its sink by itself; it stands once it is slow and low.
+##
+## Keys (the default actions, with bolPlayerControlled; left and right stick and the triggers on a pad):
+##   P            the pilot's seat or the gunner's
+##   L, O, F      the autopilot: land, circle, fly to, where you are looking
+## In the pilot's seat:
+##   W / S        forward / back              A / D        turn
+##   Q / E        sideways                    Space / C    up / down
+##   Mouse        look round                  V            from behind or from the cockpit
+## In the gunner's seat:
+##   Mouse        aim                         Left mouse   fire
 ##   G            across to the other door
-##   O            circle where you are looking
-##   L            land where you are looking
-##   F            fly to above where you are looking
 
 signal lifted_off
 signal touched_down
 ## fly_to(), fly_along() or hold_at() has got there.
 signal arrived
 signal side_changed(strSide: String)
+signal seat_changed(enmSeat: Seat)
+## By hand (true) or by the autopilot.
+signal controls_changed(bolByHand: bool)
+## Flown by hand into something, or down too hard: how fast, m/s.
+signal bumped(fltSpeed: float)
 signal round_fired(vc3Muzzle: Vector3, vc3Way: Vector3)
 signal damaged(fltAmount: float, nodSource: Node)
 ## Shot down: it starts to fall.
@@ -52,13 +68,41 @@ signal destroyed(nodSource: Node)
 ## It has hit the ground after being shot down.
 signal crashed
 
-enum Mode { LANDED, HOLD, GOTO, CIRCLE, LAND, FALLING, CRASHED }
+enum Mode { LANDED, HOLD, GOTO, CIRCLE, LAND, FALLING, CRASHED, MANUAL }
+enum Seat { GUNNER, PILOT }
 
 const DIC_DEFAULT_KEYS: Dictionary[String, Key] = {
 	"helicopter_swap_side": KEY_G,
 	"helicopter_circle": KEY_O,
 	"helicopter_land": KEY_L,
 	"helicopter_fly": KEY_F,
+	"helicopter_seat": KEY_P,
+	"helicopter_view": KEY_V,
+	"helicopter_forward": KEY_W,
+	"helicopter_back": KEY_S,
+	"helicopter_turn_left": KEY_A,
+	"helicopter_turn_right": KEY_D,
+	"helicopter_side_left": KEY_Q,
+	"helicopter_side_right": KEY_E,
+	"helicopter_up": KEY_SPACE,
+	"helicopter_down": KEY_C,
+}
+const DIC_DEFAULT_PAD_BUTTONS: Dictionary[String, JoyButton] = {
+	"helicopter_seat": JOY_BUTTON_Y,
+	"helicopter_swap_side": JOY_BUTTON_LEFT_SHOULDER,
+	"helicopter_land": JOY_BUTTON_A,
+	"helicopter_view": JOY_BUTTON_RIGHT_STICK,
+}
+## The axis and which way along it.
+const DIC_DEFAULT_PAD_AXES: Dictionary[String, Vector2i] = {
+	"helicopter_forward": Vector2i(JOY_AXIS_LEFT_Y, -1),
+	"helicopter_back": Vector2i(JOY_AXIS_LEFT_Y, 1),
+	"helicopter_side_left": Vector2i(JOY_AXIS_LEFT_X, -1),
+	"helicopter_side_right": Vector2i(JOY_AXIS_LEFT_X, 1),
+	"helicopter_turn_left": Vector2i(JOY_AXIS_RIGHT_X, -1),
+	"helicopter_turn_right": Vector2i(JOY_AXIS_RIGHT_X, 1),
+	"helicopter_up": Vector2i(JOY_AXIS_TRIGGER_RIGHT, 1),
+	"helicopter_down": Vector2i(JOY_AXIS_TRIGGER_LEFT, 1),
 }
 const STR_FIRE: String = "helicopter_fire"
 const FLT_GRAVITY: float = 9.8
@@ -69,6 +113,12 @@ const FLT_OVER_PAD: float = 1.5
 ## Slowest sink on the way down, so the last bit doesn't take forever.
 const FLT_LAST_SINK: float = 0.5
 const FLT_LOOK_FAR: float = 1500.0
+## By hand: it stands once it is this near the ground, metres, and slower than this over it and downwards, m/s.
+const FLT_STANDS: float = 0.05
+const FLT_STANDS_SPEED: float = 5.0
+## The rotor: how far it reaches, and how high it is.
+const FLT_ROTOR: float = 7.1
+const FLT_ROTOR_HIGH: float = 3.8
 const FLT_CABIN_FLOOR: float = 0.6
 
 @export_group("Flying")
@@ -82,6 +132,26 @@ const FLT_CABIN_FLOOR: float = 0.6
 ## Fastest climb and sink on a landing, m/s.
 @export var fltLandingSink: float = 6.0
 @export var bolStartFlying: bool = false
+
+@export_group("By hand")
+## Only the autopilot flies it: the pilot's seat can't be taken.
+@export var bolAutopilotOnly: bool = false:
+	set(bolNew):
+		bolAutopilotOnly = bolNew
+		if bolNew and is_node_ready():
+			sit(Seat.GUNNER)
+## Fastest forward, sideways (and back), and up and down, m/s.
+@export var fltHandSpeed: float = 42.0
+@export var fltHandSide: float = 14.0
+@export var fltHandClimb: float = 10.0
+@export var fltHandTurnDeg: float = 75.0
+## What it stops at.
+@export_flags_3d_physics var intObstacleMask: int = 1
+## Knocks slower than this do nothing, m/s; each m/s more costs this much health.
+@export var fltSafeKnock: float = 4.0
+@export var fltKnockDamage: float = 70.0
+## The view from behind: how far back, and how high over its middle, metres.
+@export var vc2ChaseAt: Vector2 = Vector2(19.0, 3.5)
 
 @export_group("Ground")
 ## Physics layers the ground rays hit (0: use cbGroundHeight only).
@@ -116,13 +186,16 @@ const FLT_CABIN_FLOOR: float = 0.6
 @export var bolHullOnlyLanded: bool = false
 
 @export_group("Player")
-## You are the door gunner: makes the view from the door and reads the keys.
+## You sit in it: makes the view and reads the keys.
 @export var bolPlayerControlled: bool = true
 ## Read the keys and mouse (off e.g. while a menu is open).
 @export var bolInputEnabled: bool = true
 ## Mouse look speed, radians a pixel.
 @export var fltMouseSensitivity: float = 0.0025
 @export var fltViewFov: float = 75.0
+
+## Where you start.
+@export var enmStartSeat: Seat = Seat.GUNNER
 
 @export_group("Model")
 @export var bolMakeModel: bool = true
@@ -136,6 +209,8 @@ const FLT_CABIN_FLOOR: float = 0.6
 @export var arrSeats: Array[Vector3] = [Vector3(0.8, 0.6, -1.15), Vector3(-0.8, 0.6, -1.15), Vector3(0.8, 0.6, 1.15), Vector3(-0.8, 0.6, 1.15)]
 ## The right door gun's pivot; the left one mirrors it.
 @export var vc3GunAt: Vector3 = Vector3(1.2, 1.45, 0.0)
+## The pilot's eye, in front of the placeholder's glass.
+@export var vc3CockpitAt: Vector3 = Vector3(0.0, 1.95, -3.65)
 @export_group("")
 
 ## func(x: float, z: float) -> float: the ground height, for ground without collision.
@@ -154,6 +229,12 @@ var fltHealth: float = 0.0
 var bolInvulnerable: bool = false
 ## Which door's gun is manned, "right" or "left"; circle() turns this side inwards.
 var strSide: String = "right"
+## By hand: right, up and forward, each -1 to 1; and the turn, to the left, -1 to 1.
+var vc3Stick: Vector3 = Vector3.ZERO
+var fltStickTurn: float = 0.0
+var enmSeat: Seat = Seat.GUNNER
+## The pilot sees it from behind (or from the cockpit).
+var bolChaseView: bool = true
 var bolTrigger: bool = false
 var bolFiring: bool = false
 var bolOverheated: bool = false
@@ -174,6 +255,13 @@ var _fltSpin: float = 0.0
 var _fltHeld: float = 0.0
 var _fltNextRound: float = 0.0
 var _vc2Look: Vector2 = Vector2(0.0, -0.35)
+## The pilot's look round, away from straight ahead, and how long since the mouse moved.
+var _vc2Round: Vector2 = Vector2.ZERO
+var _fltStill: float = 0.0
+var _vc3Landmark: Vector3 = Vector3.INF
+var _fltTurning: float = 0.0
+var _fltNoKnock: float = 0.0
+var _nodFeeler: AnimatableBody3D
 var _dicGuns: Dictionary[String, Node3D] = {}
 var _nodMainBlades: Node3D
 var _nodTailBlades: Node3D
@@ -195,6 +283,7 @@ class Hull:
 
 func _ready() -> void:
 	fltHealth = fltMaxHealth
+	enmSeat = Seat.GUNNER if bolAutopilotOnly else enmStartSeat
 	fltYaw = global_rotation.y
 	_vc3Point = global_position
 	if bolStartFlying:
@@ -206,6 +295,7 @@ func _ready() -> void:
 	_make_smoke()
 	if intHullLayer != 0:
 		_make_hull()
+	_make_feeler()
 	if bolPlayerControlled:
 		ensure_actions()
 		nodCamera = Camera3D.new()
@@ -229,6 +319,15 @@ static func ensure_actions() -> void:
 		var evKey: InputEventKey = InputEventKey.new()
 		evKey.physical_keycode = DIC_DEFAULT_KEYS[strAction]
 		InputMap.action_add_event(strAction, evKey)
+		if DIC_DEFAULT_PAD_BUTTONS.has(strAction):
+			var evPad: InputEventJoypadButton = InputEventJoypadButton.new()
+			evPad.button_index = DIC_DEFAULT_PAD_BUTTONS[strAction]
+			InputMap.action_add_event(strAction, evPad)
+		if DIC_DEFAULT_PAD_AXES.has(strAction):
+			var evAxis: InputEventJoypadMotion = InputEventJoypadMotion.new()
+			evAxis.axis = DIC_DEFAULT_PAD_AXES[strAction].x as JoyAxis
+			evAxis.axis_value = float(DIC_DEFAULT_PAD_AXES[strAction].y)
+			InputMap.action_add_event(strAction, evAxis)
 	if not InputMap.has_action(STR_FIRE):
 		InputMap.add_action(STR_FIRE)
 		var evButton: InputEventMouseButton = InputEventMouseButton.new()
@@ -261,9 +360,15 @@ func hold_at(vc3Point: Vector3) -> void:
 ## Round and round vc3Centre, fltHeight above it, with the manned door facing in.
 func circle(vc3Centre: Vector3, fltRadius: float = 120.0, fltHeight: float = 45.0, fltSpeed: float = 15.0) -> void:
 	if _order(Mode.CIRCLE, vc3Centre):
-		_fltRadius = fltRadius
-		_fltHeight = fltHeight
+		set_landmark(vc3Centre, fltRadius, fltHeight)
 		_fltSpeed = fltSpeed
+
+
+## What it circles when nobody flies it by hand.
+func set_landmark(vc3Centre: Vector3, fltRadius: float = 120.0, fltHeight: float = 45.0) -> void:
+	_vc3Landmark = vc3Centre
+	_fltRadius = fltRadius
+	_fltHeight = fltHeight
 
 
 ## Lands on vc3Pad: signal touched_down. fltPadYaw is the way it faces there (radians about Y); left out, it lands as it came.
@@ -296,6 +401,8 @@ func place(trnAt: Transform3D, bolFlying: bool) -> void:
 func shift(vc3Offset: Vector3) -> void:
 	global_position -= vc3Offset
 	_vc3Point -= vc3Offset
+	if _vc3Landmark != Vector3.INF:
+		_vc3Landmark -= vc3Offset
 	for intI: int in range(_arrNext.size()):
 		_arrNext[intI] -= vc3Offset
 	reset_physics_interpolation()
@@ -311,6 +418,10 @@ func is_down() -> bool:
 	return enmMode == Mode.FALLING or enmMode == Mode.CRASHED
 
 
+func is_by_hand() -> bool:
+	return enmMode == Mode.MANUAL
+
+
 func forward() -> Vector3:
 	return Basis(Vector3.UP, fltYaw) * Vector3.FORWARD
 
@@ -319,6 +430,7 @@ func _order(enmNew: Mode, vc3Point: Vector3) -> bool:
 	if is_down():
 		return false
 	var bolStood: bool = enmMode == Mode.LANDED
+	var bolByHand: bool = enmMode == Mode.MANUAL
 	enmMode = enmNew
 	_vc3Point = vc3Point
 	_arrNext.clear()
@@ -326,7 +438,57 @@ func _order(enmNew: Mode, vc3Point: Vector3) -> bool:
 	if bolStood:
 		_set_hull()
 		lifted_off.emit()
+	if bolByHand:
+		controls_changed.emit(false)
 	return true
+
+
+# ---------------------------------------------------------------- seats and controls
+
+## Into the pilot's or the gunner's seat. False if that can't be: down, or bolAutopilotOnly.
+func sit(enmNew: Seat) -> bool:
+	if enmNew == enmSeat:
+		return true
+	if enmNew == Seat.PILOT and (bolAutopilotOnly or is_down()):
+		return false
+	enmSeat = enmNew
+	bolTrigger = false
+	_vc2Round = Vector2.ZERO
+	_vc2Look = Vector2(0.0, -0.35)
+	if enmNew == Seat.PILOT:
+		take_controls()
+	else:
+		release_controls()
+	seat_changed.emit(enmSeat)
+	return true
+
+
+## From now on vc3Stick and fltStickTurn fly it. Standing, it stays until the stick says up. False if that can't be.
+func take_controls() -> bool:
+	if bolAutopilotOnly or is_down():
+		return false
+	vc3Stick = Vector3.ZERO
+	fltStickTurn = 0.0
+	_fltTurning = 0.0
+	if enmMode != Mode.LANDED and enmMode != Mode.MANUAL:
+		enmMode = Mode.MANUAL
+		_arrNext.clear()
+		controls_changed.emit(true)
+	return true
+
+
+## Back to the autopilot: round the landmark, or the spot right below. Standing, it stays.
+func release_controls() -> void:
+	if enmMode != Mode.MANUAL:
+		return
+	if _vc3Landmark == Vector3.INF:
+		circle(global_position + Vector3.DOWN * 45.0, 60.0)
+	else:
+		circle(_vc3Landmark, _fltRadius, _fltHeight)
+
+
+func _wants_to_fly() -> bool:
+	return vc3Stick.length() > 0.15 or absf(fltStickTurn) > 0.15
 
 
 # ---------------------------------------------------------------- passengers
@@ -351,14 +513,109 @@ func _physics_process(fltDelta: float) -> void:
 	if enmMode == Mode.FALLING:
 		_fall(fltDelta)
 		return
+	if bolPlayerControlled:
+		_read_keys()
+	if enmSeat == Seat.PILOT:
+		if enmMode == Mode.LANDED:
+			if vc3Stick.y > 0.15 and not bolAutopilotOnly:
+				enmMode = Mode.MANUAL
+				_fltTurning = 0.0
+				_set_hull()
+				lifted_off.emit()
+				controls_changed.emit(true)
+		elif enmMode != Mode.MANUAL and _wants_to_fly():
+			# The stick takes over from the autopilot.
+			var vc3Held: Vector3 = vc3Stick
+			var fltHeldTurn: float = fltStickTurn
+			if take_controls():
+				vc3Stick = vc3Held
+				fltStickTurn = fltHeldTurn
 	if enmMode == Mode.LANDED:
 		vc3Velocity = Vector3.ZERO
+	elif enmMode == Mode.MANUAL:
+		_fly_by_hand(fltDelta)
 	else:
 		_fly(fltDelta)
-	if bolPlayerControlled:
-		bolTrigger = bolInputEnabled and Input.is_action_pressed(STR_FIRE)
-		aim_at(_look_point())
 	_work_gun(fltDelta)
+
+
+func _read_keys() -> void:
+	var bolReads: bool = bolInputEnabled
+	if enmSeat == Seat.GUNNER:
+		bolTrigger = bolReads and Input.is_action_pressed(STR_FIRE)
+		aim_at(_look_point())
+		return
+	bolTrigger = false
+	read_stick(bolReads)
+
+
+## Sets the stick from the helicopter_* actions, or to the middle.
+func read_stick(bolReads: bool = true) -> void:
+	if not bolReads:
+		vc3Stick = Vector3.ZERO
+		fltStickTurn = 0.0
+		return
+	vc3Stick = Vector3(Input.get_axis("helicopter_side_left", "helicopter_side_right"), Input.get_axis("helicopter_down", "helicopter_up"),
+		Input.get_axis("helicopter_back", "helicopter_forward"))
+	fltStickTurn = Input.get_axis("helicopter_turn_right", "helicopter_turn_left")
+
+
+func _fly_by_hand(fltDelta: float) -> void:
+	_fltNoKnock = maxf(_fltNoKnock - fltDelta, 0.0)
+	_fltTurning = lerpf(_fltTurning, clampf(fltStickTurn, -1.0, 1.0) * deg_to_rad(fltHandTurnDeg), minf(fltDelta * 5.0, 1.0))
+	fltYaw = wrapf(fltYaw + _fltTurning * fltDelta, -PI, PI)
+	var vc3Hold: Vector3 = vc3Stick.clamp(-Vector3.ONE, Vector3.ONE)
+	var basLevel: Basis = Basis(Vector3.UP, fltYaw)
+	var vc3Want: Vector3 = basLevel * Vector3(vc3Hold.x * fltHandSide, 0.0, -vc3Hold.z * (fltHandSpeed if vc3Hold.z > 0.0 else fltHandSide))
+	vc3Want.y = vc3Hold.y * fltHandClimb
+	var fltFloor: float = _ground_under(global_position, 20.0)
+	# Slower and slower towards the ground, as a pilot does.
+	vc3Want.y = maxf(vc3Want.y, -maxf((global_position.y - fltFloor) * 0.8, 1.2))
+	var vc3Push: Vector3 = vc3Want - vc3Velocity
+	vc3Velocity = vc3Velocity.move_toward(vc3Want, fltAcceleration * 1.6 * fltDelta)
+	_tilt(_fltTurning, vc3Push, fltDelta)
+	var vc3Pos: Vector3 = _slide(global_position, fltDelta)
+	fltFloor = _ground_under(vc3Pos, 20.0)
+	if vc3Pos.y <= fltFloor + FLT_STANDS and vc3Velocity.y <= 0.0:
+		var fltAcross: float = Vector2(vc3Velocity.x, vc3Velocity.z).length()
+		if fltAcross < FLT_STANDS_SPEED and -vc3Velocity.y < FLT_STANDS_SPEED:
+			global_position = vc3Pos
+			_touch_down(fltFloor)
+			controls_changed.emit(false)
+			return
+		_knock(maxf(-vc3Velocity.y, fltAcross * 0.5))
+		if is_down():
+			return
+		vc3Pos.y = fltFloor + FLT_STANDS
+		vc3Velocity = Vector3(vc3Velocity.x * 0.7, absf(vc3Velocity.y) * 0.3 + 1.0, vc3Velocity.z * 0.7)
+	global_transform = Transform3D(basLevel * Basis(Vector3.BACK, fltBank) * Basis(Vector3.RIGHT, fltLean), vc3Pos)
+
+
+## Where this tick's flight ends: along whatever is in the way.
+func _slide(vc3From: Vector3, fltDelta: float) -> Vector3:
+	var vc3At: Vector3 = vc3From
+	var vc3Left: Vector3 = vc3Velocity * fltDelta
+	var objHit: KinematicCollision3D = KinematicCollision3D.new()
+	for intTry: int in range(4):
+		if not _nodFeeler.test_move(Transform3D(Basis(Vector3.UP, fltYaw), vc3At), vc3Left, objHit, 0.02):
+			return vc3At + vc3Left
+		vc3At += objHit.get_travel()
+		vc3Left = objHit.get_remainder()
+		var vc3Out: Vector3 = objHit.get_normal()
+		var fltInto: float = -vc3Velocity.dot(vc3Out)
+		if fltInto > 0.0:
+			_knock(fltInto)
+			vc3Velocity += vc3Out * fltInto * 1.25
+		vc3Left = vc3Left.slide(vc3Out)
+	return vc3At
+
+
+func _knock(fltHard: float) -> void:
+	if fltHard < fltSafeKnock or _fltNoKnock > 0.0:
+		return
+	_fltNoKnock = 0.4
+	bumped.emit(fltHard)
+	take_damage((fltHard - fltSafeKnock) * fltKnockDamage, global_position, vc3Velocity.normalized(), null)
 
 
 func _fly(fltDelta: float) -> void:
@@ -451,8 +708,15 @@ func _touch_down(fltAt: float) -> void:
 func _turn(vc3Face: Vector3, vc3Push: Vector3, fltDelta: float) -> void:
 	var fltOld: float = fltYaw
 	fltYaw = rotate_toward(fltYaw, atan2(-vc3Face.x, -vc3Face.z), deg_to_rad(fltTurnRateDeg) * fltDelta)
-	var fltRate: float = angle_difference(fltOld, fltYaw) / fltDelta
+	_tilt(angle_difference(fltOld, fltYaw) / fltDelta, vc3Push, fltDelta)
+
+
+## Leans it: into a turn (fltRate, radians a second to the left), and the way it speeds up and flies.
+func _tilt(fltRate: float, vc3Push: Vector3, fltDelta: float) -> void:
 	var fltWantBank: float = clampf(fltRate * vc3Velocity.length() * 0.03, -0.45, 0.45)
+	if enmMode == Mode.MANUAL:
+		var vc3Right: Vector3 = Basis(Vector3.UP, fltYaw) * Vector3.RIGHT
+		fltWantBank = clampf(fltWantBank - vc3Push.dot(vc3Right) * 0.015 - vc3Velocity.dot(vc3Right) * 0.01, -0.45, 0.45)
 	var fltWantLean: float = -clampf(vc3Push.dot(forward()) * 0.03 + vc3Velocity.dot(forward()) * 0.004, -0.25, 0.25)
 	# Level near the pad, so both skids touch at once.
 	if enmMode == Mode.LAND and _bolComingDown:
@@ -463,7 +727,7 @@ func _turn(vc3Face: Vector3, vc3Push: Vector3, fltDelta: float) -> void:
 	fltLean = lerpf(fltLean, fltWantLean, minf(fltDelta * 2.0, 1.0))
 
 
-func _ground_under(vc3At: Vector3) -> float:
+func _ground_under(vc3At: Vector3, fltDeep: float = 5.0) -> float:
 	if cbGroundHeight.is_valid():
 		return float(cbGroundHeight.call(vc3At.x, vc3At.z))
 	if intGroundMask == 0:
@@ -471,7 +735,7 @@ func _ground_under(vc3At: Vector3) -> float:
 	var arrSkip: Array[RID] = []
 	if _nodHull != null:
 		arrSkip.append(_nodHull.get_rid())
-	var prmRay: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(vc3At + Vector3.UP * 2.0, vc3At + Vector3.DOWN * 5.0, intGroundMask, arrSkip)
+	var prmRay: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(vc3At + Vector3.UP * 2.0, vc3At + Vector3.DOWN * fltDeep, intGroundMask, arrSkip)
 	var dicHit: Dictionary = get_world_3d().direct_space_state.intersect_ray(prmRay)
 	return -INF if dicHit.is_empty() else (dicHit["position"] as Vector3).y
 
@@ -558,10 +822,19 @@ func _unhandled_input(evInput: InputEvent) -> void:
 		return
 	var evMouse: InputEventMouseMotion = evInput as InputEventMouseMotion
 	if evMouse != null and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		if enmSeat == Seat.PILOT:
+			_vc2Round -= evMouse.relative * fltMouseSensitivity
+			_vc2Round = Vector2(wrapf(_vc2Round.x, -PI, PI), clampf(_vc2Round.y, -1.2, 1.0))
+			_fltStill = 0.0
+			return
 		_vc2Look -= evMouse.relative * fltMouseSensitivity
 		_vc2Look.x = clampf(_vc2Look.x, -deg_to_rad(vc3GunArcDeg.x), deg_to_rad(vc3GunArcDeg.x))
 		_vc2Look.y = clampf(_vc2Look.y, -deg_to_rad(vc3GunArcDeg.y), deg_to_rad(vc3GunArcDeg.z))
-	elif evInput.is_action_pressed("helicopter_swap_side"):
+	elif evInput.is_action_pressed("helicopter_seat"):
+		sit(Seat.GUNNER if enmSeat == Seat.PILOT else Seat.PILOT)
+	elif evInput.is_action_pressed("helicopter_view"):
+		bolChaseView = not bolChaseView
+	elif evInput.is_action_pressed("helicopter_swap_side") and enmSeat == Seat.GUNNER:
 		swap_side()
 	elif evInput.is_action_pressed("helicopter_circle"):
 		circle(_look_point())
@@ -576,17 +849,48 @@ func _process(fltDelta: float) -> void:
 		_nodMainBlades.rotate_object_local(Vector3.UP, fltDelta * 28.0 * fltRotor)
 	if _nodTailBlades != null:
 		_nodTailBlades.rotate_object_local(Vector3.RIGHT, fltDelta * 40.0 * fltRotor)
+	# Flying on, the pilot's look comes back to straight ahead once the mouse rests.
+	_fltStill += fltDelta
+	if _fltStill > 1.5 and vc3Velocity.length() > 5.0:
+		_vc2Round *= exp(-2.5 * fltDelta)
 	if nodCamera != null and not is_down():
 		_place_camera()
 
 
-## Just behind and above the gun, turning no further than it swings.
+## The pilot's eye, in the world, as drawn this frame, looking along basLook: behind it, clear of walls, or in the cockpit.
+func pilot_eye(basLook: Basis) -> Vector3:
+	var trnDrawn: Transform3D = get_global_transform_interpolated()
+	if not bolChaseView:
+		return trnDrawn * vc3CockpitAt
+	var vc3From: Vector3 = trnDrawn.origin + Vector3.UP * (2.0 + vc2ChaseAt.y)
+	var vc3To: Vector3 = vc3From + basLook.z * vc2ChaseAt.x
+	var arrSkip: Array[RID] = []
+	if _nodHull != null:
+		arrSkip.append(_nodHull.get_rid())
+	var dicHit: Dictionary = get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(vc3From, vc3To, intObstacleMask | intGroundMask, arrSkip))
+	if not dicHit.is_empty():
+		vc3To = vc3From.lerp(dicHit["position"], 0.92)
+	if cbGroundHeight.is_valid():
+		vc3To.y = maxf(vc3To.y, float(cbGroundHeight.call(vc3To.x, vc3To.z)) + 0.5)
+	return vc3To
+
+
+## The gunner's eye, in the world, as drawn this frame: just behind and above the gun.
+func gunner_eye() -> Vector3:
+	return get_global_transform_interpolated() * (_dicGuns[strSide].position + _door_basis(strSide) * Vector3(0.0, 0.42, 0.2))
+
+
+## The gunner turns no further than the gun swings.
 func _place_camera() -> void:
 	var trnDrawn: Transform3D = get_global_transform_interpolated()
-	var nodGun: Node3D = _dicGuns[strSide]
+	if enmSeat == Seat.PILOT:
+		var fltDrawnYaw: float = trnDrawn.basis.get_euler().y
+		var basLook: Basis = Basis(Vector3.UP, fltDrawnYaw + _vc2Round.x) * Basis(Vector3.RIGHT, _vc2Round.y - (0.12 if bolChaseView else 0.08))
+		nodCamera.global_transform = Transform3D(basLook, pilot_eye(basLook))
+		return
 	var basDoor: Basis = trnDrawn.basis.orthonormalized() * _door_basis(strSide)
 	nodCamera.global_transform = Transform3D(basDoor * Basis(Vector3.UP, _vc2Look.x) * Basis(Vector3.RIGHT, _vc2Look.y),
-		trnDrawn * nodGun.position + basDoor * Vector3(0.0, 0.42, 0.2))
+		gunner_eye())
 
 
 ## What the middle of the gunner's view is on.
@@ -746,6 +1050,30 @@ func _make_hull() -> void:
 		nodShape.position = arrPart[1]
 		_nodHull.add_child(nodShape)
 	_set_hull()
+
+
+## What stops it when flown by hand: never in anybody's way itself.
+func _make_feeler() -> void:
+	_nodFeeler = AnimatableBody3D.new()
+	_nodFeeler.name = "Feeler"
+	_nodFeeler.sync_to_physics = false
+	_nodFeeler.collision_layer = 0
+	_nodFeeler.collision_mask = intObstacleMask
+	add_child(_nodFeeler)
+	if _nodHull != null:
+		_nodFeeler.add_collision_exception_with(_nodHull)
+	var shpBody: BoxShape3D = BoxShape3D.new()
+	shpBody.size = Vector3(2.6, 2.4, 7.0)
+	var shpTail: BoxShape3D = BoxShape3D.new()
+	shpTail.size = Vector3(0.8, 2.4, 7.0)
+	var shpRotor: CylinderShape3D = CylinderShape3D.new()
+	shpRotor.radius = FLT_ROTOR
+	shpRotor.height = 0.4
+	for arrPart: Array in [[shpBody, Vector3(0.0, 1.8, -0.6)], [shpTail, Vector3(0.0, 2.9, 6.3)], [shpRotor, Vector3(0.0, FLT_ROTOR_HIGH, 0.0)]]:
+		var nodShape: CollisionShape3D = CollisionShape3D.new()
+		nodShape.shape = arrPart[0]
+		nodShape.position = arrPart[1]
+		_nodFeeler.add_child(nodShape)
 
 
 func _set_hull() -> void:
