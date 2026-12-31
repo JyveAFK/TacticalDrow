@@ -583,6 +583,7 @@ func _seat(nodWho: WalkController, bolSits: bool) -> void:
 func _place_riders(fltDelta: float) -> void:
 	nodPlayer.bolMans = is_flying_you()
 	nodPlayer.nodRifle.bolMounted = is_gunner()
+	nodPlayer.nodRifle.fltMountedSpread = nodShip.spread_deg() if nodShip != null else 0.0
 	for intI: int in range(arrRiders.size() - 1, -1, -1):
 		var objRider: Rider = arrRiders[intI]
 		var vc3Seat: Vector3 = _seat_at(objRider)

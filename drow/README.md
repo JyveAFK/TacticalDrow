@@ -29,12 +29,25 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   Run in Godot 4.8 in the cloud with a scripted player: clearing the roof from the gun, landing by itself, when told and by hand, calling it and sending it
   off, another round, crashing, flying too far out, starting over from each seat, a whole mission won. Looked at in pictures. Not tested: how it feels to
   fly, a gamepad, the frame rate on a real machine.
+- **Milestone 1, safety net** (2026-12-31): one command plays a whole mission and says whether all of it worked (see "Checking a change"). The door gun's heat is
+  easier to read: a bar under the crosshair, steam from the barrel, and shots that go wider as it gets hot. Played through by that check in eight different
+  towers. Not tested: how the wider shots feel, the steam at a real frame rate.
 - Next: 5 more kinds of mission and the way in and out made richer, 6 a city that reacts, 7 breadth.
 
 Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run, Space jump, C crouch (Ctrl while held), E the computer or a manhole,
 1 2 3 the team: follow (again: by twos or all close), hold where you look, attack where you look, H call the gunship or send it off, T subway train, Esc menu, F3 frame rate, F4 where bots can walk, F fly over the city and back.
 In the gunship: P the gun or the pilot's seat, G the other door, L land on the roof. Flying: W S A D, Q E sideways, Space up, C down, mouse to look, V view.
 Puddles and reflections: Esc, Options.
+
+## Checking a change
+
+```
+godot --headless --path . --fixed-fps 60 res://drow/test/check_mission.tscn
+```
+
+It takes about a minute and must end in "ALL GOOD". Run it before every pull request, with `tools/check_warnings.gd`, and with `drow/tools/check_overlaps.gd`
+after changing the Tower. `-- seed=5` plays another tower; the start of `drow/test/check_mission.gd` says what is checked. To watch it play, open the scene and
+press F6. A milestone that adds something to the mission adds its part to this check.
 
 ## What is where
 
@@ -72,13 +85,15 @@ Puddles and reflections: Esc, Options.
 - `squad/squad_pairs.gd` (`SquadPairs`): following by twos: you and a partner, and the other two, who cover while you move and then come up to you.
   How far and how long are at its top.
 - `gunship/gunship.tscn` (+ `helicopter_controller.gd`, `HelicopterController`): the helicopter for the drop and the pick-up. It flies
-  itself: `fly_along()`, `land_at()`, `hold_at()`, `circle()`; or you do: `sit()`, `read_stick()`, `bolAutopilotOnly`; passengers go at `seat_transform(i)`; each side door has a gun. Solid only while it stands.
+  itself: `fly_along()`, `land_at()`, `hold_at()`, `circle()`; or you do: `sit()`, `read_stick()`, `bolAutopilotOnly`; passengers go at `seat_transform(i)`; each side door has a gun, whose heat is `fltHeatSeconds`,
+  `fltHotFrom`, `fltHotSpreadDeg` (0: shots don't go wider) and `bolSteam`. Solid only while it stands.
   The model is a placeholder. The script is the same file as in JyveAFK/VehicleControllers: make any fix in both.
 - `test/range.tscn` (+ `range.gd`, `range_player.gd`): the test range. Open it and press F6; it loads at once, without the city.
+- `test/check_mission.tscn` (+ `check_mission.gd`): plays a whole mission by itself; see "Checking a change".
 - `sound/`: placeholder sounds, made by `tools/make_sounds.py`.
 - `tools/check_overlaps.gd`: finds faces of the Tower's boxes in the same place, which flicker. Run it after changing `tower_plan.gd`; the first lines of the
   file say how.
-- `ui/mission_view.gd` (`MissionView`): the mission on your screen: what to do, the way, health, orders, hits, the end.
+- `ui/mission_view.gd` (`MissionView`): the mission on your screen: what to do, the way, health, orders, hits, the door gun's heat, the end.
 - `ui/crosshair.gd` (as wide as the spread, and the hit mark), `ui/ammo_label.gd`, `ui/frame_label.gd` (F3), `ui/drow_cover.gd` (the loading cover without the pizza).
 
 ## City updates

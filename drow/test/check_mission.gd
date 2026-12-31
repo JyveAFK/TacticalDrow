@@ -1,0 +1,444 @@
+extends Node
+## Plays a whole mission by itself and says whether everything on the way worked. One command, about a minute:
+##   godot --headless --path . --fixed-fps 60 res://drow/test/check_mission.tscn
+## It must end in "ALL GOOD" (exit code 0). On a fresh copy of the project run godot --headless --path . --import once first.
+## After "--": seed=5 for other rooms and guards; quick for the mission alone, without the parts after it.
+## To watch it play, open the scene in the editor and press F6 (in real time then).
+##
+## The parts: the door gun's heat; the gunship lands; roof, every floor, the data, the lift, the gunship home; another go, with the floating origin
+## moved in the air; everybody down is lost; starting over in the air; nobody is put in the lift shaft. Any error Godot reports on the way counts too.
+## You can't go down here, so a run says nothing about how hard the mission is; it does print what you would have lost. Street and air traffic,
+## trains, rain and the city's sound stand still, to be quicker.
+
+const STR_WORLD: String = "res://drow/world/drow_world.tscn"
+const ARR_STILL: Array[String] = ["AirTraffic", "AirportTraffic", "Blimps", "Trains", "Sound", "SoundSpots", "SignLights", "Rain", "Traffic", "StreetThings"]
+const ARR_KEYS: Array[String] = ["move_forward", "move_back", "move_left", "move_right", "move_use", "drow_fire", "drow_aim"]
+## Longer than this for the whole check means something hangs: seconds on the clock.
+const INT_MOST_SECONDS: int = 540
+## The mission itself: seconds in the game. It takes about 200.
+const FLT_MISSION: float = 420.0
+## No nearer to where it wants to go for this long: it tries a step aside; for the second, it gives up, seconds.
+const FLT_STUCK: float = 2.0
+const FLT_GIVES_UP: float = 25.0
+## How well it shoots: off by about this much, degrees, and this long to notice somebody, ticks.
+const FLT_AIMS: float = 1.5
+const INT_NOTICES: int = 18
+
+
+## Hears every error, also those from other threads.
+class Ears:
+	extends Logger
+	var mtxHeard: Mutex = Mutex.new()
+	var dicHeard: Dictionary[String, int] = {}
+	## The check itself broke off: nothing more will come of it.
+	var bolBroken: bool = false
+
+	func _log_error(_strFunction: String, strFile: String, intLine: int, strCode: String, strWhy: String, _bolEditor: bool, intType: int,
+			_arrTraces: Array[ScriptBacktrace]) -> void:
+		if intType == ERROR_TYPE_WARNING:
+			return
+		var strHeard: String = "%s (%s:%d)" % [strWhy if strWhy != "" else strCode, strFile, intLine]
+		mtxHeard.lock()
+		dicHeard[strHeard] = int(dicHeard.get(strHeard, 0)) + 1
+		bolBroken = bolBroken or strFile.ends_with("check_mission.gd")
+		mtxHeard.unlock()
+
+
+var objEars: Ears = Ears.new()
+var nodWorld: DrowWorld
+var arrWrong: Array[String] = []
+var intSeed: int = 1
+var bolQuick: bool = false
+var intTicks: int = 0
+var bolDone: bool = false
+## You can't go down, unless a part of the check wants that.
+var bolSafe: bool = true
+var fltHurt: float = 0.0
+var fltHealthWas: float = 100.0
+# What the one who plays is at.
+var nodFoe: HitBody
+var intNotice: int = 0
+var vc2Off: Vector2 = Vector2.ZERO
+var pckWay: PackedVector3Array = []
+var intWay: int = 0
+var fltNearest: float = INF
+var vc3Goes: Vector3 = Vector3.INF
+var fltStuck: float = 0.0
+
+
+func _ready() -> void:
+	OS.add_logger(objEars)
+	for strArg: String in OS.get_cmdline_user_args():
+		if strArg.begins_with("seed="):
+			intSeed = int(strArg.trim_prefix("seed="))
+		elif strArg == "quick":
+			bolQuick = true
+	seed(intSeed)
+	_run.call_deferred()
+
+
+func _process(_fltDelta: float) -> void:
+	if objEars.bolBroken and not bolDone:
+		_wrong("The check broke off")
+		_finish()
+	elif not bolDone and Time.get_ticks_msec() > INT_MOST_SECONDS * 1000:
+		_wrong("Not done after %d seconds" % INT_MOST_SECONDS)
+		_finish()
+
+
+func _physics_process(_fltDelta: float) -> void:
+	intTicks += 1
+	if nodWorld == null or nodWorld.nodPlayer == null or nodWorld.nodPlayer.nodBody == null:
+		return
+	var nodBody: HitBody = nodWorld.nodPlayer.nodBody
+	if nodBody.fltHealth < fltHealthWas:
+		fltHurt += fltHealthWas - nodBody.fltHealth
+	if bolSafe and not nodBody.bolDown:
+		nodBody.fltHealth = nodBody.fltMost
+	fltHealthWas = nodBody.fltHealth
+
+
+# ---------------------------------------------------------------- saying so
+
+func _say(strWhat: String) -> void:
+	print("[Check] %5.1f s  %s" % [float(intTicks) / 60.0, strWhat])
+
+
+func _wrong(strWhat: String) -> void:
+	arrWrong.append(strWhat)
+	_say("WRONG: " + strWhat)
+
+
+func _expect(bolRight: bool, strWhat: String) -> bool:
+	if bolRight:
+		_say("ok     " + strWhat)
+	else:
+		_wrong(strWhat)
+	return bolRight
+
+
+func _finish() -> void:
+	if bolDone:
+		return
+	bolDone = true
+	_let_go()
+	objEars.mtxHeard.lock()
+	for strHeard: String in objEars.dicHeard:
+		arrWrong.append("Error, %d times: %s" % [objEars.dicHeard[strHeard], strHeard])
+	objEars.mtxHeard.unlock()
+	print("")
+	for strWrong: String in arrWrong:
+		print("[Check] WRONG: ", strWrong)
+	print("[Check] Seed %d, %d s on the clock. %s" % [intSeed, floori(float(Time.get_ticks_msec()) / 1000.0), "ALL GOOD" if arrWrong.is_empty() else "%d THINGS WRONG" % arrWrong.size()])
+	OS.remove_logger(objEars)
+	get_tree().quit(0 if arrWrong.is_empty() else 1)
+
+
+# ---------------------------------------------------------------- the parts
+
+func _run() -> void:
+	# The same rooms each time for a seed.
+	var resMission: TowerMissionSettings = load("res://drow/mission/mission.tres") as TowerMissionSettings
+	resMission.intSeed = intSeed
+	nodWorld = (load(STR_WORLD) as PackedScene).instantiate() as DrowWorld
+	nodWorld.resCitySettings = nodWorld.resCitySettings.duplicate() as CitySettings
+	nodWorld.resCitySettings.fltRingRadius = 420.0
+	add_child(nodWorld)
+	nodWorld.nodCover.fltMaxWait = INF # Its clock runs ahead with --fixed-fps; ours is on the wall.
+	while not nodWorld.nodCover.bolIsCleared:
+		await get_tree().process_frame
+	seed(intSeed)
+	for strStill: String in ARR_STILL:
+		nodWorld.get_node(strStill).process_mode = Node.PROCESS_MODE_DISABLED
+	_say("The city stands")
+	if not _expect(await _wait_for(TowerMission.Stage.ARRIVING, 10.0), "You sit in the gunship"):
+		_finish()
+		return
+	await _check_heat()
+	await _play()
+	if not bolQuick and nodWorld.nodMission.enmStage == TowerMission.Stage.WON:
+		await _check_again()
+		_check_spots()
+	_finish()
+
+
+func _seconds(fltLong: float) -> void:
+	for intI: int in range(ceili(fltLong * 60.0)):
+		await get_tree().physics_frame
+
+
+## False: not within fltMost seconds.
+func _wait_for(enmStage: TowerMission.Stage, fltMost: float) -> bool:
+	for intI: int in range(ceili(fltMost * 60.0)):
+		if nodWorld.nodMission != null and nodWorld.nodMission.enmStage == enmStage:
+			return true
+		await get_tree().physics_frame
+	return false
+
+
+func _tap(strKey: String) -> void:
+	for bolPressed: bool in [true, false]:
+		var evKey: InputEventAction = InputEventAction.new()
+		evKey.action = strKey
+		evKey.pressed = bolPressed
+		Input.parse_input_event(evKey)
+
+
+func _let_go() -> void:
+	for strKey: String in ARR_KEYS:
+		Input.action_release(strKey)
+
+
+## Holds the door gun's trigger, at the sky, until it overheats, and waits until it is back.
+func _check_heat() -> void:
+	var nodShip: HelicopterController = nodWorld.nodMission.nodRide.nodShip
+	var nodSteam: CPUParticles3D = nodShip._dicSteam.get(nodShip.strSide) as CPUParticles3D
+	if not _expect(nodSteam != null, "The door gun has its steam"):
+		return
+	var fltCold: float = nodShip.spread_deg()
+	var bolEarly: bool = false
+	var bolSteamed: bool = false
+	var fltWidest: float = 0.0
+	var intFrom: int = intTicks
+	Input.action_press("drow_fire")
+	while not nodShip.bolOverheated and intTicks - intFrom < 60 * 20:
+		nodWorld.nodPlayer.fltCamPitch = 0.4
+		await get_tree().physics_frame
+		if nodShip.fltHeat < nodShip.fltHotFrom - 0.05:
+			bolEarly = bolEarly or nodSteam.emitting or nodShip.spread_deg() > fltCold
+		if nodShip.fltHeat > 0.7:
+			bolSteamed = bolSteamed or nodSteam.emitting
+		fltWidest = maxf(fltWidest, nodWorld.nodPlayer.nodRifle.spread())
+	_expect(nodShip.bolOverheated, "The door gun overheats, after %.1f s" % (float(intTicks - intFrom) / 60.0))
+	_expect(bolSteamed and not bolEarly, "It steams when hot, and not before")
+	_expect(fltWidest > fltCold + nodShip.fltHotSpreadDeg * 0.9, "Its shots and the crosshair go wider: %.1f degrees cold, %.1f hot" % [fltCold, fltWidest])
+	await _seconds(0.5)
+	_expect(not nodShip.bolFiring, "Overheated, it doesn't fire")
+	intFrom = intTicks
+	while not nodShip.bolFiring and intTicks - intFrom < 60 * 10:
+		await get_tree().physics_frame
+	_expect(nodShip.bolFiring and is_equal_approx(nodShip.spread_deg(), fltCold), "It fires again %.1f s later, straight" % (float(intTicks - intFrom) / 60.0 + 0.5))
+	Input.action_release("drow_fire")
+	await _seconds(6.0)
+	_expect(not nodSteam.emitting and nodShip.fltHeat <= 0.0, "Left alone, it is cold again")
+
+
+## From the air to the end.
+func _play() -> void:
+	var nodMission: TowerMission = nodWorld.nodMission
+	var nodSquad: Squad = nodWorld.nodSquad
+	var strWas: String = ""
+	var intFloor: int = -1
+	var intFrom: int = intTicks
+	var arrDown: Array[bool] = [false, false, false]
+	var intDowns: int = 0
+	fltHurt = 0.0
+	_tap("helicopter_land")
+	while not nodMission.is_over() and float(intTicks - intFrom) < FLT_MISSION * 60.0 and fltStuck < FLT_GIVES_UP:
+		await get_tree().physics_frame
+		for intI: int in range(nodSquad.arrMates.size()):
+			var bolDown: bool = nodSquad.arrMates[intI].nodBody.bolDown
+			intDowns += int(bolDown and not arrDown[intI])
+			arrDown[intI] = bolDown
+		var strNow: String = TowerMission.Stage.keys()[nodMission.enmStage]
+		if strNow != strWas:
+			_say(strNow.capitalize())
+			strWas = strNow
+		if nodMission.enmStage == TowerMission.Stage.DOWN and nodMission.intHere > intFloor:
+			intFloor = nodMission.intHere
+			_say("On %s" % nodWorld.nodTower.name_of(intFloor))
+		_play_tick(nodMission)
+	_let_go()
+	var vc3Here: Vector3 = nodWorld.nodTower.to_local(nodWorld.nodPlayer.nodWalker.global_position)
+	_expect(fltStuck < FLT_GIVES_UP, "Never stuck for long" if fltStuck < FLT_GIVES_UP else "Stuck at %s on floor %d, on the way to %s" % [vc3Here.snappedf(0.1), nodMission.intHere, nodWorld.nodTower.to_local(vc3Goes).snappedf(0.1)])
+	_expect(intFloor == nodMission.resSettings.intFloors, "Got to the lowest floor")
+	_expect(nodMission.enmStage == TowerMission.Stage.WON, "%s, in %.0f s; %d guards down, a mate down %d times, you lost %.0f health" % ["Won" if nodMission.enmStage == TowerMission.Stage.WON else "Not won", float(intTicks - intFrom) / 60.0, nodMission.intKilled, intDowns, fltHurt])
+
+
+## Another go: moved in the air, landed, all down, lost; and again, started over in the air.
+func _check_again() -> void:
+	await _seconds(2.0)
+	await _fire_once()
+	if not _expect(await _wait_for(TowerMission.Stage.ARRIVING, 15.0), "Fire starts another go"):
+		return
+	await _seconds(4.0)
+	var nodTower: Tower = nodWorld.nodTower
+	var vc3Before: Vector3 = nodTower.to_local(nodWorld.nodMission.nodRide.nodShip.global_position)
+	nodWorld.nodOrigin._shift(400, -400)
+	await _seconds(0.05)
+	var fltJump: float = nodTower.to_local(nodWorld.nodMission.nodRide.nodShip.global_position).distance_to(vc3Before)
+	_expect(fltJump < 5.0, "The floating origin moves, and the gunship with it (%.1f m on)" % fltJump)
+	_tap("helicopter_land")
+	if not _expect(await _wait_for(TowerMission.Stage.DOWN, 60.0), "It lands"):
+		return
+	await _seconds(2.0)
+	bolSafe = false
+	for nodMate: TeamMate in nodWorld.nodSquad.arrMates:
+		_put_down(nodMate.nodBody)
+	_put_down(nodWorld.nodPlayer.nodBody)
+	_expect(await _wait_for(TowerMission.Stage.LOST, 5.0), "Everybody down is lost")
+	bolSafe = true
+	await _seconds(2.0)
+	await _fire_once()
+	_expect(await _wait_for(TowerMission.Stage.ARRIVING, 15.0), "Another go after losing")
+	await _seconds(3.0)
+	nodWorld._to_start()
+	_expect(await _wait_for(TowerMission.Stage.ARRIVING, 15.0), "Starting over in the air")
+	await _seconds(1.0)
+	var nodMission: TowerMission = nodWorld.nodMission
+	_expect(nodMission.left_on(0) == nodMission.resSettings.arrGuards[0] and nodWorld.nodSquad.arrMates.size() == Squad.INT_MATES and not nodWorld.nodDark.visible,
+			"All as at the start: %d guards, %d mates" % [nodMission.left_on(0), nodWorld.nodSquad.arrMates.size()])
+
+
+func _put_down(nodBody: HitBody) -> void:
+	nodBody.fltLeast = 0.0
+	var objHit: ShotHit = ShotHit.new()
+	objHit.fltDamage = 1000.0
+	nodBody.take_hit(objHit)
+
+
+func _fire_once() -> void:
+	Input.action_press("drow_fire")
+	await get_tree().physics_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
+	Input.action_release("drow_fire")
+
+
+## Nobody is put where the lift goes.
+func _check_spots() -> void:
+	var nodTower: Tower = nodWorld.nodTower
+	var intBad: int = 0
+	var intGood: int = 0
+	for intLevel: int in range(nodWorld.resMission.intFloors + 1):
+		for intI: int in range(500):
+			var vc3Spot: Vector3 = nodTower.random_spot(intLevel)
+			if vc3Spot == Vector3.INF:
+				continue
+			var vc3Here: Vector3 = nodTower.to_local(vc3Spot)
+			var bolInLift: bool = absf(vc3Here.x) < TowerPlan.FLT_LIFT_HALF and absf(vc3Here.z - TowerPlan.FLT_LIFT_Z) < TowerPlan.FLT_LIFT_HALF
+			intBad += int(bolInLift)
+			intGood += int(not bolInLift)
+	_expect(intBad == 0 and intGood > 1000, "Places for guards: %d good, %d in the lift shaft" % [intGood, intBad])
+
+
+# ---------------------------------------------------------------- the one who plays
+
+func _play_tick(nodMission: TowerMission) -> void:
+	var nodPlayer: DrowPlayer = nodWorld.nodPlayer
+	if nodPlayer.nodBody.bolDown or nodPlayer.bolSeated or nodMission.enmStage not in [TowerMission.Stage.DOWN, TowerMission.Stage.LIFT, TowerMission.Stage.TOP]:
+		_let_go()
+		fltStuck = 0.0
+		return
+	if _shoot(nodPlayer):
+		return
+	for strKey: String in ["drow_fire", "drow_aim"]:
+		Input.action_release(strKey)
+	var vc3To: Vector3 = _wants(nodMission)
+	var vc3Here: Vector3 = nodPlayer.nodWalker.global_position
+	if nodMission.is_at_goal() and nodMission.left_on(nodMission.intHere) == 0 and vc3Here.distance_to(vc3To) < 1.2:
+		_let_go()
+		Input.action_press("move_use")
+		fltStuck = 0.0
+		return
+	Input.action_release("move_use")
+	_walk(nodPlayer, vc3To, nodMission.enmStage == TowerMission.Stage.LIFT)
+
+
+## Turns to whoever it sees first and fires in bursts. False: nobody.
+func _shoot(nodPlayer: DrowPlayer) -> bool:
+	var vc3Eye: Vector3 = nodPlayer.nodCamera.global_position
+	if intTicks % 6 == 0:
+		var nodBest: HitBody = null
+		var fltBest: float = 45.0
+		for nodBody: HitBody in nodWorld.nodFight.foes_of(HitBody.Party.TEAM):
+			var fltFar: float = nodBody.global_position.distance_to(vc3Eye)
+			if fltFar < fltBest and absf(nodBody.global_position.y - nodPlayer.nodWalker.global_position.y) < 3.0 and nodWorld.nodFight.can_see(vc3Eye, nodBody):
+				nodBest = nodBody
+				fltBest = fltFar
+		if nodBest != nodFoe:
+			intNotice = INT_NOTICES
+		nodFoe = nodBest
+		vc2Off = Vector2(randfn(0.0, FLT_AIMS), randfn(0.0, FLT_AIMS))
+	if not is_instance_valid(nodFoe) or nodFoe.bolDown:
+		nodFoe = null
+		return false
+	_let_go_of_walking()
+	var vc3Way: Vector3 = (nodFoe.chest() if nodWorld.nodFight.is_clear(vc3Eye, nodFoe.chest()) else nodFoe.eye()) - vc3Eye
+	nodPlayer.fltCamYaw = lerp_angle(nodPlayer.fltCamYaw, atan2(-vc3Way.x, -vc3Way.z) + deg_to_rad(vc2Off.x), 0.25)
+	nodPlayer.fltCamPitch = lerpf(nodPlayer.fltCamPitch, atan2(vc3Way.y, Vector2(vc3Way.x, vc3Way.z).length()) + deg_to_rad(vc2Off.y), 0.25)
+	intNotice -= 1
+	Input.action_press("drow_aim")
+	if intNotice < 0 and intTicks % 40 < 20:
+		Input.action_press("drow_fire")
+	else:
+		Input.action_release("drow_fire")
+	return true
+
+
+func _let_go_of_walking() -> void:
+	for strKey: String in ["move_forward", "move_left", "move_right", "move_use"]:
+		Input.action_release(strKey)
+
+
+## Where to: the nearest guard left on this floor, then the stairs, the computer, the lift, the gunship.
+func _wants(nodMission: TowerMission) -> Vector3:
+	var nodTower: Tower = nodWorld.nodTower
+	var vc3Here: Vector3 = nodWorld.nodPlayer.nodWalker.global_position
+	match nodMission.enmStage:
+		TowerMission.Stage.LIFT:
+			return nodTower.nodLift.entrance()
+		TowerMission.Stage.TOP:
+			var nodRide: GunshipRide = nodMission.nodRide
+			return nodRide.nodShip.to_global(Vector3(3.0, 0.0, 0.0)) if nodRide.is_landed() else nodTower.pad().origin
+	if nodMission.left_on(nodMission.intHere) > 0:
+		var vc3Best: Vector3 = vc3Here
+		var fltBest: float = INF
+		for nodGuard: CorpGuard in nodMission.dicGuards[nodMission.intHere]:
+			var fltFar: float = nodGuard.global_position.distance_to(vc3Here)
+			if not nodGuard.nodBody.bolDown and fltFar < fltBest:
+				fltBest = fltFar
+				vc3Best = nodGuard.global_position
+		return vc3Best
+	return nodTower.stairs_foot(nodMission.intHere) if nodMission.intHere < nodMission.resSettings.intFloors else nodTower.goal()
+
+
+## Along the walkable map. bolStraight: the last steps go into the lift, where the map ends.
+func _walk(nodPlayer: DrowPlayer, vc3To: Vector3, bolStraight: bool) -> void:
+	var vc3Here: Vector3 = nodPlayer.nodWalker.global_position
+	if intTicks % 15 == 0 or pckWay.is_empty():
+		pckWay = nodWorld.nodNav.path(vc3Here, vc3To)
+		if bolStraight and vc3Here.distance_to(vc3To) < 5.0:
+			pckWay = PackedVector3Array([vc3Here, vc3To])
+		intWay = 1
+		_watch_way(vc3Here, vc3To)
+	while intWay < pckWay.size() - 1 and Vector2(pckWay[intWay].x - vc3Here.x, pckWay[intWay].z - vc3Here.z).length() < 0.4:
+		intWay += 1
+	if intWay >= pckWay.size() or vc3Here.distance_to(vc3To) < 0.6:
+		_let_go_of_walking()
+		return
+	var vc3Way: Vector3 = pckWay[intWay] - vc3Here
+	nodPlayer.fltCamYaw = lerp_angle(nodPlayer.fltCamYaw, atan2(-vc3Way.x, -vc3Way.z), 0.3)
+	nodPlayer.fltCamPitch *= 0.8
+	Input.action_press("move_forward")
+	# Held up: a step aside, one way and then the other, as anybody would.
+	Input.action_release("move_left")
+	Input.action_release("move_right")
+	if fltStuck > FLT_STUCK:
+		Input.action_press("move_left" if fposmod(fltStuck, 2.0) < 1.0 else "move_right")
+
+
+## Counts how long it has got no nearer; four times a second.
+func _watch_way(vc3Here: Vector3, vc3To: Vector3) -> void:
+	var fltLeft: float = NavTiles.length_of(pckWay)
+	if vc3To.distance_to(vc3Goes) > 1.0:
+		fltNearest = INF
+		vc3Goes = vc3To
+	var bolWaits: bool = nodWorld.nodMission.enmStage == TowerMission.Stage.TOP and not nodWorld.nodMission.nodRide.is_landed()
+	if fltLeft < fltNearest - 0.2 or vc3Here.distance_to(vc3To) < 1.5 or bolWaits:
+		fltNearest = minf(fltLeft, fltNearest)
+		fltStuck = 0.0
+	else:
+		fltStuck += 0.25
+		if is_equal_approx(fltStuck, FLT_STUCK):
+			_say("Held up at %s" % nodWorld.nodTower.to_local(vc3Here).snappedf(0.1))
