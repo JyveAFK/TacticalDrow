@@ -2,7 +2,8 @@ class_name Squad
 extends Node3D
 ## Your team: three team mates, their orders, and what they do between fights. Following, they keep a loose wedge behind you, stand looking outwards
 ## when you stop, and are fetched when they can't keep up: to a spot behind your back, where you don't see them arrive. They get each other up, and
-## you. How each one fights is TeamMate's and Fighter's.
+## you. How each one fights is TeamMate's and Fighter's. Following is by twos, taking turns (SquadPairs); the order to follow, given again, changes
+## between that and all of them staying close.
 
 signal ordered(enmNew: Order)
 
@@ -37,6 +38,8 @@ const FLT_PULLED: float = 5.0
 const FLT_FLOOR: float = 2.5
 ## How far they look for cover from where they are to be.
 const ARR_ROAM: Array[float] = [6.5, 6.0, 10.0]
+## The same for the one going round the side and for the second pair, from their own spots.
+const FLT_ROAM_APART: float = 5.0
 ## Nobody has been seen for this long: they hold their fire again until somebody opens it, seconds.
 const FLT_CALM: float = 6.0
 ## Following, one goes round the side of a group of at least INT_GROUP, at least this far from you, when it has gone on for so long; for a while, and
@@ -81,6 +84,8 @@ var vc3Point: Vector3 = Vector3.ZERO
 ## Shots have been fired: they shoot at will.
 var bolLoose: bool = false
 var nodMarker: MeshInstance3D
+var objPairs: SquadPairs = SquadPairs.new(self)
+var bolByTwos: bool = true
 
 
 func setup(nodNewPlayer: DrowPlayer, nodNewNav: NavTiles, nodNewFight: Fight, nodNewOrigin: CityOrigin) -> void:
@@ -101,6 +106,7 @@ func _on_origin_shifted(vc3Offset: Vector3) -> void:
 	vc3Turned -= vc3Offset
 	vc3Point -= vc3Offset
 	nodMarker.position -= vc3Offset
+	objPairs.shift(vc3Offset)
 
 
 ## Out of the world until you are next on your feet somewhere, then all of them with you.
@@ -108,6 +114,7 @@ func recall() -> void:
 	for nodMate: TeamMate in arrMates:
 		nodMate.queue_free()
 	arrMates.clear()
+	objPairs.clear()
 	bolOut = false
 	nodFlanker = null
 	bolLoose = false
@@ -121,6 +128,7 @@ func recall() -> void:
 func order(enmNew: Order, vc3At: Vector3 = Vector3.INF) -> void:
 	enmOrder = enmNew
 	nodFlanker = null
+	objPairs.clear()
 	if vc3At != Vector3.INF:
 		vc3Point = nodNav.nearest(vc3At)
 	if enmOrder == Order.ATTACK:
@@ -156,6 +164,8 @@ func _unhandled_input(evInput: InputEvent) -> void:
 	if get_tree().paused or not is_ready():
 		return
 	if evInput.is_action_pressed("drow_follow"):
+		if enmOrder == Order.FOLLOW:
+			bolByTwos = not bolByTwos
 		order(Order.FOLLOW)
 	elif evInput.is_action_pressed("drow_hold"):
 		order(Order.HOLD, pointed_at())
@@ -172,6 +182,8 @@ func round_for(nodMate: TeamMate) -> Vector3:
 			return nodMate.global_position.lerp(nodFight.last_seen(HitBody.Party.TEAM, nodMate.nodFoe), 0.4) if nodMate.nodFoe != null else nodMate.global_position
 	if nodMate == nodFlanker and nodMate.nodFoe != null:
 		return _flank_spot(nodMate, nodFight.last_seen(HitBody.Party.TEAM, nodMate.nodFoe))
+	if objPairs.is_second(nodMate):
+		return objPairs.spot_of(nodMate)
 	return nodPlayer.nodWalker.global_position
 
 
@@ -186,7 +198,7 @@ func _flank_spot(nodMate: TeamMate, vc3Foe: Vector3) -> Vector3:
 
 
 func roam_for(nodMate: TeamMate) -> float:
-	return 5.0 if nodMate == nodFlanker else ARR_ROAM[enmOrder]
+	return FLT_ROAM_APART if nodMate == nodFlanker or objPairs.is_second(nodMate) else ARR_ROAM[enmOrder]
 
 
 ## Where a mate is to be while there is nobody to fight.
@@ -200,6 +212,8 @@ func place_for(nodMate: TeamMate) -> Vector3:
 		Order.ATTACK:
 			var nodFoe: HitBody = _next_foe(nodMate.global_position)
 			return nodFoe.global_position if nodFoe != null else nodNav.nearest(vc3Point)
+	if objPairs.is_second(nodMate):
+		return objPairs.spot_of(nodMate)
 	return _place(intI, nodPlayer.nodWalker.global_position)
 
 
@@ -239,6 +253,8 @@ func _physics_process(fltDelta: float) -> void:
 		return
 	_turn(vc3You)
 	_mind_fight(vc3You)
+	if enmOrder == Order.FOLLOW and bolByTwos:
+		objPairs.tick(vc3You, FLT_EVERY)
 	if enmOrder == Order.ATTACK and _next_foe(arrMates[intNext].global_position) == null and arrMates[intNext].global_position.distance_to(vc3Point) < 4.0:
 		order(Order.FOLLOW)
 	intNext = (intNext + 1) % arrMates.size()
@@ -261,8 +277,19 @@ func _think(nodMate: TeamMate, vc3You: Vector3) -> void:
 	var vc3Off: Vector3 = nodMate.global_position - vc3You
 	var bolAway: bool = absf(vc3Off.y) > FLT_FLOOR
 	nodMate.bolPulled = enmOrder == Order.FOLLOW and nodMate != nodFlanker and (bolAway or vc3Off.length() > (FLT_PULLED if nodMate.bolPulled else FLT_PULL))
+	var bolSecond: bool = objPairs.is_second(nodMate)
+	if bolSecond: # They have their own distance to keep, and leave a fight only to come up.
+		nodMate.bolPulled = objPairs.is_coming(nodMate)
 	if nodMate.is_fighting():
 		nodMate.vc3PlacedBy = Vector3.INF
+		return
+	if bolSecond:
+		nodMate.bolHurry = true
+		nodMate.fltFace = objPairs.facing(nodMate, vc3You)
+		nodMate.vc3PlacedBy = Vector3.INF
+		nodMate.go_to(objPairs.spot_of(nodMate))
+		if arrFetched[intNext] <= 0.0 and _is_lost(nodMate, vc3You):
+			_fetch(intNext, vc3You)
 		return
 	nodMate.bolHurry = nodPlayer.nodWalker.fltSpeed > nodPlayer.fltWalk + 0.5 or nodMate.bolPulled or enmOrder == Order.ATTACK
 	nodMate.fltFace = fltYaw + (0.0 if nodPlayer.nodWalker.fltSpeed > 0.5 else ARR_FACING[intNext])
@@ -379,7 +406,7 @@ func _mind_fight(vc3You: Vector3) -> void:
 		return
 	var fltBest: float = 0.75
 	for nodMate: TeamMate in arrMates:
-		if nodMate.is_fighting() and nodMate.nodBody.share() > fltBest \
+		if nodMate.is_fighting() and nodMate.nodBody.share() > fltBest and (nodMate != objPairs.partner() or not bolByTwos) \
 				and nodFight.last_seen(HitBody.Party.TEAM, nodMate.nodFoe).distance_to(vc3You) > FLT_FLANK_FROM:
 			fltBest = nodMate.nodBody.share()
 			nodFlanker = nodMate
