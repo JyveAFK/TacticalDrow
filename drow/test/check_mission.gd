@@ -6,7 +6,7 @@ extends Node
 ## play it jumping from body to body all the way.
 ## To watch it play, open the scene in the editor and press F6 (in real time then).
 ##
-## The parts: the door gun's zoom and heat; the gunship turns softly all the way; the gunship lands; roof, every floor, the data, the lift, the gunship home; another go, with the floating origin
+## The parts: the city is made gently once you play; the door gun's zoom and heat; the gunship turns softly all the way; the gunship lands; roof, every floor, the data, the lift, the gunship home; another go, with the floating origin
 ## moved in the air; the team's orders; dreamwalking: into each mate and home, pushed out, whoever you are in going down, your own body going down; everybody down is lost; starting over in the air; nobody is put in the lift shaft. Any error Godot reports on the way counts too.
 ## You can't go down here, so a run says nothing about how hard the mission is; it does print what you would have lost. Street and air traffic,
 ## trains, rain and the city's sound stand still, to be quicker.
@@ -183,6 +183,11 @@ func _run() -> void:
 	if not _expect(await _wait_for(TowerMission.Stage.ARRIVING, 10.0), "You sit in the gunship"):
 		_finish()
 		return
+	# With the small city of this check, its edge is close enough to move in and out of "near": those are made first. On the wall's clock, as they are.
+	var intGentleFrom: int = Time.get_ticks_msec()
+	while nodWorld.nodStreamer.intMaxTasks != DrowStreamer.INT_PLAY_BUILDERS and Time.get_ticks_msec() - intGentleFrom < 20000:
+		await get_tree().physics_frame
+	_expect(nodWorld.nodStreamer.bolAhead and nodWorld.nodStreamer.intMaxTasks == DrowStreamer.INT_PLAY_BUILDERS, "The districts near are there, and the rest is made gently")
 	await _check_zoom()
 	await _check_heat()
 	await _play()

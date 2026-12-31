@@ -4,6 +4,9 @@ extends CityStreamer
 ## city means it to be, by as much as the Tower on top of it is high, and with an ordinary flat roof.
 ##
 ## Nothing is built until it is found (on a worker thread, under a second); then tower_found says where to put the camera.
+##
+## Making districts takes the processor from the game, and frames came late all the while. So the loading cover waits for more of them than
+## BubbleCity's does (FLT_AHEAD), made on more threads; the rest is made gently while you play (_pick_speed).
 
 signal tower_found
 
@@ -14,6 +17,12 @@ const FLT_LOW: float = 190.0
 const FLT_HIGH: float = 300.0
 ## Its roof has to have room for the Tower and this much more on every side, metres.
 const FLT_ROOM: float = 0.8
+## Districts this near are there before you play, metres; but the cover waits no longer for them than this after the city's own first ring, seconds.
+const FLT_AHEAD: float = 1400.0
+const FLT_AHEAD_WAIT: float = 40.0
+## Most districts made at once: behind the cover (one processor thread is left free), and while you play.
+const INT_LOADING_BUILDERS: int = 8
+const INT_PLAY_BUILDERS: int = 1
 
 
 class Site:
@@ -35,6 +44,13 @@ var fltTowerHigh: float = 0.0
 var objSite: Site
 var intFinding: int = -1
 var bolFound: bool = false
+## Set by DrowWorld: you see the city, so frames count.
+var bolPlaying: bool = false
+## As many districts are in as should be before you play, or the wait for them was too long. Back to false when all are made again.
+var bolAhead: bool = false
+var fltAheadWait: float = 0.0
+## The number CityStreamer.setup() found for this machine.
+var intUsualBuilders: int = 0
 
 
 func _exit_tree() -> void:
@@ -57,7 +73,62 @@ func _process(fltDelta: float) -> void:
 		if objSite == null:
 			push_error("[DrowStreamer] No skyscraper to land on near the start")
 		tower_found.emit()
+	_pick_speed(fltDelta)
 	super(fltDelta)
+
+
+## How many districts are made at once. While you play: one, unless one is missing close by, as when you have flown off.
+func _pick_speed(fltDelta: float) -> void:
+	if intUsualBuilders == 0:
+		intUsualBuilders = intMaxTasks
+	if not bolAhead:
+		var bolNear: bool = _is_built(resSettings.fltFirstRing)
+		fltAheadWait += fltDelta if bolNear else 0.0
+		bolAhead = bolNear and (_is_built(FLT_AHEAD) or fltAheadWait > FLT_AHEAD_WAIT)
+		if bolAhead:
+			_sort_wanted()
+	if not bolPlaying:
+		intMaxTasks = maxi(intUsualBuilders, mini(OS.get_processor_count() - 1, INT_LOADING_BUILDERS)) if resSettings.intWorkers <= 0 else intUsualBuilders
+	elif not bolAhead:
+		intMaxTasks = intUsualBuilders
+	else:
+		bolSettled = true # From here on late frames slow it down (CityPacer), without waiting for the last district.
+		intMaxTasks = INT_PLAY_BUILDERS if _is_built(resSettings.fltFirstRing) else intUsualBuilders
+
+
+## Until you play, simply the nearest first: which way the camera looks behind the cover says nothing.
+func _sort_wanted() -> void:
+	super()
+	if bolAhead:
+		return
+	dicPriority.assign(dicWanted)
+	arrWanted.sort_custom(func(vc2iA: Vector2i, vc2iB: Vector2i) -> bool: return dicWanted[vc2iA] < dicWanted[vc2iB])
+
+
+## How many districts within fltFar are in the scene (x), of how many (y).
+func _count_within(fltFar: float) -> Vector2i:
+	var vc2iOut: Vector2i = Vector2i.ZERO
+	for vc2iCell: Vector2i in arrWanted:
+		if dicWanted[vc2iCell] <= fltFar:
+			vc2iOut += Vector2i(int(dicChunks.has(vc2iCell) or dicFailed.has(vc2iCell)), 1)
+	return vc2iOut
+
+
+func _is_built(fltFar: float) -> bool:
+	var vc2iCount: Vector2i = _count_within(fltFar)
+	return not arrWanted.is_empty() and vc2iCount.x == vc2iCount.y
+
+
+## For the loading cover: those that should be there before you play.
+func first_ring_count() -> Vector2i:
+	var vc2iCount: Vector2i = _count_within(maxf(FLT_AHEAD, resSettings.fltFirstRing))
+	return Vector2i(vc2iCount.y, vc2iCount.y) if bolAhead else vc2iCount
+
+
+func clear_all() -> void:
+	super()
+	bolAhead = false
+	fltAheadWait = 0.0
 
 
 ## On a worker thread: the first good one, district by district from the start outwards.
