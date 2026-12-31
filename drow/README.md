@@ -44,6 +44,8 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   the hand signal for each order (not while you fire, aim or reload); one of the team passes it on. The rifle now comes up to reload instead of going down; how it
   shoots, kicks and aims is as it was. Also: the mannequins' limbs were drawn inside out, and one signal now flows into the next. Run in Godot 4.8 in the
   cloud: the people check, whole missions in two towers, pictures on the test range. Not tested: a bought or downloaded character, how it feels in play.
+- **Smooth turns for the gunship** (2026-12-31): the autopilot eases into a turn, banks through it and eases out, and joins its circle from the side instead of
+  flying at the building and turning sharply. `fltTurnEaseDeg` and `fltPushEase` in the controller say how softly. Not tested: how it looks at a real frame rate.
 - Next: 5 more kinds of mission and the way in and out made richer, 6 a city that reacts, 7 breadth.
 
 Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run, Space jump, C crouch (Ctrl while held), E the computer or a manhole,

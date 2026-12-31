@@ -5,7 +5,7 @@ extends Node
 ## After "--": seed=5 for other rooms and guards; quick for the mission alone, without the parts after it.
 ## To watch it play, open the scene in the editor and press F6 (in real time then).
 ##
-## The parts: the door gun's zoom and heat; the gunship lands; roof, every floor, the data, the lift, the gunship home; another go, with the floating origin
+## The parts: the door gun's zoom and heat; the gunship turns softly all the way; the gunship lands; roof, every floor, the data, the lift, the gunship home; another go, with the floating origin
 ## moved in the air; the team's orders; everybody down is lost; starting over in the air; nobody is put in the lift shaft. Any error Godot reports on the way counts too.
 ## You can't go down here, so a run says nothing about how hard the mission is; it does print what you would have lost. Street and air traffic,
 ## trains, rain and the city's sound stand still, to be quicker.
@@ -57,6 +57,11 @@ var bolDone: bool = false
 var bolSafe: bool = true
 var fltHurt: float = 0.0
 var fltHealthWas: float = 100.0
+## The gunship on autopilot: its heading a tick ago (NAN: not known), how fast it turned then, and the most that changed at once, radians a second, each second.
+var fltHeadingWas: float = NAN
+var fltTurnWas: float = NAN
+var fltSharpest: float = 0.0
+var intShip: int = 0
 # What the one who plays is at.
 var nodFoe: HitBody
 var intNotice: int = 0
@@ -98,6 +103,21 @@ func _physics_process(_fltDelta: float) -> void:
 	if bolSafe and not nodBody.bolDown:
 		nodBody.fltHealth = nodBody.fltMost
 	fltHealthWas = nodBody.fltHealth
+	_watch_turns()
+
+
+func _watch_turns() -> void:
+	var nodShip: HelicopterController = nodWorld.nodMission.nodRide.nodShip if nodWorld.nodMission != null else null
+	if nodShip == null or nodShip.is_landed() or nodShip.is_down() or nodShip.is_by_hand() or nodShip.get_instance_id() != intShip:
+		intShip = nodShip.get_instance_id() if nodShip != null else 0
+		fltHeadingWas = NAN
+		fltTurnWas = NAN
+		return
+	var fltTurn: float = angle_difference(fltHeadingWas, nodShip.fltYaw) * 60.0
+	if not is_nan(fltTurn) and not is_nan(fltTurnWas):
+		fltSharpest = maxf(fltSharpest, absf(fltTurn - fltTurnWas) * 60.0)
+	fltHeadingWas = nodShip.fltYaw
+	fltTurnWas = fltTurn
 
 
 # ---------------------------------------------------------------- saying so
@@ -162,6 +182,7 @@ func _run() -> void:
 	if not bolQuick and nodWorld.nodMission.enmStage == TowerMission.Stage.WON:
 		await _check_again()
 		_check_spots()
+	_expect(fltSharpest > 0.0 and fltSharpest < deg_to_rad(60.0), "The gunship turns softly: its turning changes by at most %.0f degrees a second, each second" % rad_to_deg(fltSharpest))
 	_finish()
 
 
