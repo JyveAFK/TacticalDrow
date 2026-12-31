@@ -110,6 +110,15 @@ func bang(vc3Muzzle: Vector3, colFlash: Color, fltPitch: float) -> void:
 	nodShot.play()
 
 
+## A dull blow, close by.
+func thump(vc3At: Vector3) -> void:
+	var nodSound: AudioStreamPlayer3D = arrSounds[intSound]
+	intSound = (intSound + 1) % arrSounds.size()
+	nodSound.position = to_local(vc3At)
+	nodSound.pitch_scale = 0.45
+	nodSound.play()
+
+
 ## The floating origin moved everything by -vc3Offset.
 func shift(vc3Offset: Vector3) -> void:
 	for objTracer: Tracer in arrTracers:

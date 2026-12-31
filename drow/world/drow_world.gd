@@ -291,7 +291,7 @@ func _on_tower_found() -> void:
 
 
 func _plan() -> TowerPlan:
-	return TowerPlan.make(resMission.intSeed if resMission.intSeed != 0 else randi(), resMission.intFloors)
+	return TowerPlan.make(resMission.intSeed if resMission.intSeed != 0 else randi(), resMission.intFloors, resMission.is_quiet())
 
 
 ## Stands the Tower on the building's roof, once that is solid. False until then.

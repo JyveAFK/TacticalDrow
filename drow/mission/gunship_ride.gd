@@ -407,7 +407,7 @@ func _steer(fltDelta: float) -> void:
 				enmStep = Step.DOWN
 				nodShip.land_at(nodTower.pad().origin, _pad_yaw())
 	if enmPhase == Phase.IN and bolLands and bolRoofClear and (enmStep == Step.TO_RING or enmStep == Step.RING):
-		note("The roof is clear: going down")
+		note("Nobody on the roof: going down" if nodTower.objPlan.bolQuiet else "The roof is clear: going down")
 		_head_for_pad()
 
 

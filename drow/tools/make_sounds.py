@@ -113,6 +113,21 @@ def dream():
     save("dream", rush * 0.9 + rise + bell, 0.5)
 
 
+def wonder():
+    """A guard begins to wonder: two soft low notes, the second higher."""
+    n = int(0.5 * RATE)
+    t = np.arange(n) / RATE
+    s = (t - 0.14).clip(0)
+    save("wonder", np.sin(2 * np.pi * 247 * t) * np.exp(-t / 0.09) + np.where(t > 0.14, np.sin(2 * np.pi * 311 * s) * np.exp(-s / 0.12), 0.0), 0.35)
+
+
+def learn():
+    """A guard knows you are there: a short, hard, falling chord."""
+    n = int(0.6 * RATE)
+    t = np.arange(n) / RATE
+    save("learn", sum(np.sin(2 * np.pi * (f * t - 40 * t ** 2)) for f in (415, 587, 880)) * np.exp(-t / 0.14) * np.minimum(1, t * 200), 0.45)
+
+
 def rotor():
     """The gunship: 12 beats of its blades and the engine's whine, as long as the whole turns, so that it loops."""
     beats, every = 12, 0.0875
@@ -143,3 +158,5 @@ alarm()
 done()
 rotor()
 dream()
+wonder()
+learn()

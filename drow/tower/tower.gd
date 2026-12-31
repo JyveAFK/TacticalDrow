@@ -91,6 +91,12 @@ func stairs_foot(intLevel: int) -> Vector3:
 	return to_global(objPlan.stairs_foot(intLevel))
 
 
+## Where you stand to switch a floor's cameras off, or Vector3.INF if it has none.
+func switch_at(intLevel: int) -> Vector3:
+	var vc3At: Vector3 = objPlan.arrLevels[intLevel].vc3Switch
+	return to_global(vc3At) if vc3At != Vector3.INF else Vector3.INF
+
+
 func goal() -> Vector3:
 	return to_global(objPlan.vc3Goal)
 

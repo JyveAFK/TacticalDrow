@@ -1,13 +1,13 @@
 extends Node
-## Plays a whole mission by itself and says whether everything on the way worked. One command, about a minute:
+## Plays a whole mission by itself and says whether everything on the way worked. One command, about two minutes:
 ##   godot --headless --path . --fixed-fps 60 res://drow/test/check_mission.tscn
 ## It must end in "ALL GOOD" (exit code 0). On a fresh copy of the project run godot --headless --path . --import once first.
-## After "--": seed=5 for other rooms and guards; quick for the mission alone, without the parts after it; dream to
-## play it jumping from body to body all the way.
+## After "--": seed=5 for other rooms and guards; quick for storming the roof alone, without the parts after it; dream to
+## play it jumping from body to body all the way; quiet for the quiet way in alone (check_quiet.gd); measure to see how easily you are noticed there.
 ## To watch it play, open the scene in the editor and press F6 (in real time then).
 ##
 ## The parts: the door gun's zoom and heat; the gunship turns softly all the way; the gunship lands; roof, every floor, the data, the lift, the gunship home; another go, with the floating origin
-## moved in the air; the team's orders; dreamwalking: into each mate and home, pushed out, whoever you are in going down, your own body going down; everybody down is lost; starting over in the air; nobody is put in the lift shaft. Any error Godot reports on the way counts too.
+## moved in the air; the team's orders; dreamwalking: into each mate and home, pushed out, whoever you are in going down, your own body going down; everybody down is lost; starting over in the air; nobody is put in the lift shaft; the quiet way in. Any error Godot reports on the way counts too.
 ## You can't go down here, so a run says nothing about how hard the mission is; it does print what you would have lost. Street and air traffic,
 ## trains, rain and the city's sound stand still, to be quicker.
 
@@ -45,7 +45,7 @@ class Ears:
 		var strHeard: String = "%s (%s:%d)" % [strWhy if strWhy != "" else strCode, strFile, intLine]
 		mtxHeard.lock()
 		dicHeard[strHeard] = int(dicHeard.get(strHeard, 0)) + 1
-		bolBroken = bolBroken or strFile.ends_with("check_mission.gd")
+		bolBroken = bolBroken or strFile.ends_with("check_mission.gd") or strFile.ends_with("check_quiet.gd")
 		mtxHeard.unlock()
 
 
@@ -55,6 +55,10 @@ var arrWrong: Array[String] = []
 var intSeed: int = 1
 var bolQuick: bool = false
 var bolDreams: bool = false
+var bolQuietOnly: bool = false
+var bolMeasures: bool = false
+## _play() goes on from where the quiet way in has got to.
+var bolQuietHome: bool = false
 var intDreamt: int = 0
 var intTicks: int = 0
 var bolDone: bool = false
@@ -87,6 +91,10 @@ func _ready() -> void:
 			bolQuick = true
 		elif strArg == "dream":
 			bolDreams = true
+		elif strArg == "quiet":
+			bolQuietOnly = true
+		elif strArg == "measure":
+			bolMeasures = true
 	seed(intSeed)
 	_run.call_deferred()
 
@@ -169,6 +177,7 @@ func _run() -> void:
 	# The same rooms each time for a seed.
 	var resMission: TowerMissionSettings = load("res://drow/mission/mission.tres") as TowerMissionSettings
 	resMission.intSeed = intSeed
+	TowerMissionSettings.enmAsked = TowerMissionSettings.Way.LOUD
 	nodWorld = (load(STR_WORLD) as PackedScene).instantiate() as DrowWorld
 	nodWorld.resCitySettings = nodWorld.resCitySettings.duplicate() as CitySettings
 	nodWorld.resCitySettings.fltRingRadius = 420.0
@@ -183,12 +192,22 @@ func _run() -> void:
 	if not _expect(await _wait_for(TowerMission.Stage.ARRIVING, 10.0), "You sit in the gunship"):
 		_finish()
 		return
+	var objQuiet: CheckQuiet = CheckQuiet.new(self, nodWorld)
+	if bolMeasures:
+		await objQuiet.measure(2)
+		_finish()
+		return
+	if bolQuietOnly:
+		await objQuiet.run()
+		_finish()
+		return
 	await _check_zoom()
 	await _check_heat()
 	await _play()
 	if not bolQuick and nodWorld.nodMission.enmStage == TowerMission.Stage.WON:
 		await _check_again()
 		_check_spots()
+		await objQuiet.run()
 	_expect(fltSharpest > 0.0 and fltSharpest < deg_to_rad(60.0), "The gunship turns softly: its turning changes by at most %.0f degrees a second, each second" % rad_to_deg(fltSharpest))
 	_finish()
 
@@ -281,7 +300,8 @@ func _play() -> void:
 	var arrDown: Array[bool] = [false, false, false]
 	var intDowns: int = 0
 	fltHurt = 0.0
-	_tap("helicopter_land")
+	if not bolQuietHome:
+		_tap("helicopter_land")
 	while not nodMission.is_over() and float(intTicks - intFrom) < FLT_MISSION * 60.0 and fltStuck < FLT_GIVES_UP:
 		await get_tree().physics_frame
 		for intI: int in range(nodSquad.arrMates.size()):
@@ -303,7 +323,7 @@ func _play() -> void:
 	_let_go()
 	var vc3Here: Vector3 = nodWorld.nodTower.to_local(nodWorld.nodPlayer.nodWalker.global_position)
 	_expect(fltStuck < FLT_GIVES_UP, "Never stuck for long" if fltStuck < FLT_GIVES_UP else "Stuck at %s on floor %d, on the way to %s" % [vc3Here.snappedf(0.1), nodMission.intHere, nodWorld.nodTower.to_local(vc3Goes).snappedf(0.1)])
-	_expect(intFloor == nodMission.resSettings.intFloors, "Got to the lowest floor")
+	_expect(bolQuietHome or intFloor == nodMission.resSettings.intFloors, "Got to the lowest floor")
 	_expect(nodMission.enmStage == TowerMission.Stage.WON, "%s, in %.0f s; %d guards down, a mate down %d times, you lost %.0f health, %d jumps" % ["Won" if nodMission.enmStage == TowerMission.Stage.WON else "Not won", float(intTicks - intFrom) / 60.0, nodMission.intKilled, intDowns, fltHurt, intDreamt])
 
 

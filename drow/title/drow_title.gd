@@ -1,5 +1,5 @@
 extends Control
-## The title: Deploy, Options, Quit. Deploy shows the loading cover, then opens the city (drow/world/drow_world.tscn).
+## The title: the quiet way in, storming the roof, Options, Quit. Either way in shows the loading cover, then opens the city (drow/world/drow_world.tscn).
 
 const STR_WORLD_SCENE: String = "res://drow/world/drow_world.tscn"
 const COL_BACK: Color = Color(0.025, 0.012, 0.045)
@@ -22,8 +22,9 @@ func _ready() -> void:
 	nodMenu.custom_minimum_size = Vector2(420, 0)
 	var nodColumn: VBoxContainer = nodMenu.get_child(0) as VBoxContainer
 	nodColumn.add_child(Ui.title("Tactical Drow", 48))
-	nodDeploy = Ui.main_button("Deploy", _deploy)
+	nodDeploy = Ui.main_button("Quiet way in", _deploy.bind(TowerMissionSettings.Way.QUIET))
 	nodColumn.add_child(nodDeploy)
+	nodColumn.add_child(Ui.button("Storm the roof", _deploy.bind(TowerMissionSettings.Way.LOUD), 46.0))
 	nodColumn.add_child(Ui.button("Options", func() -> void:
 		nodMenu.hide()
 		nodOptions.show(), 46.0))
@@ -39,7 +40,8 @@ func _ready() -> void:
 	nodDeploy.grab_focus.call_deferred()
 
 
-func _deploy() -> void:
+func _deploy(enmWay: TowerMissionSettings.Way) -> void:
+	TowerMissionSettings.enmAsked = enmWay
 	nodMenu.hide()
 	GameSettings.save_settings()
 	var nodCover: DrowCover = DrowCover.new()
