@@ -21,6 +21,8 @@ var vc3PlacedBy: Vector3 = Vector3.INF
 var bolPulled: bool = false
 ## Whom it is getting up, or null.
 var nodHelps: HitBody
+## It goes down on a knee where it covers from (SquadPairs).
+var bolKneels: bool = false
 
 
 func setup_mate(nodNewSquad: Squad, nodNewFight: Fight, nodNewNav: NavTiles, colLine: Color) -> void:
@@ -41,6 +43,10 @@ func alarm() -> void:
 
 func is_fighting() -> bool:
 	return bolAlert and nodFoe != null and not _is_busy()
+
+
+func _idle(_fltDelta: float) -> void:
+	bolCrouch = bolKneels and not bolGoing and nodHelps == null and nodSquad.objPairs.is_second(self)
 
 
 func _is_busy() -> bool:
@@ -67,9 +73,14 @@ func _past_you(vc3At: Vector3, vc3Foe: Vector3) -> Vector2:
 	return Vector2(vc3Off.dot(vc3Way), absf(vc3Off.cross(vc3Way).y))
 
 
+## Between you and the foe, or in the middle of your view, whoever you are shooting at.
 func _is_in_line(vc3At: Vector3, vc3Foe: Vector3) -> bool:
-	var vc2Past: Vector2 = _past_you(vc3At, vc3Foe)
-	return vc2Past.x > 0.3 and vc2Past.y < FLT_LINE
+	var vc3Look: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, nodSquad.nodPlayer.fltCamYaw) * 20.0
+	for vc3To: Vector3 in [vc3Foe, nodSquad.nodPlayer.nodWalker.global_position + vc3Look] as Array[Vector3]:
+		var vc2Past: Vector2 = _past_you(vc3At, vc3To)
+		if vc2Past.x > 0.3 and vc2Past.x < 25.0 and vc2Past.y < FLT_LINE:
+			return true
+	return false
 
 
 func spot_cost(vc3At: Vector3, vc3Foe: Vector3) -> float:
@@ -83,11 +94,11 @@ func spot_cost(vc3At: Vector3, vc3Foe: Vector3) -> float:
 	return INF if vc2Past.x > FLT_TOO_FAR else maxf(vc2Past.x - FLT_BESIDE, 0.0) * 3.0
 
 
-## Following: a little further off than you are.
+## Following: a little further off than you are, or as far as the spot it covers from.
 func likes_from(vc3Foe: Vector3) -> float:
 	if not _supports():
 		return super(vc3Foe)
-	return maxf(nodSquad.nodPlayer.nodWalker.global_position.distance_to(vc3Foe) + 1.5, 5.0)
+	return maxf(nodSquad.round_for(self).distance_to(vc3Foe) + (0.0 if nodSquad.objPairs.is_second(self) else 1.5), 5.0)
 
 
 ## No cover: with you, rather than in front of you.

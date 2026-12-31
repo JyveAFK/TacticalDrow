@@ -32,7 +32,7 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
 - Next: 5 more kinds of mission and the way in and out made richer, 6 a city that reacts, 7 breadth.
 
 Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run, Space jump, C crouch (Ctrl while held), E the computer or a manhole,
-1 2 3 the team: follow, hold where you look, attack where you look, H call the gunship or send it off, T subway train, Esc menu, F3 frame rate, F4 where bots can walk, F fly over the city and back.
+1 2 3 the team: follow (again: by twos or all close), hold where you look, attack where you look, H call the gunship or send it off, T subway train, Esc menu, F3 frame rate, F4 where bots can walk, F fly over the city and back.
 In the gunship: P the gun or the pilot's seat, G the other door, L land on the roof. Flying: W S A D, Q E sideways, Space up, C down, mouse to look, V view.
 Puddles and reflections: Esc, Options.
 
@@ -69,6 +69,8 @@ Puddles and reflections: Esc, Options.
   Following, you lead: they keep behind or beside you and out of your line of fire, and one at a time goes round the side of a group.
   The numbers are at the top of `squad.gd` and `team_mate.gd`.
   `squad/team_mate.gd` (`TeamMate`): one of them, a `Fighter`.
+- `squad/squad_pairs.gd` (`SquadPairs`): following by twos: you and a partner, and the other two, who cover while you move and then come up to you.
+  How far and how long are at its top.
 - `gunship/gunship.tscn` (+ `helicopter_controller.gd`, `HelicopterController`): the helicopter for the drop and the pick-up. It flies
   itself: `fly_along()`, `land_at()`, `hold_at()`, `circle()`; or you do: `sit()`, `read_stick()`, `bolAutopilotOnly`; passengers go at `seat_transform(i)`; each side door has a gun. Solid only while it stands.
   The model is a placeholder. The script is the same file as in JyveAFK/VehicleControllers: make any fix in both.

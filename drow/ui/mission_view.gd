@@ -11,7 +11,7 @@ const FLT_BAR: float = 190.0
 const FLT_MARGIN: float = 24.0
 ## A hit shows for this long, seconds.
 const FLT_HIT: float = 1.4
-const ARR_ORDERS: Array[String] = ["Following", "Holding", "Attacking"]
+const ARR_ORDERS: Array[String] = ["Staying close", "Holding", "Attacking"]
 
 
 class Hit:
@@ -26,6 +26,8 @@ var nodSquad: Squad
 var arrHits: Array[Hit] = []
 var fltRed: float = 0.0
 var fltOrder: float = 0.0
+## What the pairs were doing last; it lights up when that changes.
+var strPairs: String = ""
 var nodThud: AudioStreamPlayer
 var resFont: Font
 
@@ -205,6 +207,11 @@ func _draw_team() -> void:
 		else:
 			_bar(Vector2(FLT_MARGIN + 90.0, fltRow - 3.0), 6.0, nodMate.nodBody, Squad.ARR_LINES[intI], FLT_BAR - 76.0)
 	var strOrder: String = ARR_ORDERS[nodSquad.enmOrder]
+	if nodSquad.enmOrder == Squad.Order.FOLLOW and nodSquad.bolByTwos:
+		strOrder = nodSquad.objPairs.text(nodPlayer.nodWalker.global_position)
+		if strOrder != strPairs:
+			strPairs = strOrder
+			fltOrder = maxf(fltOrder, 1.2)
 	draw_string(resFont, Vector2(FLT_MARGIN + 14.0, fltY - 78.0), "%s   (1 2 3)" % strOrder, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 14, COL_WAY if fltOrder > 0.0 else Ui.COL_SOFT)
 
 

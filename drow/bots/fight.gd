@@ -41,6 +41,8 @@ var arrBots: Array[Fighter] = []
 var arrKnown: Array[Dictionary] = [{}, {}]
 ## The physics tick in which somebody last looked for cover: one a tick.
 var intCoverTick: int = -1
+## func(vc3At: Vector3) -> bool: whether a spot is no place to hide (the lift).
+var cbBarred: Callable = Callable()
 
 
 func setup(nodNewNav: NavTiles, nodNewTraffic: CityTraffic, nodNewOrigin: CityOrigin, nodNewCombat: Combat) -> void:
@@ -161,7 +163,7 @@ func find_cover(nodFor: Fighter, vc3Foe: Vector3, vc3Round: Vector3, fltRoam: fl
 	for intI: int in range(INT_TRIES):
 		var vc3Want: Vector3 = vc3Round + Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * sqrt(randf()) * fltRoam
 		var objTry: Cover = _cover_near(vc3Want, vc3Foe)
-		if objTry == null or _is_taken(objTry.vc3At, nodFor):
+		if objTry == null or _is_taken(objTry.vc3At, nodFor) or (cbBarred.is_valid() and bool(cbBarred.call(objTry.vc3At))):
 			continue
 		var fltWalk: float = nodNav.walk(nodFor.global_position, objTry.vc3At, 40.0)
 		if fltWalk == INF:
