@@ -53,6 +53,7 @@ var nodFrames: FrameLabel
 var nodHeadlamp: OmniLight3D
 var fltHaze: float = 1.0
 var intShownReflections: int = -1
+var intShownSheet: int = -1
 var fltLampWait: float = 0.0
 ## The city is built and you have been sent to your street.
 var bolDeployed: bool = false
@@ -355,7 +356,7 @@ func _process(fltDelta: float) -> void:
 	LandSurvey.save(objLayout.objAirports) # Those found on the way, if any.
 
 
-## The fog, with what the rain adds, reaching as far as the city is built, and the reflections picked in the options.
+## The fog, with what the rain adds, reaching as far as the city is built, and the reflections and building textures picked in the options.
 func _update_look() -> void:
 	var fltReach: float = nodStreamer.fltRing / resCitySettings.fltRingRadius if nodStreamer.fltRing > 0.0 else 1.0
 	CityNight.set_fog(resEnv, fltHaze * nodWeather.haze(), fltReach)
@@ -363,6 +364,10 @@ func _update_look() -> void:
 	if intShownReflections != GameSettings.intReflections:
 		intShownReflections = GameSettings.intReflections
 		CityNight.set_reflections(resEnv, intShownReflections)
+	if intShownSheet != GameSettings.intSheet:
+		intShownSheet = GameSettings.intSheet
+		SharedSheet.follow()
+		SheetParts.follow()
 
 
 ## A lamp while you are underground, where the city's own light does not reach.

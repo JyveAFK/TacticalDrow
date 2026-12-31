@@ -643,6 +643,7 @@ func _make_ship() -> void:
 	var vc3To: Vector3 = arrWay[1] - vc3Start
 	nodShip.rotation.y = atan2(-vc3To.x, -vc3To.z)
 	add_child(nodShip)
+	SheetParts.dress_gunship(nodShip)
 	nodShip.reset_physics_interpolation()
 	nodShip.set_landmark(_middle(), fltRing, fltRingHigh)
 	nodShip.round_fired.connect(_on_round_fired)
