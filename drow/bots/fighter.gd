@@ -181,6 +181,21 @@ func _roam() -> float:
 	return 10.0
 
 
+## What speaks against fighting from a spot, in metres of walking; INF: never there.
+func spot_cost(_vc3At: Vector3, _vc3Foe: Vector3) -> float:
+	return 0.0
+
+
+## How far from the foe it likes to be, metres.
+func likes_from(_vc3Foe: Vector3) -> float:
+	return resFighter.fltLikes
+
+
+## Where to shoot from while there is no cover to be had.
+func _stand(_vc3Foe: Vector3) -> Vector3:
+	return global_position
+
+
 # ---------------------------------------------------------------- noticing
 
 func _look(fltSince: float) -> void:
@@ -254,7 +269,7 @@ func _fight(fltDelta: float) -> void:
 		# Nowhere to hide: fire from where it is, low, a little closer if there is nobody to be seen.
 		bolCrouch = bolSees and fltPressed > 0.3
 		if bolSees:
-			go_to(global_position)
+			go_to(_stand(vc3Foe))
 		elif fltSeen <= 0.0:
 			_search(vc3Foe)
 		return
