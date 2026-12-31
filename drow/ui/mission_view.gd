@@ -174,7 +174,7 @@ func _draw_explore(nodExplore: RaidExplore) -> void:
 	if nodExplore.fltNote > 0.0:
 		_words(nodExplore.strNote, Vector2(size.x * 0.5, 124.0), 20, COL_GOOD)
 	if nodMission.intHere > 0:
-		_words("%s  map" % GameSettings.prompt_text("city_map"), Vector2(size.x - 90.0, 150.0), 15, Ui.COL_SOFT)
+		_words("%s  map" % GameSettings.prompt_text("city_map"), Vector2(size.x - 90.0, 168.0), 15, Ui.COL_SOFT)
 
 
 ## A diamond at a place, or at the edge you have to turn to, with how far it is.
