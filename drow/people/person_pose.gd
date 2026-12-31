@@ -12,6 +12,8 @@ var qtnHead: Quaternion = Quaternion.IDENTITY
 ## The rifle's grip from the middle between the shoulders, and how the rifle is turned.
 var vc3Rifle: Vector3 = Vector3(0.12, -0.3, -0.24)
 var qtnRifle: Quaternion = Quaternion.IDENTITY
+## How much further back along the rifle than usual the left hand holds it, metres.
+var fltForeBack: float = 0.0
 ## 1: the hand holds the rifle; 0: it is where vc3Hand says.
 var pckHolds: PackedFloat32Array = PackedFloat32Array([1.0, 1.0])
 ## A free hand: the wrist from its shoulder in arm lengths, which way the fingers point and the palm faces, and how far it is closed (first finger, others).
@@ -55,6 +57,7 @@ func mix_arms(objTo: PersonPose, fltShare: float) -> void:
 		return
 	vc3Rifle = vc3Rifle.lerp(objTo.vc3Rifle, fltShare)
 	qtnRifle = qtnRifle.slerp(objTo.qtnRifle, fltShare)
+	fltForeBack = lerpf(fltForeBack, objTo.fltForeBack, fltShare)
 	for intI: int in range(2):
 		pckHolds[intI] = lerpf(pckHolds[intI], objTo.pckHolds[intI], fltShare)
 		pckHand[intI] = pckHand[intI].lerp(objTo.pckHand[intI], fltShare)

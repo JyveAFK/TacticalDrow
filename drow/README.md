@@ -72,6 +72,9 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   Run in Godot 4.8 in the cloud: its own mission check in five buildings, each won twice, storming it (4 to 5 minutes) and quietly; every room and 30 buildings checked for walkability;
   no wide roof, tried once by force. Looked at in pictures. Draw calls in those pictures: 650 to 950 on the floors and 1300 on the long stairs, against about 600 in the first tower. Not tested: the frame rate on a real machine,
   whether two runs feel different to a person, the doors' and lift's sound, a gamepad.
+- **The left arm, and the Characters tab** (2026-12-31): standing, walking, crouching and with the rifle ready, the left elbow is now 5 cm or more outside the shoulder; it used to be
+  pressed into the body, because the arm was nearly straight. The people check measures it. And a tab in the editor to get your own models ready (see "Your own characters").
+  Tried in the Godot 4.8 editor in the cloud with a `.glb` exported from Godot: put in, fixed, saved, all moves checked with it. Not tested: a character from Blender.
 - Next: 5 more kinds of mission and the way in and out made richer, 6 a city that reacts, 7 breadth.
 - **The city's texture sheet** (2026-12-31): BubbleCity's update with one sheet for all buildings, and the same sheet on the Tower's floors, the lift and the gunship.
   Run in Godot 4.8 in the cloud with a made-up sheet: pictures with and without it, a whole mission both ways. Not tested: your real sheet, the real frame rate, how much longer loading takes.
@@ -105,13 +108,18 @@ Opened in the editor (F6), the same scene shows all they do side by side, on you
 
 ## Your own characters
 
-Save them as `user_models/scenes/people/team.glb` and `user_models/scenes/people/guard.glb` in the project's folder (or `.tscn`; or pick any file for `people/team` and
-`people/guard` in the Models dock, with a material if you like). Your own arms are the team's; `you.glb` there gives you others: a whole character too, of whom only the
-arms are shown. Git ignores `user_models/`, so they never go to GitHub. Without one, the mannequin is shown.
+Open the **Characters** tab, at the top of the editor beside 2D, 3D and Script, pick who it is for and choose your `.glb`, whatever it is called. The tab says what is
+wrong with it, with a button to fix most of it, and you set its textures, gear and effects there. **Save and test** writes the scene the game loads and opens
+`test/people.tscn` with all the moves (for your own arms: the test range). Who is on the list is in `model_characters.cfg`. Everything goes into `user_models/`, which Git ignores.
+More about the tab: [ModelOverride's README](https://github.com/JyveAFK/ModelOverride#the-characters-tab).
 
-- They need a humanoid skeleton with the bone names of Mixamo, Unreal, Blender or Godot. No animations: their own are switched off.
+Without the tab it still works too: `user_models/scenes/people/team.glb` and `guard.glb` are found by their names. Your own arms are the team's; `people/you` gives you
+others: a whole character too, of whom only the arms are shown. Without a model, the mannequin is shown.
+
+- They need a humanoid skeleton with the bone names of Mixamo, Unreal, Blender or Godot; bones with other names can be picked in the tab. No animations: their own are switched off.
 - Any size, facing either way, in a T or an A pose. One that is far from 1.8 m tall is made that tall. No more than 4 bones for each vertex; `.glb` rather than `.fbx`.
 - They hold the game's rifle, so a rifle that is part of the model has to go. Where the hands go on it are the `VC3_` numbers at the top of `people/person_animator.gd`.
+- An arm that still touches a bulky vest: the tab's "Arms out" slider keeps the elbows further from the body.
 - To compare with the first placeholders: `bolBoxes` in `squad/mate.tres` and `guards/guard.tres`.
 
 ## What is where
@@ -200,3 +208,5 @@ After an update, look whether `game/world/world.gd` starts something new that be
 - `game/player/city_player.gd`: the handling files are loaded with `load`, not `preload`. With `preload`, opening any script that uses `DrowPlayer`
   before the city's own scripts were loaded failed on a circle of scripts. Worth sending to BubbleCity.
 - `CLAUDE.md`, `README.md`: a part of ours at the top.
+- `addons/model_override/`: version 1.1 from JyveAFK/ModelOverride, with the Characters tab. BubbleCity has 1.0; once it has 1.1 too, this is no change of ours any more.
+- `model_characters.cfg`: ours, but it has to be in the project's top folder.

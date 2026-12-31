@@ -16,6 +16,9 @@ const FLT_ROUND: float = 6.0
 const FLT_HAND_OFF: float = 0.035
 const FLT_SLIDE: float = 0.004
 const FLT_JUMP: float = 0.17
+## In these the left elbow is at least so far out from the shoulder, metres.
+const ARR_ELBOW_OUT: Array[String] = ["stand", "ready", "walk", "run", "turn", "crouch", "creep"]
+const FLT_ELBOW_OUT: float = 0.03
 
 var arrPeople: Array[PersonAnimator] = []
 var arrPlaces: Array[Vector3] = []
@@ -28,6 +31,8 @@ var bolCheck: bool = false
 var strOut: String = ""
 var intWrong: int = 0
 var dicWorst: Dictionary[String, float] = {}
+var fltLeastOut: float = 1.0
+var dicOut: Dictionary[String, float] = {}
 var arrSaid: Array[String] = []
 var dicLast: Dictionary[int, PackedVector3Array] = {}
 
@@ -220,6 +225,7 @@ func _check() -> void:
 			if not nodBones.get_bone_global_pose(arrPeople[intWho].objBones.pckAt[HumanBones.Bone.HEAD]).is_finite() or not is_finite(arrPeople[intWho]._vc2Flinch.length()):
 				_wrong(ARR_DOES[intWho % ARR_DOES.size()], "goes wrong in big steps")
 	print("hand off the rifle %.3f m, foot slid %.4f m, moved in a frame %.3f m, at the most" % [_most("hand"), _most("slide"), _most("jump")])
+	print("left elbow at least %.3f m out from the shoulder: %s" % [fltLeastOut, dicOut])
 	_check_skin()
 	_check_own()
 	var intStart: int = Time.get_ticks_usec()
@@ -301,8 +307,10 @@ func _look_at_one(intWho: int, strDoes: String) -> void:
 	if not pckNow[0].is_finite():
 		_wrong(strDoes, "is nowhere")
 	if fltTime > 0.5 and nodWho.fltFell < 0.0 and nodWho.fltReloading < 0.05 and nodWho.fltSigning < 0.05 and nodWho.fltHelping < 0.05:
-		_worst("hand of " + strDoes, strDoes, pckNow[2].distance_to(nodWho.nodRifle.global_transform * PersonAnimator.VC3_FORE), FLT_HAND_OFF)
+		_worst("hand of " + strDoes, strDoes, pckNow[2].distance_to(nodWho.nodRifle.global_transform * nodWho.vc3ForeNow), FLT_HAND_OFF)
 		_worst("hand of " + strDoes, strDoes, pckNow[3].distance_to(nodWho.nodRifle.global_transform * PersonAnimator.VC3_GRIP), FLT_HAND_OFF)
+	if fltTime > 0.5 and strDoes in ARR_ELBOW_OUT and nodWho.fltAiming < 0.01:
+		_look_at_elbow(nodWho, strDoes)
 	var pckHere: PackedVector3Array = nodWho.global_transform.affine_inverse() * pckNow
 	if dicLast.has(intWho):
 		for intI: int in range(pckNow.size()):
@@ -317,6 +325,18 @@ func _look_at_one(intWho: int, strDoes: String) -> void:
 		dicLast.erase(intKey)
 		if not objFoot.bolSwings:
 			dicLast[intKey] = PackedVector3Array([vc3Foot])
+
+
+## Whether the left elbow is beside the body, not pressed into it: further out than the shoulder, as the chest is turned.
+func _look_at_elbow(nodWho: PersonAnimator, strDoes: String) -> void:
+	var objBones: HumanBones = nodWho.objBones
+	var vc3Across: Vector3 = (objBones.at(HumanBones.Bone.L_ARM) - objBones.at(HumanBones.Bone.R_ARM)).normalized()
+	var fltOut: float = (objBones.at(HumanBones.Bone.L_FOREARM) - objBones.at(HumanBones.Bone.L_ARM)).dot(vc3Across)
+	fltLeastOut = minf(fltLeastOut, fltOut)
+	dicOut[strDoes] = minf(fltOut, dicOut.get(strDoes, 1.0))
+	if fltOut < FLT_ELBOW_OUT and not strDoes + " elbow" in arrSaid:
+		arrSaid.append(strDoes + " elbow")
+		_wrong(strDoes, "the left elbow is only %.3f m out from the shoulder" % fltOut)
 
 
 func _worst(strWhat: String, strDoes: String, fltIs: float, fltMost: float) -> void:

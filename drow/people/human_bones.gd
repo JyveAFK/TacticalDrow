@@ -16,6 +16,12 @@ const DIC_SIDES: Dictionary[Bone, Array] = {
 	Bone.L_ARM: ["upperarm", "arm", "shoulder"], Bone.L_FOREARM: ["lowerarm", "forearm", "elbow"], Bone.L_HAND: ["hand", "wrist"],
 	Bone.L_THIGH: ["upperleg", "upleg", "thigh"], Bone.L_SHIN: ["lowerleg", "leg", "shin", "calf", "knee"], Bone.L_FOOT: ["foot", "ankle"],
 }
+## A skeleton with this says itself which bone is which, by Godot's names: a character saved in the Characters tab (CharacterModel). What it leaves out is looked for by name.
+const META_BONES: StringName = &"humanoid_bones"
+const DIC_PROFILE: Dictionary[Bone, String] = {
+	Bone.HIPS: "Hips", Bone.HEAD: "Head", Bone.L_ARM: "LeftUpperArm", Bone.L_FOREARM: "LeftLowerArm", Bone.L_HAND: "LeftHand", Bone.L_THIGH: "LeftUpperLeg", Bone.L_SHIN: "LeftLowerLeg",
+	Bone.L_FOOT: "LeftFoot", Bone.R_ARM: "RightUpperArm", Bone.R_FOREARM: "RightLowerArm", Bone.R_HAND: "RightHand", Bone.R_THIGH: "RightUpperLeg", Bone.R_SHIN: "RightLowerLeg", Bone.R_FOOT: "RightFoot",
+}
 ## How far a finger's joints bend for a closed fist, radians.
 const FLT_FIST: float = 1.45
 ## The same for fingers of only two joints.
@@ -233,6 +239,11 @@ func _find() -> bool:
 				arrNames.append(["left", "right"][intSide] + strName)
 				arrNames.append(strName + ["l", "r"][intSide])
 			pckAt[enmBone + intSide * INT_RIGHT] = _first(dicFound, arrNames)
+	var dicTold: Dictionary = nodBones.get_meta(META_BONES, {})
+	for enmBone: Bone in DIC_PROFILE:
+		var intTold: int = nodBones.find_bone(dicTold.get(DIC_PROFILE[enmBone], ""))
+		if intTold >= 0:
+			pckAt[enmBone] = intTold
 	for enmBone: Bone in Bone.values():
 		if pckAt[enmBone] < 0 and not enmBone in [Bone.NECK, Bone.L_TOES, Bone.R_TOES]:
 			return false
