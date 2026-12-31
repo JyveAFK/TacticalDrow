@@ -115,6 +115,8 @@ var vc3BackBy: Vector3 = Vector3.INF
 var bolLoose: bool = false
 var nodMarker: MeshInstance3D
 var objPairs: SquadPairs = SquadPairs.new(self)
+## You, going from one body to another.
+var nodDream: DreamWalk = DreamWalk.new()
 
 
 func setup(nodNewPlayer: DrowPlayer, nodNewNav: NavTiles, nodNewFight: Fight, nodNewOrigin: CityOrigin) -> void:
@@ -127,6 +129,8 @@ func setup(nodNewPlayer: DrowPlayer, nodNewNav: NavTiles, nodNewFight: Fight, no
 		if nodBy != null:
 			bolLoose = true)
 	_make_marker()
+	nodDream.setup(self)
+	add_child(nodDream)
 
 
 func _on_origin_shifted(vc3Offset: Vector3) -> void:
@@ -142,6 +146,7 @@ func _on_origin_shifted(vc3Offset: Vector3) -> void:
 
 ## Out of the world until you are next on your feet somewhere, then all of them with you.
 func recall() -> void:
+	nodDream.clear()
 	for nodMate: TeamMate in arrMates:
 		nodMate.queue_free()
 	arrMates.clear()
@@ -424,12 +429,22 @@ func _send_helper(nodBody: HitBody) -> void:
 			return
 		var fltFar: float = nodMate.global_position.distance_to(nodBody.global_position)
 		# You come first; for each other they wait for a quiet moment.
-		if nodMate.nodHelps == null and fltFar < fltBest and (nodBody == nodPlayer.nodBody or not nodMate.bolSees):
+		if nodMate.nodHelps == null and fltFar < fltBest and (nodBody == nodPlayer.nodBody or nodBody == nodDream.home_body() or not nodMate.bolSees):
 			fltBest = fltFar
 			nodBest = nodMate
 	if nodBest != null:
 		nodBest.drop_cover()
 		nodBest.nodHelps = nodBody
+
+
+## You are somewhere else at once, in another body: the turns by twos begin anew, and nobody goes round the side for now.
+func minds_new_you() -> void:
+	objPairs.clear()
+	nodFlanker = null
+	vc3Turned = nodPlayer.nodWalker.global_position
+	for nodMate: TeamMate in arrMates:
+		nodMate.vc3PlacedBy = Vector3.INF
+		nodMate.nodHelps = null # _help() sends whoever is nearest now.
 
 
 ## How many are on their feet.

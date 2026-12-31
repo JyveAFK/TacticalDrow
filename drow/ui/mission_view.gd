@@ -50,6 +50,10 @@ func setup(nodNewMission: TowerMission) -> void:
 	nodThud.bus = &"Effects"
 	add_child(nodThud)
 	nodPlayer.nodBody.hurt.connect(_on_hurt)
+	var nodDream: DreamView = DreamView.new()
+	nodDream.name = "Dream"
+	add_child(nodDream)
+	nodDream.setup(nodMission)
 	nodSquad.ordered.connect(func(_enmNew: Squad.Order) -> void: fltOrder = 2.0)
 
 
@@ -151,7 +155,7 @@ func _draw_busy() -> void:
 	else:
 		for nodMate: TeamMate in nodSquad.arrMates:
 			if nodMate.nodBody.bolDown and nodMate.global_position.distance_to(nodPlayer.nodWalker.global_position) < Squad.FLT_HELP_NEAR:
-				strText = "Getting %s up" % nodMate.name
+				strText = "Getting %s up" % nodSquad.nodDream.name_of(nodMate)
 				fltShare = nodMate.nodBody.fltHelped
 	if strText == "":
 		return
@@ -221,18 +225,32 @@ func _draw_ship_health(fltShare: float) -> void:
 	draw_rect(Rect2(vc2Bar, Vector2(FLT_BAR * fltShare, 12.0)), COL_GOOD if fltShare > 0.35 else COL_BAD)
 
 
+## You, or your own body while you are out of it, at the bottom; over it the team, each with the key to jump into them and, under their health, how
+## rested they are for that. Whoever you are in is lit.
 func _draw_team() -> void:
+	var nodDream: DreamWalk = nodSquad.nodDream
 	var fltY: float = size.y - FLT_MARGIN - 14.0
-	draw_rect(Rect2(FLT_MARGIN, fltY - 118.0, FLT_BAR + 28.0, 146.0), COL_BACK)
-	_bar(Vector2(FLT_MARGIN + 14.0, fltY), 12.0, nodPlayer.nodBody, COL_GOOD)
+	var fltHigh: float = 168.0 if nodDream.resSettings.bolOn else 146.0
+	draw_rect(Rect2(FLT_MARGIN, fltY + 28.0 - fltHigh, FLT_BAR + 28.0, fltHigh), COL_BACK)
+	_bar(Vector2(FLT_MARGIN + 14.0, fltY), 12.0, nodDream.home_body(), DreamWalk.COL_DREAM if nodDream.is_out() else COL_GOOD)
 	for intI: int in range(nodSquad.arrMates.size()):
-		var nodMate: TeamMate = nodSquad.arrMates[intI]
+		var nodBody: HitBody = nodDream.body_of(intI)
 		var fltRow: float = fltY - 62.0 + float(intI) * 18.0
-		draw_string(resFont, Vector2(FLT_MARGIN + 14.0, fltRow + 5.0), nodMate.name, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 14, COL_BAD if nodMate.nodBody.bolDown else Squad.ARR_LINES[intI])
-		if nodMate.nodBody.bolDown:
+		var colMate: Color = COL_BAD if nodBody.bolDown else Squad.ARR_LINES[intI]
+		if intI == nodDream.intIn:
+			draw_rect(Rect2(FLT_MARGIN + 4.0, fltRow - 9.0, FLT_BAR + 20.0, 18.0), Color(DreamWalk.COL_DREAM, 0.35))
+		var strMate: String = nodSquad.arrMates[intI].name
+		if nodDream.resSettings.bolOn:
+			draw_string(resFont, Vector2(FLT_MARGIN + 8.0, fltRow + 5.0), str(intI + 4), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12, Ui.COL_TEXT if nodDream.can_enter(intI) else Ui.COL_SOFT)
+		draw_string(resFont, Vector2(FLT_MARGIN + 20.0, fltRow + 5.0), strMate, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 14, colMate)
+		if nodBody.bolDown:
 			draw_string(resFont, Vector2(FLT_MARGIN + 90.0, fltRow + 5.0), "down", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 14, COL_BAD)
-		else:
-			_bar(Vector2(FLT_MARGIN + 90.0, fltRow - 3.0), 6.0, nodMate.nodBody, Squad.ARR_LINES[intI], FLT_BAR - 76.0)
+			continue
+		_bar(Vector2(FLT_MARGIN + 90.0, fltRow - 3.0), 6.0, nodBody, Squad.ARR_LINES[intI], FLT_BAR - 76.0)
+		if nodDream.resSettings.bolOn:
+			draw_rect(Rect2(FLT_MARGIN + 90.0, fltRow + 4.0, (FLT_BAR - 76.0) * nodDream.arrRest[intI], 2.0), DreamWalk.COL_DREAM)
+	if nodDream.resSettings.bolOn:
+		_draw_jump(nodDream, Vector2(FLT_MARGIN + 14.0, fltY - 121.0))
 	var strOrder: String = ARR_ORDERS[nodSquad.enmOrder]
 	if nodSquad.enmOrder == Squad.Order.COVER:
 		strOrder = nodSquad.objPairs.text(nodPlayer.nodWalker.global_position)
@@ -241,6 +259,17 @@ func _draw_team() -> void:
 			fltOrder = maxf(fltOrder, 1.2)
 	draw_string(resFont, Vector2(FLT_MARGIN + 14.0, fltY - 100.0), strOrder, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 14, COL_WAY if fltOrder > 0.0 else Ui.COL_SOFT)
 	_draw_keys(Vector2(FLT_MARGIN + 14.0, fltY - 80.0))
+
+
+## Where the key to dreamwalk takes you now.
+func _draw_jump(nodDream: DreamWalk, vc2At: Vector2) -> void:
+	var intTo: int = nodDream.next() if nodDream.is_ready() else -2
+	var strTo: String = "nobody can take you in"
+	if intTo == DreamWalk.HOME:
+		strTo = "back to your body"
+	elif intTo >= 0:
+		strTo = "into %s" % nodSquad.arrMates[intTo].name
+	draw_string(resFont, vc2At, "%s  %s" % [GameSettings.prompt_text("drow_dream"), strTo], HORIZONTAL_ALIGNMENT_LEFT, -1.0, 13, DreamWalk.COL_DREAM.lightened(0.35) if intTo != -2 else Ui.COL_SOFT)
 
 
 ## The three order keys: the one in use is lit and says which of its two orders is on, the others what pressing them gives.

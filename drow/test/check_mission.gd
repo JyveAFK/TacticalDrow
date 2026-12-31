@@ -2,11 +2,12 @@ extends Node
 ## Plays a whole mission by itself and says whether everything on the way worked. One command, about a minute:
 ##   godot --headless --path . --fixed-fps 60 res://drow/test/check_mission.tscn
 ## It must end in "ALL GOOD" (exit code 0). On a fresh copy of the project run godot --headless --path . --import once first.
-## After "--": seed=5 for other rooms and guards; quick for the mission alone, without the parts after it.
+## After "--": seed=5 for other rooms and guards; quick for the mission alone, without the parts after it; dream to
+## play it jumping from body to body all the way.
 ## To watch it play, open the scene in the editor and press F6 (in real time then).
 ##
 ## The parts: the door gun's zoom and heat; the gunship turns softly all the way; the gunship lands; roof, every floor, the data, the lift, the gunship home; another go, with the floating origin
-## moved in the air; the team's orders; everybody down is lost; starting over in the air; nobody is put in the lift shaft. Any error Godot reports on the way counts too.
+## moved in the air; the team's orders; dreamwalking: into each mate and home, pushed out, whoever you are in going down, your own body going down; everybody down is lost; starting over in the air; nobody is put in the lift shaft. Any error Godot reports on the way counts too.
 ## You can't go down here, so a run says nothing about how hard the mission is; it does print what you would have lost. Street and air traffic,
 ## trains, rain and the city's sound stand still, to be quicker.
 
@@ -25,6 +26,8 @@ const FLT_GIVES_UP: float = 25.0
 ## How well it shoots: off by about this much, degrees, and this long to notice somebody, ticks.
 const FLT_AIMS: float = 1.5
 const INT_NOTICES: int = 18
+## Told to dreamwalk (dream), it presses the key every so many ticks.
+const INT_DREAMS_EVERY: int = 300
 
 
 ## Hears every error, also those from other threads.
@@ -51,6 +54,8 @@ var nodWorld: DrowWorld
 var arrWrong: Array[String] = []
 var intSeed: int = 1
 var bolQuick: bool = false
+var bolDreams: bool = false
+var intDreamt: int = 0
 var intTicks: int = 0
 var bolDone: bool = false
 ## You can't go down, unless a part of the check wants that.
@@ -80,6 +85,8 @@ func _ready() -> void:
 			intSeed = int(strArg.trim_prefix("seed="))
 		elif strArg == "quick":
 			bolQuick = true
+		elif strArg == "dream":
+			bolDreams = true
 	seed(intSeed)
 	_run.call_deferred()
 
@@ -288,12 +295,16 @@ func _play() -> void:
 		if nodMission.enmStage == TowerMission.Stage.DOWN and nodMission.intHere > intFloor:
 			intFloor = nodMission.intHere
 			_say("On %s" % nodWorld.nodTower.name_of(intFloor))
+		if bolDreams and intTicks % INT_DREAMS_EVERY == 0 and nodSquad.nodDream.is_ready() and nodSquad.nodDream.next() != -2:
+			intDreamt += 1
+			_tap("drow_dream")
+			pckWay.clear()
 		_play_tick(nodMission)
 	_let_go()
 	var vc3Here: Vector3 = nodWorld.nodTower.to_local(nodWorld.nodPlayer.nodWalker.global_position)
 	_expect(fltStuck < FLT_GIVES_UP, "Never stuck for long" if fltStuck < FLT_GIVES_UP else "Stuck at %s on floor %d, on the way to %s" % [vc3Here.snappedf(0.1), nodMission.intHere, nodWorld.nodTower.to_local(vc3Goes).snappedf(0.1)])
 	_expect(intFloor == nodMission.resSettings.intFloors, "Got to the lowest floor")
-	_expect(nodMission.enmStage == TowerMission.Stage.WON, "%s, in %.0f s; %d guards down, a mate down %d times, you lost %.0f health" % ["Won" if nodMission.enmStage == TowerMission.Stage.WON else "Not won", float(intTicks - intFrom) / 60.0, nodMission.intKilled, intDowns, fltHurt])
+	_expect(nodMission.enmStage == TowerMission.Stage.WON, "%s, in %.0f s; %d guards down, a mate down %d times, you lost %.0f health, %d jumps" % ["Won" if nodMission.enmStage == TowerMission.Stage.WON else "Not won", float(intTicks - intFrom) / 60.0, nodMission.intKilled, intDowns, fltHurt, intDreamt])
 
 
 ## Another go: moved in the air, landed, all down, lost; and again, started over in the air.
@@ -314,6 +325,7 @@ func _check_again() -> void:
 		return
 	await _seconds(2.0)
 	await _check_orders()
+	await _check_dream()
 	bolSafe = false
 	for nodMate: TeamMate in nodWorld.nodSquad.arrMates:
 		_put_down(nodMate.nodBody)
@@ -364,6 +376,111 @@ func _check_orders() -> void:
 					fltTook += 0.5
 				_expect(_least_behind() > 0.0, "They are behind you, by %.1f m at least, after %.1f s" % [_least_behind(), fltTook])
 	nodSquad.order(Squad.Order.COVER)
+
+
+## Into each mate and home again, by the keys: you are where the mate was, with their health, and your body is where you were and fights on. Then being
+## pushed out, whoever you are in going down, and your own body going down, until somebody gets it up.
+func _check_dream() -> void:
+	var nodSquad: Squad = nodWorld.nodSquad
+	var nodDream: DreamWalk = nodSquad.nodDream
+	var nodPlayer: DrowPlayer = nodWorld.nodPlayer
+	bolSafe = false
+	for nodGuard: CorpGuard in nodWorld.nodMission.dicGuards[0]:
+		_put_down(nodGuard.nodBody)
+	nodPlayer.nodBody.fltHealth = 100.0
+	for intI: int in range(Squad.INT_MATES):
+		var nodMate: TeamMate = nodSquad.arrMates[intI]
+		nodMate.nodBody.get_up(1.0)
+		await _seconds(1.5)
+		nodMate.nodBody.fltHealth = 41.0 + float(intI)
+		nodMate.nodBody.fltSinceHurt = 0.0
+		nodPlayer.nodBody.fltHealth = 77.0
+		nodPlayer.nodBody.fltSinceHurt = 0.0
+		var vc3Mate: Vector3 = nodMate.global_position
+		var vc3You: Vector3 = nodPlayer.nodWalker.global_position
+		_tap(DreamWalk.ARR_KEYS[intI])
+		await _seconds(0.1)
+		var bolThere: bool = nodPlayer.nodWalker.global_position.distance_to(vc3Mate) < 0.6 and nodMate.global_position.distance_to(vc3You) < 0.6
+		_expect(nodDream.intIn == intI and bolThere and is_equal_approx(nodPlayer.nodBody.fltHealth, 41.0 + float(intI)) and is_equal_approx(nodDream.home_body().fltHealth, 77.0),
+			"In %s: where they were, with their health, and your body where you were" % nodMate.name)
+		_expect(nodPlayer.bolBetween and not nodPlayer.nodRifle.bolReady, "The view is on its way, the rifle down")
+		await _seconds(0.5)
+		_expect(not nodPlayer.bolBetween and nodPlayer.nodRifle.bolReady and nodPlayer.nodCamera.global_position.distance_to(nodPlayer.nodBody.eye()) < 0.3, "It has arrived, and you can shoot")
+		_expect(nodMate.nodPerson.nodMask.visible, "Your body wears its mask")
+		_tap("drow_dream")
+		await _seconds(0.5)
+		_expect(not nodDream.is_out() and is_equal_approx(nodPlayer.nodBody.fltHealth, 77.0) and not nodMate.nodPerson.nodMask.visible, "Home again, all as it was")
+	# Too soon again; pushed out in the end; your body shoots meanwhile.
+	nodDream.arrRest[0] = nodDream.resSettings.fltLeast * 0.5
+	_tap(DreamWalk.ARR_KEYS[0])
+	await _seconds(0.1)
+	_expect(not nodDream.is_out(), "Nobody lets you in who hasn't rested")
+	nodDream.arrRest[1] = 1.0
+	_tap(DreamWalk.ARR_KEYS[1])
+	await _seconds(0.5)
+	var arrFoes: Array[CorpGuard] = nodWorld.nodMission._put(0, 1, nodDream.home_body().global_position, 6.0, 20.0)
+	var arrShots: Array[int] = [0]
+	var cbCount: Callable = func(_vc3From: Vector3, _vc3To: Vector3, nodBy: HitBody) -> void:
+		arrShots[0] += int(nodBy == nodDream.home_body())
+	nodWorld.nodCombat.flew.connect(cbCount)
+	nodSquad.order(Squad.Order.ATTACK, nodDream.home_body().global_position)
+	var fltTook: float = 0.5
+	while nodDream.is_out() and fltTook < nodDream.resSettings.fltStay + 5.0:
+		if arrShots[0] == 0: # Alive until your body has shot.
+			for nodFoe2: CorpGuard in arrFoes:
+				nodFoe2.nodBody.fltHealth = nodFoe2.nodBody.fltMost
+		nodPlayer.nodBody.fltHealth = 100.0
+		nodDream.home_body().fltHealth = 100.0
+		await get_tree().physics_frame
+		fltTook += 1.0 / 60.0
+	nodWorld.nodCombat.flew.disconnect(cbCount)
+	_expect(arrShots[0] > 0, "Your body fights on without you: %d shots" % arrShots[0])
+	_expect(absf(fltTook - nodDream.resSettings.fltStay) < 1.0, "Pushed out after %.1f s" % fltTook)
+	for nodGuard: CorpGuard in nodWorld.nodMission.dicGuards[0]:
+		_put_down(nodGuard.nodBody)
+	nodSquad.order(Squad.Order.CLOSE)
+	await _seconds(5.0)
+	# Whoever you are in goes down.
+	nodDream.arrRest.fill(1.0)
+	_tap(DreamWalk.ARR_KEYS[2])
+	await _seconds(0.5)
+	_put_down(nodPlayer.nodBody)
+	await _seconds(0.1)
+	_expect(not nodDream.is_out() and not nodPlayer.nodBody.bolDown and nodDream.body_of(2).bolDown, "Whoever you are in goes down: you are home, and they lie there")
+	nodDream.body_of(2).get_up(1.0)
+	# Your own body goes down: you stay out, are handed on, and can go home once it is up.
+	await _seconds(1.5)
+	nodDream.arrRest.fill(1.0)
+	_tap(DreamWalk.ARR_KEYS[0])
+	await _seconds(0.5)
+	for nodMate: TeamMate in nodSquad.arrMates:
+		nodMate.process_mode = Node.PROCESS_MODE_DISABLED # Nobody helps yet.
+	nodPlayer.nodWalker.teleport(Transform3D(Basis.IDENTITY, nodWorld.nodNav.nearest(nodDream.home_body().global_position + Vector3(4.0, 0.0, 0.0))))
+	_put_down(nodDream.home_body())
+	_tap("drow_mate_1")
+	await _seconds(0.1)
+	_expect(nodDream.intIn == 0, "Your body is down: no way home")
+	nodDream.arrRest[0] = 0.0
+	await _seconds(0.1)
+	_expect(nodDream.is_out() and nodDream.intIn != 0 and nodWorld.nodMission.enmStage == TowerMission.Stage.DOWN, "Pushed out, you are handed on to %s" % nodSquad.arrMates[nodDream.intIn].name)
+	for nodMate: TeamMate in nodSquad.arrMates:
+		nodMate.process_mode = Node.PROCESS_MODE_INHERIT
+	fltTook = 0.0
+	while nodDream.home_body().bolDown and fltTook < 20.0:
+		nodDream.arrRest[nodDream.intIn] = 1.0
+		await get_tree().physics_frame
+		fltTook += 1.0 / 60.0
+	_expect(not nodDream.home_body().bolDown, "The others get your body up, after %.1f s" % fltTook)
+	_tap("drow_dream")
+	await _seconds(0.5)
+	_expect(not nodDream.is_out() and not nodPlayer.nodBody.bolDown, "And you can go home")
+	# Out of your own body when it is down already.
+	_put_down(nodPlayer.nodBody)
+	_tap(DreamWalk.ARR_KEYS[1])
+	await _seconds(0.1)
+	_expect(nodDream.intIn == 1 and not nodPlayer.nodBody.bolDown and nodDream.home_body().bolDown, "Down, you can still leave your body")
+	nodSquad.order(Squad.Order.COVER)
+	# The rest of the check goes on from here, out of your body: everybody down is lost all the same.
 
 
 ## How far behind you the one furthest forward is, metres.

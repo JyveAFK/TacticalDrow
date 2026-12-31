@@ -109,6 +109,24 @@ func last_seen(enmSide: HitBody.Party, nodWho: HitBody) -> Vector3:
 	return (arrKnown[enmSide][nodWho] as Seen).vc3At if arrKnown[enmSide].has(nodWho) else nodWho.global_position
 
 
+## Two of a side have changed places (DreamWalk): whoever minded the one minds the other now, who is where the first was.
+func swap(nodOne: HitBody, nodTwo: HitBody) -> void:
+	for dicKnown: Dictionary in arrKnown:
+		var varOne: Variant = dicKnown.get(nodOne)
+		var varTwo: Variant = dicKnown.get(nodTwo)
+		dicKnown.erase(nodOne)
+		dicKnown.erase(nodTwo)
+		if varOne != null:
+			dicKnown[nodTwo] = varOne
+		if varTwo != null:
+			dicKnown[nodOne] = varTwo
+	for nodBot: Fighter in arrBots:
+		if nodBot.nodFoe == nodOne:
+			nodBot.nodFoe = nodTwo
+		elif nodBot.nodFoe == nodTwo:
+			nodBot.nodFoe = nodOne
+
+
 func foes_of(enmSide: HitBody.Party) -> Array[HitBody]:
 	var arrOut: Array[HitBody] = []
 	for nodBody: HitBody in arrBodies:

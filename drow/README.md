@@ -46,9 +46,15 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   cloud: the people check, whole missions in two towers, pictures on the test range. Not tested: a bought or downloaded character, how it feels in play.
 - **Smooth turns for the gunship** (2026-12-31): the autopilot eases into a turn, banks through it and eases out, and joins its circle from the side instead of
   flying at the building and turning sharply. `fltTurnEaseDeg` and `fltPushEase` in the controller say how softly. Not tested: how it looks at a real frame rate.
+- **Milestone 2, dreamwalking** (2026-12-31): jump into any of the three team mates, see through their eyes and fight as them, with their health and magazine,
+  while your own body, masked, fights on as one of the team. Each lets you stay for 20 seconds, then pushes you out, and rests. If your body goes down you
+  stay out, handed on from one to the next, until somebody gets it up (you can too); with everybody down it is lost. Also when you are in it as it goes down.
+  Run in Godot 4.8 in the cloud: the mission check, which has a part for it, and whole missions in three towers with a jump every five seconds. Looked at in
+  pictures. Not tested: whether it is fun, how the jump feels and sounds, a gamepad.
 - Next: 5 more kinds of mission and the way in and out made richer, 6 a city that reacts, 7 breadth.
 
 Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run, Space jump, C crouch (Ctrl while held), E the computer or a manhole,
+Q dreamwalk (into who you look at, or who is best; and home), 4 5 6 into this one,
 H call the gunship or send it off, T subway train, Esc menu, F3 frame rate, F4 where bots can walk, F fly over the city and back.
 The team, press again for the second: 1 follow / cover (by twos; how they start), 2 stick close / hold where you look, 3 attack where you look / fall back behind you.
 In the gunship: right mouse zooms at the gun, P the gun or the pilot's seat, G the other door, L land on the roof. Flying: W S A D, Q E sideways, Space up, C down, mouse to look, V view.
@@ -61,7 +67,7 @@ godot --headless --path . --fixed-fps 60 res://drow/test/check_mission.tscn
 ```
 
 It takes about a minute and must end in "ALL GOOD". Run it before every pull request, with `tools/check_warnings.gd`, and with `drow/tools/check_overlaps.gd`
-after changing the Tower. `-- seed=5` plays another tower; the start of `drow/test/check_mission.gd` says what is checked. To watch it play, open the scene and
+after changing the Tower. `-- seed=5` plays another tower, `-- dream quick` a mission jumping from body to body all the way; the start of `drow/test/check_mission.gd` says what is checked. To watch it play, open the scene and
 press F6. A milestone that adds something to the mission adds its part to this check.
 
 The people's movements have a check of their own, half a minute: `godot --headless --path . --fixed-fps 60 res://drow/test/people.tscn -- --check`.
@@ -118,6 +124,10 @@ arms are shown. Git ignores `user_models/`, so they never go to GitHub. Without 
   `squad/team_mate.gd` (`TeamMate`): one of them, a `Fighter`.
 - `squad/squad_pairs.gd` (`SquadPairs`): the order to cover, by twos: you and a partner, and the other two, who cover while you move and then come up to you.
   How far and how long are at its top.
+- `dream/dream.tres` (`DreamSettings`): **how dreamwalking works**: how long a mate lets you stay, how long they rest; `bolOn` switches it off.
+  `dream/dream_walk.gd` (`DreamWalk`, `Squad.nodDream`): the jump. You are always the `DrowPlayer`: jumping swaps its place, health and magazine with that
+  `TeamMate`'s, who is your body from then on. So `nodPlayer` is whoever you are in; ask `home_body()`, `body_of()` and `name_of()` for whose body is whose.
+  `ui/dream_view.gd` (`DreamView`): what you see of it. `people/person_mask.gd` (`PersonMask`): the mask, on any model's head.
 - `gunship/gunship.tscn` (+ `helicopter_controller.gd`, `HelicopterController`): the helicopter for the drop and the pick-up. It flies
   itself: `fly_along()`, `land_at()`, `hold_at()`, `circle()`; or you do: `sit()`, `read_stick()`, `bolAutopilotOnly`; passengers go at `seat_transform(i)`; each side door has a gun, whose zoom is `fltZoomFov` and heat is `fltHeatSeconds`,
   `fltHotFrom`, `fltHotSpreadDeg` (0: shots don't go wider) and `bolSteam`. Solid only while it stands.

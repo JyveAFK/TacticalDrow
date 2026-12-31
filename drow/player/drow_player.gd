@@ -48,6 +48,10 @@ var bolSeated: bool = false
 var bolMans: bool = false
 ## Where you see from instead of your own eyes, or Vector3.INF. For this frame only (GunshipRide).
 var vc3EyeAt: Vector3 = Vector3.INF
+## Your view is on its way from one body to another (DreamWalk): how far it still is from your eyes and your look, and the rifle is away.
+var vc3EyeOff: Vector3 = Vector3.ZERO
+var vc2LookOff: Vector2 = Vector2.ZERO
+var bolBetween: bool = false
 
 
 func _ready() -> void:
@@ -131,7 +135,7 @@ func _process(fltDelta: float) -> void:
 	super(fltDelta)
 	if nodRifle != null:
 		nodRifle.nodWalker = nodWalker
-		nodRifle.bolReady = can_shoot() and bolArmed and not bolMans
+		nodRifle.bolReady = can_shoot() and bolArmed and not bolMans and not bolBetween
 	nodBody.bolAbsent = not is_afoot()
 	if Input.is_action_just_pressed("drow_crouch") and can_shoot() and not bolSeated:
 		bolCrouch = not bolCrouch
@@ -141,6 +145,18 @@ func _process(fltDelta: float) -> void:
 	fltLow = move_toward(fltLow, 1.0 if bolLow else 0.0, fltDelta / FLT_CROUCH_SECONDS)
 	fltFallen = move_toward(fltFallen, 1.0 if nodBody.bolDown else 0.0, fltDelta * 2.5)
 	nodBody.set_high(lerpf(HitBody.FLT_TALL, HitBody.FLT_CROUCHED, fltLow))
+
+
+## You are in another body from now on (DreamWalk), or back in your own. HitBody and Rifle have swapped their parts by now.
+func take_body(trnAt: Transform3D, vc3Speed: Vector3, vc2Look: Vector2, bolLow: bool) -> void:
+	nodWalker.teleport(trnAt)
+	nodWalker.velocity = vc3Speed
+	fltCamYaw = wrapf(vc2Look.x, -PI, PI)
+	fltCamPitch = clampf(vc2Look.y, -FLT_LOOK_LIMIT, FLT_LOOK_LIMIT)
+	fltFallen = 1.0 if nodBody.bolDown else 0.0
+	bolCrouch = bolLow and not nodBody.bolDown
+	fltLow = 1.0 if bolCrouch else 0.0
+	fltFalling = 0.0
 
 
 ## Aiming slows you down, and so does firing: no running then.
@@ -179,12 +195,12 @@ func _follow(fltDelta: float) -> void:
 	var vc3Eye: Vector3 = nodWalker.feet_drawn() + Vector3.UP * (lerpf(lerpf(FLT_EYE, FLT_EYE_LOW, smoothstep(0.0, 1.0, fltLow)), FLT_EYE_DOWN, smoothstep(0.0, 1.0, fltFallen)) + _sway(fltDelta))
 	if nodWalker.bolSwimming and not nodWalker.bolClimbing:
 		vc3Eye.y = nodWalker.fltWaterY + FLT_CAM_OVER_WATER
-	nodCamera.global_position = vc3Eye if vc3EyeAt == Vector3.INF else vc3EyeAt
+	nodCamera.global_position = vc3Eye + vc3EyeOff if vc3EyeAt == Vector3.INF else vc3EyeAt
 	var vc2Kick: Vector2 = nodRifle.vc2Kick if nodRifle != null else Vector2.ZERO
-	nodCamera.fltYaw = fltCamYaw + vc2Kick.x
-	nodCamera.fltPitch = clampf(fltCamPitch + vc2Kick.y, -FLT_LOOK_LIMIT, FLT_LOOK_LIMIT)
+	nodCamera.fltYaw = fltCamYaw + vc2Kick.x + vc2LookOff.x
+	nodCamera.fltPitch = clampf(fltCamPitch + vc2Kick.y + vc2LookOff.y, -FLT_LOOK_LIMIT, FLT_LOOK_LIMIT)
 	nodCamera._apply_rotation()
-	if fltFallen > 0.0:
+	if fltFallen > 0.0 and not bolBetween:
 		nodCamera.rotation.z = fltFallen * 0.9
 
 

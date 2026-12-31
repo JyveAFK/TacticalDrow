@@ -33,6 +33,31 @@ func setup_mate(nodNewSquad: Squad, nodNewFight: Fight, nodNewNav: NavTiles, col
 	setup_fighter(nodNewFight, nodNewNav, resMate, HitBody.Party.TEAM, PersonModel.drow(colLine) if resMate.bolBoxes else PersonModel.animated(false, colLine))
 
 
+## Somebody else is here from now on: you, who left your body with the mask on (bolMasked), or the mate again (DreamWalk).
+func take_body(trnAt: Transform3D, vc3Speed: Vector3, bolLow: bool, bolMasked: bool) -> void:
+	drop_cover()
+	put_at(trnAt.origin, trnAt.basis.get_euler().y)
+	velocity = vc3Speed
+	nodHelps = null
+	bolHasGoal = false
+	bolPulled = false
+	bolKneels = false
+	vc3PlacedBy = Vector3.INF
+	bolSees = false
+	fltSeen = 0.0
+	fltLookWait = 0.0
+	fltPressed = 0.0
+	fltStay = 0.0
+	fltCoverWait = 0.0
+	intBurst = 0
+	bolCrouch = bolLow
+	fltCrouch = 1.0 if bolLow else 0.0
+	fltFallen = 1.0 if nodBody.bolDown else 0.0
+	if nodPerson != null:
+		nodPerson.appear(nodBody.bolDown)
+		nodPerson.wear_mask(bolMasked)
+
+
 func _show() -> void:
 	super()
 	nodPerson.bolHelps = nodHelps != null and global_position.distance_to(nodHelps.global_position) < Squad.FLT_HELP_NEAR
