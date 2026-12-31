@@ -91,6 +91,12 @@ func forget_way() -> void:
 	vc3GainFrom = Vector3.INF
 
 
+## As if it had never been sent anywhere: after a lift, where it was going is on another floor.
+func forget_goal() -> void:
+	forget_way()
+	bolHasGoal = false
+
+
 func go_to(vc3Place: Vector3) -> void:
 	vc3Goal = vc3Place
 	bolHasGoal = true

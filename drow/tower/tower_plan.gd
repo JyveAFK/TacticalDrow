@@ -6,13 +6,13 @@ extends RefCounted
 ## intFloors, where the objective is. The stairs go down at the two ends in turn, so each floor has to be crossed from one end to the other. The
 ## lift is in the middle of the +z side.
 
-enum Look { FLOOR, WALL, DARK, METAL, WOOD, PLANT, GLASS, CEILING, LAMP, TRIM, ALARM, SCREEN, PAD }
+enum Look { FLOOR, WALL, DARK, METAL, WOOD, PLANT, GLASS, CEILING, LAMP, TRIM, ALARM, SCREEN, PAD, WHITE, CLOTH, GOO }
+## How you get down from a level: one flight of stairs, several floors of stairs in a shaft of their own, or a lift. This tower has only stairs.
+enum Way { STAIRS, LONG_STAIRS, LIFT }
 
 ## Solid but not drawn: as a wall, and as glass (people stop at it, bullets don't).
 const INT_UNSEEN: int = -1
 const INT_UNSEEN_GLASS: int = -2
-const FLT_LONG: float = 36.0
-const FLT_DEEP: float = 24.0
 ## From one floor to the next, and how thick the slabs are.
 const FLT_STOREY: float = 4.2
 const FLT_SLAB: float = 0.3
@@ -25,12 +25,10 @@ const FLT_STAIR_HALF: float = 3.3
 const FLT_STAIR_X: float = 16.45
 ## The lift's inside is this far either way from its middle.
 const FLT_LIFT_HALF: float = 1.6
-const FLT_LIFT_Z: float = 10.0
 const FLT_LIFT_DOOR: float = 1.9
 const FLT_DOOR_HIGH: float = 2.3
 const FLT_PARAPET: float = 1.1
-## Where the gunship lands: its middle, and the room kept clear for it either way.
-const VC2_PAD: Vector2 = Vector2(6.5, -2.0)
+## The room kept clear for the gunship, either way from the pad's middle.
 const FLT_PAD_HALF: float = 8.5
 
 
@@ -52,6 +50,14 @@ class Eye:
 	var fltSweep: float = 0.8
 
 
+## A doorway with sliding doors: its middle, on the floor, and how wide it is. bolAcross: in a wall that runs along z.
+class Door:
+	extends RefCounted
+	var vc3At: Vector3 = Vector3.ZERO
+	var fltWide: float = 1.8
+	var bolAcross: bool = false
+
+
 class Level:
 	extends RefCounted
 	var strName: String = ""
@@ -59,12 +65,22 @@ class Level:
 	var fltY: float = 0.0
 	var arrParts: Array[Part] = []
 	var arrLamps: Array[Vector3] = []
+	## Smaller ones, in corridors.
+	var arrDim: Array[Vector3] = []
 	var colLamp: Color = Color.WHITE
 	## Only for the quiet way in: the cameras, and where you stand at the switch for them (Vector3.INF: there is none).
 	var arrEyes: Array[Eye] = []
 	var vc3Switch: Vector3 = Vector3.INF
+	var arrDoors: Array[Door] = []
+	## The way down from here.
+	var enmDown: Way = Way.STAIRS
 
 
+## How long and how deep it is; the lift that takes you out (x and z of its middle; its door is on the -z side); where the gunship lands. WidePlan has others.
+var fltLong: float = 36.0
+var fltDeep: float = 24.0
+var vc2Lift: Vector2 = Vector2(0.0, 10.0)
+var vc2Pad: Vector2 = Vector2(6.5, -2.0)
 var intFloors: int = 5
 ## For the quiet way in, with cameras. The rooms are the same but for what would stand in front of them.
 var bolQuiet: bool = false
@@ -75,6 +91,8 @@ var objRandom: RandomNumberGenerator = RandomNumberGenerator.new()
 var objNow: Level
 ## What is kept clear of furniture on this level, and what has been put there.
 var arrTaken: Array[Rect2] = []
+## Solid blocks whose inside must not count as a floor to walk on (Tower fills them for the walkable map).
+var arrFills: Array[AABB] = []
 
 
 static func make(intSeed: int, intNewFloors: int, bolNewQuiet: bool = false) -> TowerPlan:
@@ -93,6 +111,16 @@ func height_of(intLevel: int) -> float:
 
 func top() -> float:
 	return height_of(0)
+
+
+## Which level a height belongs to: from a metre under its floor up to a metre under the next one's.
+func level_at(fltY: float) -> int:
+	return clampi(ceili((top() - fltY - 1.0) / FLT_STOREY), 0, intFloors)
+
+
+## How many floors under the roof a level is; the lift and the long stairs of the wide building pass some that are not made.
+func storey_of(intLevel: int) -> int:
+	return intLevel
 
 
 ## Which end the stairs down from a level are at: -1 or 1.
@@ -134,7 +162,7 @@ func _span(vc3A: Vector3, vc3B: Vector3, intLook: int, bolSolid: bool = true) ->
 ## Whether there is room for furniture here; if so it is taken, with fltRoom left round it to walk.
 func _take(fltX: float, fltZ: float, vc2Size: Vector2, fltRoom: float = 0.85) -> bool:
 	var rctWant: Rect2 = Rect2(Vector2(fltX, fltZ) - vc2Size * 0.5, vc2Size).grow(fltRoom)
-	if absf(fltX) + vc2Size.x * 0.5 > FLT_LONG * 0.5 - 1.3 or absf(fltZ) + vc2Size.y * 0.5 > FLT_DEEP * 0.5 - 1.3:
+	if absf(fltX) + vc2Size.x * 0.5 > fltLong * 0.5 - 1.3 or absf(fltZ) + vc2Size.y * 0.5 > fltDeep * 0.5 - 1.3:
 		return false
 	for rctOther: Rect2 in arrTaken:
 		if rctOther.intersects(rctWant):
@@ -150,7 +178,7 @@ func _level(intLevel: int) -> void:
 	objNow.fltY = height_of(intLevel)
 	arrLevels.append(objNow)
 	arrTaken.clear()
-	arrTaken.append(Rect2(-2.6, FLT_LIFT_Z - 4.2, 5.2, 7.0)) # In front of the lift.
+	arrTaken.append(Rect2(-2.6, vc2Lift.y - 4.2, 5.2, 7.0)) # In front of the lift.
 	_slab(intLevel)
 	if intLevel > 0:
 		_stairs_room(stairs_side(intLevel - 1), true)
@@ -182,11 +210,11 @@ func _level(intLevel: int) -> void:
 func _slab(intLevel: int) -> void:
 	var intLook: int = Look.DARK if intLevel == 0 else Look.FLOOR
 	if intLevel == intFloors:
-		_span(Vector3(-FLT_LONG * 0.5, -FLT_SLAB, -FLT_DEEP * 0.5), Vector3(FLT_LONG * 0.5, 0.0, FLT_DEEP * 0.5), intLook)
+		_span(Vector3(-fltLong * 0.5, -FLT_SLAB, -fltDeep * 0.5), Vector3(fltLong * 0.5, 0.0, fltDeep * 0.5), intLook)
 		return
 	# Up to the outer walls of the floor below, which reach as high as this.
-	var fltX: float = FLT_LONG * 0.5 - FLT_WALL
-	var fltZ: float = FLT_DEEP * 0.5 - FLT_WALL
+	var fltX: float = fltLong * 0.5 - FLT_WALL
+	var fltZ: float = fltDeep * 0.5 - FLT_WALL
 	var fltSide: float = stairs_side(intLevel)
 	var fltIn: float = FLT_STAIR_X - FLT_STAIR_WIDE * 0.5
 	var fltOut: float = FLT_STAIR_X + FLT_STAIR_WIDE * 0.5
@@ -198,16 +226,20 @@ func _slab(intLevel: int) -> void:
 
 ## A flight of stairs down from this level: a slope to walk on, and steps to look at.
 func _flight(fltSide: float) -> void:
-	var fltAcross: float = FLT_STAIR_X * fltSide
+	_flight_at(Vector3(FLT_STAIR_X * fltSide, 0.0, 0.0), 1.0)
+
+
+## A flight that starts at height vc3At.y and goes down one storey, its middle at vc3At. fltWay: towards +z (1) or -z (-1).
+func _flight_at(vc3At: Vector3, fltWay: float) -> void:
 	var fltLean: float = atan2(FLT_STOREY, FLT_STAIR_HALF * 2.0)
 	var fltSlope: float = Vector2(FLT_STOREY, FLT_STAIR_HALF * 2.0).length()
-	var vc3Down: Vector3 = Vector3(0.0, -cos(fltLean), -sin(fltLean)) * 0.1
-	var objSlope: Part = _add(Vector3(fltAcross, -FLT_STOREY * 0.5, 0.0) + vc3Down, Vector3(FLT_STAIR_WIDE, 0.2, fltSlope), Look.DARK)
-	objSlope.fltLean = fltLean
+	var vc3Down: Vector3 = Vector3(0.0, -cos(fltLean), -sin(fltLean) * fltWay) * 0.1
+	var objSlope: Part = _add(vc3At + Vector3(0.0, -FLT_STOREY * 0.5, 0.0) + vc3Down, Vector3(FLT_STAIR_WIDE, 0.2, fltSlope), Look.DARK)
+	objSlope.fltLean = fltLean * fltWay
 	const INT_STEPS: int = 22
 	for intI: int in range(INT_STEPS):
 		var fltShare: float = (float(intI) + 0.5) / float(INT_STEPS)
-		_add(Vector3(fltAcross, -FLT_STOREY * fltShare - 0.04, lerpf(-FLT_STAIR_HALF, FLT_STAIR_HALF, fltShare)),
+		_add(vc3At + Vector3(0.0, -FLT_STOREY * fltShare - 0.04, lerpf(-FLT_STAIR_HALF, FLT_STAIR_HALF, fltShare) * fltWay),
 			Vector3(FLT_STAIR_WIDE, 0.1, FLT_STAIR_HALF * 2.0 / float(INT_STEPS) + 0.02), Look.METAL if intI % 2 == 0 else Look.DARK, false)
 
 
@@ -216,7 +248,7 @@ func _flight(fltSide: float) -> void:
 func _stairs_room(fltSide: float, bolBelow: bool) -> void:
 	var fltIn: float = fltSide * (FLT_STAIR_X - FLT_STAIR_WIDE * 0.5 - 0.1)
 	# To the window: in the sill, not through it.
-	var fltEnd: float = fltSide * (FLT_LONG * 0.5 - 0.15)
+	var fltEnd: float = fltSide * (fltLong * 0.5 - 0.15)
 	arrTaken.append(Rect2(fltSide * FLT_STAIR_X - 2.8, -FLT_STAIR_HALF - 3.0, 5.6, FLT_STAIR_HALF * 2.0 + 6.0))
 	if bolBelow:
 		_span(Vector3(fltIn - 0.1, 0.0, -FLT_STAIR_HALF), Vector3(fltIn + 0.1, FLT_STOREY - FLT_SLAB, FLT_STAIR_HALF), Look.WALL)
@@ -236,13 +268,13 @@ func _outside() -> void:
 	var fltHead: float = FLT_STOREY - FLT_SLAB - 0.55
 	for fltSide: float in [-1.0, 1.0]:
 		for bolLong: bool in [true, false] as Array[bool]:
-			var fltOut: float = (FLT_DEEP if bolLong else FLT_LONG) * 0.5
-			var fltHalf: float = (FLT_LONG if bolLong else FLT_DEEP) * 0.5
+			var fltOut: float = (fltDeep if bolLong else fltLong) * 0.5
+			var fltHalf: float = (fltLong if bolLong else fltDeep) * 0.5
 			_ring(bolLong, fltSide, fltOut - FLT_WALL, fltOut, fltHalf, 0.0, FLT_SILL, Look.DARK)
 			_ring(bolLong, fltSide, fltOut - FLT_WALL, fltOut, fltHalf, fltHead, FLT_STOREY, Look.DARK)
 			_ring(bolLong, fltSide, fltOut - 0.14, fltOut - 0.08, fltHalf, FLT_SILL, fltHead, Look.GLASS)
 			_ring(bolLong, fltSide, fltOut, fltOut + 0.03, fltHalf, FLT_STOREY - 0.12, FLT_STOREY - 0.06, Look.TRIM, false)
-			var intColumns: int = 8 if bolLong else 6
+			var intColumns: int = roundi(fltLong / 4.5) if bolLong else roundi(fltDeep / 4.0)
 			for intI: int in range(intColumns + 1):
 				var fltAt: float = lerpf(-fltHalf + 0.2, fltHalf - 0.2, float(intI) / float(intColumns))
 				var vc3At: Vector3 = Vector3(fltAt, (FLT_SILL + fltHead) * 0.5, fltSide * (fltOut - 0.15))
@@ -259,18 +291,24 @@ func _ring(bolLong: bool, fltSide: float, fltFrom: float, fltTo: float, fltHalf:
 
 ## The lift's walls. bolOpen: with a doorway (TowerLift makes the doors); otherwise a door that stays shut.
 func _lift_shaft(bolOpen: bool, fltHigh: float = FLT_STOREY - FLT_SLAB) -> void:
+	_shaft_at(vc2Lift, bolOpen, fltHigh)
+
+
+## A lift's walls round a cabin whose middle is at vc2At.
+func _shaft_at(vc2At: Vector2, bolOpen: bool, fltHigh: float) -> void:
 	var fltIn: float = FLT_LIFT_HALF
 	var fltOut: float = FLT_LIFT_HALF + 0.2
-	var fltFront: float = FLT_LIFT_Z - fltIn
-	var fltBack: float = FLT_DEEP * 0.5 - FLT_WALL
+	var fltFront: float = vc2At.y - fltIn
+	var fltBack: float = vc2At.y + fltIn + 0.15
+	var fltX: float = vc2At.x
 	for fltSide: float in [-1.0, 1.0]:
-		_span(Vector3(fltSide * fltIn, 0.0, fltFront - 0.2), Vector3(fltSide * fltOut, fltHigh, fltBack), Look.WALL)
-		_span(Vector3(fltSide * FLT_LIFT_DOOR * 0.5, 0.0, fltFront - 0.2), Vector3(fltSide * fltIn, fltHigh, fltFront), Look.WALL)
-		_span(Vector3(fltSide * (FLT_LIFT_DOOR * 0.5 + 0.08), 0.0, fltFront - 0.23), Vector3(fltSide * FLT_LIFT_DOOR * 0.5, FLT_DOOR_HIGH, fltFront - 0.2), Look.TRIM, false)
-	_span(Vector3(-FLT_LIFT_DOOR * 0.5, FLT_DOOR_HIGH, fltFront - 0.2), Vector3(FLT_LIFT_DOOR * 0.5, fltHigh, fltFront), Look.WALL)
-	_span(Vector3(-fltIn, 0.0, fltBack - 0.15), Vector3(fltIn, fltHigh, fltBack), Look.WALL)
+		_span(Vector3(fltX + fltSide * fltIn, 0.0, fltFront - 0.2), Vector3(fltX + fltSide * fltOut, fltHigh, fltBack), Look.WALL)
+		_span(Vector3(fltX + fltSide * FLT_LIFT_DOOR * 0.5, 0.0, fltFront - 0.2), Vector3(fltX + fltSide * fltIn, fltHigh, fltFront), Look.WALL)
+		_span(Vector3(fltX + fltSide * (FLT_LIFT_DOOR * 0.5 + 0.08), 0.0, fltFront - 0.23), Vector3(fltX + fltSide * FLT_LIFT_DOOR * 0.5, FLT_DOOR_HIGH, fltFront - 0.2), Look.TRIM, false)
+	_span(Vector3(fltX - FLT_LIFT_DOOR * 0.5, FLT_DOOR_HIGH, fltFront - 0.2), Vector3(fltX + FLT_LIFT_DOOR * 0.5, fltHigh, fltFront), Look.WALL)
+	_span(Vector3(fltX - fltIn, 0.0, fltBack - 0.15), Vector3(fltX + fltIn, fltHigh, fltBack), Look.WALL)
 	if not bolOpen:
-		_span(Vector3(-FLT_LIFT_DOOR * 0.5, 0.0, fltFront - 0.12), Vector3(FLT_LIFT_DOOR * 0.5, FLT_DOOR_HIGH, fltFront - 0.04), Look.METAL)
+		_span(Vector3(fltX - FLT_LIFT_DOOR * 0.5, 0.0, fltFront - 0.12), Vector3(fltX + FLT_LIFT_DOOR * 0.5, FLT_DOOR_HIGH, fltFront - 0.04), Look.METAL)
 
 
 ## Under the slab above: strips of light, and where the lamps hang.
@@ -284,10 +322,10 @@ func _ceiling() -> void:
 
 ## A wall across the tower at x, with doorways 2.2 m wide at these z.
 func _wall_across(fltX: float, arrDoors: Array[float], intLook: int = Look.WALL) -> void:
-	var fltFrom: float = -FLT_DEEP * 0.5 + FLT_WALL
+	var fltFrom: float = -fltDeep * 0.5 + FLT_WALL
 	var fltHigh: float = FLT_STOREY - FLT_SLAB
 	for fltDoor: float in arrDoors + [INF] as Array[float]:
-		var fltTo: float = minf(fltDoor - 1.1, FLT_DEEP * 0.5 - FLT_WALL)
+		var fltTo: float = minf(fltDoor - 1.1, fltDeep * 0.5 - FLT_WALL)
 		if fltTo > fltFrom:
 			_span(Vector3(fltX - 0.1, 0.0, fltFrom), Vector3(fltX + 0.1, fltHigh, fltTo), intLook)
 			arrTaken.append(Rect2(fltX - 0.1, fltFrom, 0.2, fltTo - fltFrom))
@@ -313,7 +351,7 @@ func _camera(fltX: float, fltZ: float, fltYaw: float, fltSweep: float) -> void:
 
 ## The switch for this floor's cameras: a cabinet against the wall on the +z side.
 func _switch(fltX: float) -> void:
-	var fltBack: float = FLT_DEEP * 0.5 - FLT_WALL - 0.12
+	var fltBack: float = fltDeep * 0.5 - FLT_WALL - 0.12
 	_span(Vector3(fltX - 0.5, 0.0, fltBack - 0.42), Vector3(fltX + 0.5, 1.75, fltBack), Look.METAL)
 	_span(Vector3(fltX - 0.2, 1.2, fltBack - 0.45), Vector3(fltX + 0.2, 1.45, fltBack - 0.4), Look.SCREEN, false)
 	_span(Vector3(fltX - 0.52, 1.75, fltBack - 0.44), Vector3(fltX + 0.52, 1.8, fltBack), Look.ALARM, false)
@@ -457,8 +495,8 @@ func _vault() -> void:
 
 ## The closed storey between the old roof and the lowest floor.
 func _foot() -> void:
-	var fltX: float = FLT_LONG * 0.5
-	var fltZ: float = FLT_DEEP * 0.5
+	var fltX: float = fltLong * 0.5
+	var fltZ: float = fltDeep * 0.5
 	for fltSide: float in [-1.0, 1.0]:
 		_span(Vector3(-fltX, -FLT_FOOT - 0.5, fltSide * (fltZ - FLT_WALL)), Vector3(fltX, -FLT_SLAB, fltSide * fltZ), Look.DARK)
 		_span(Vector3(fltSide * (fltX - FLT_WALL), -FLT_FOOT - 0.5, -fltZ), Vector3(fltSide * fltX, -FLT_SLAB, fltZ), Look.DARK)
@@ -468,42 +506,58 @@ func _foot() -> void:
 
 
 func _roof() -> void:
-	objNow.strName = "Roof"
-	objNow.colLamp = Color(1.0, 0.6, 0.35)
-	for fltSide: float in [-1.0, 1.0]:
-		for bolLong: bool in [true, false] as Array[bool]:
-			var fltOut: float = (FLT_DEEP if bolLong else FLT_LONG) * 0.5
-			var fltHalf: float = (FLT_LONG if bolLong else FLT_DEEP) * 0.5
-			_ring(bolLong, fltSide, fltOut - 0.3, fltOut, fltHalf, 0.0, FLT_PARAPET, Look.DARK)
-			_ring(bolLong, fltSide, fltOut - 0.32, fltOut + 0.02, fltHalf, FLT_PARAPET, FLT_PARAPET + 0.05, Look.TRIM, false)
-			# Nobody falls off.
-			_ring(bolLong, fltSide, fltOut - 0.1, fltOut, fltHalf, FLT_PARAPET, 5.0, INT_UNSEEN_GLASS)
-	# The hut over the stairs, open on the side they start at.
-	var fltAt: float = stairs_side(0) * FLT_STAIR_X
-	var fltWide: float = FLT_STAIR_WIDE * 0.5 + 0.1
-	for fltSide: float in [-1.0, 1.0]:
-		# A little thicker inwards on the parapet's side, to hide that and its trim.
-		var fltThick: float = 0.15 if fltSide == signf(fltAt) else 0.1
-		_span(Vector3(fltAt + fltSide * (fltWide - fltThick), 0.0, -FLT_STAIR_HALF - 0.4), Vector3(fltAt + fltSide * (fltWide + 0.1), 2.8, FLT_STAIR_HALF + 0.2), Look.WALL)
-		_span(Vector3(fltAt + fltSide * fltWide - 0.12, 0.0, -FLT_STAIR_HALF - 0.44), Vector3(fltAt + fltSide * fltWide + 0.12, 2.8, -FLT_STAIR_HALF - 0.4), Look.TRIM, false)
-	_span(Vector3(fltAt - fltWide, 0.0, FLT_STAIR_HALF), Vector3(fltAt + fltWide, 2.8, FLT_STAIR_HALF + 0.2), Look.WALL)
-	_span(Vector3(fltAt - fltWide - 0.2, 2.8, -FLT_STAIR_HALF - 0.6), Vector3(fltAt + fltWide + 0.2, 3.0, FLT_STAIR_HALF + 0.3), Look.DARK)
-	_add(Vector3(fltAt, 2.72, 0.0), Vector3(0.2, 0.05, 3.0), Look.LAMP, false)
-	objNow.arrLamps.append(Vector3(fltAt, objNow.fltY + 1.9, -FLT_STAIR_HALF))
-	# The lift's house.
-	_lift_shaft(true, 3.0)
-	_span(Vector3(-FLT_LIFT_HALF - 0.4, 3.0, FLT_LIFT_Z - FLT_LIFT_HALF - 0.5), Vector3(FLT_LIFT_HALF + 0.4, 3.2, FLT_DEEP * 0.5 - 0.1), Look.DARK)
-	objNow.arrLamps.append(Vector3(0.0, objNow.fltY + 2.6, FLT_LIFT_Z - FLT_LIFT_HALF - 1.2))
-	# The pad: marked, and kept clear.
-	arrTaken.append(Rect2(VC2_PAD - Vector2.ONE * FLT_PAD_HALF, Vector2.ONE * FLT_PAD_HALF * 2.0).grow(-0.85))
-	_add(Vector3(VC2_PAD.x, 0.015, VC2_PAD.y), Vector3(13.0, 0.03, 13.0), Look.PAD, false)
-	for vc2At: Vector2 in [Vector2(-1.4, 0.0), Vector2(1.4, 0.0), Vector2.ZERO]:
-		_add(Vector3(VC2_PAD.x + vc2At.x, 0.035, VC2_PAD.y), Vector3(2.4, 0.02, 0.45) if vc2At == Vector2.ZERO else Vector3(0.45, 0.02, 4.0), Look.LAMP, false)
-	for fltX: float in [-1.0, 1.0]:
-		for fltZ: float in [-1.0, 1.0]:
-			_add(Vector3(VC2_PAD.x + fltX * 6.5, 0.06, VC2_PAD.y + fltZ * 6.5), Vector3(0.35, 0.12, 0.35), Look.ALARM, false)
-			objNow.arrLamps.append(Vector3(VC2_PAD.x + fltX * 6.5, objNow.fltY + 1.2, VC2_PAD.y + fltZ * 6.5))
+	_roof_edge()
+	_stairs_hut(Vector2(stairs_side(0) * FLT_STAIR_X, 0.0))
+	_lift_house()
+	_pad()
 	# Machinery to hide behind.
 	for vc4At: Vector4 in [Vector4(-7.0, -8.6, 3.4, 1.6), Vector4(-7.4, -4.2, 1.6, 3.0), Vector4(-6.6, 1.0, 3.2, 1.5), Vector4(-7.6, 6.2, 1.6, 3.0), Vector4(-11.6, -8.0, 1.6, 2.6),
 			Vector4(-11.8, 8.2, 3.0, 1.6), Vector4(-4.4, 8.4, 1.4, 2.2), Vector4(6.0, 9.2, 3.4, 1.5), Vector4(11.6, 9.0, 2.6, 1.4), Vector4(-11.0, 1.4, 1.4, 2.4)]:
 		_crate(vc4At.x, vc4At.y, Vector3(vc4At.z, 1.25 if objRandom.randf() < 0.65 else 2.1, vc4At.w))
+
+
+func _roof_edge() -> void:
+	objNow.strName = "Roof"
+	objNow.colLamp = Color(1.0, 0.6, 0.35)
+	for fltSide: float in [-1.0, 1.0]:
+		for bolLong: bool in [true, false] as Array[bool]:
+			var fltOut: float = (fltDeep if bolLong else fltLong) * 0.5
+			var fltHalf: float = (fltLong if bolLong else fltDeep) * 0.5
+			_ring(bolLong, fltSide, fltOut - 0.3, fltOut, fltHalf, 0.0, FLT_PARAPET, Look.DARK)
+			_ring(bolLong, fltSide, fltOut - 0.32, fltOut + 0.02, fltHalf, FLT_PARAPET, FLT_PARAPET + 0.05, Look.TRIM, false)
+			# Nobody falls off.
+			_ring(bolLong, fltSide, fltOut - 0.1, fltOut, fltHalf, FLT_PARAPET, 5.0, INT_UNSEEN_GLASS)
+
+
+## The hut over the stairs, open on the side they start at.
+func _stairs_hut(vc2At: Vector2) -> void:
+	var fltAt: float = vc2At.x
+	var fltZ: float = vc2At.y
+	var fltWide: float = FLT_STAIR_WIDE * 0.5 + 0.1
+	for fltSide: float in [-1.0, 1.0]:
+		# A little thicker inwards on the parapet's side, to hide that and its trim.
+		var fltThick: float = 0.15 if fltSide == signf(fltAt) else 0.1
+		_span(Vector3(fltAt + fltSide * (fltWide - fltThick), 0.0, fltZ - FLT_STAIR_HALF - 0.4), Vector3(fltAt + fltSide * (fltWide + 0.1), 2.8, fltZ + FLT_STAIR_HALF + 0.2), Look.WALL)
+		_span(Vector3(fltAt + fltSide * fltWide - 0.12, 0.0, fltZ - FLT_STAIR_HALF - 0.44), Vector3(fltAt + fltSide * fltWide + 0.12, 2.8, fltZ - FLT_STAIR_HALF - 0.4), Look.TRIM, false)
+	_span(Vector3(fltAt - fltWide, 0.0, fltZ + FLT_STAIR_HALF), Vector3(fltAt + fltWide, 2.8, fltZ + FLT_STAIR_HALF + 0.2), Look.WALL)
+	_span(Vector3(fltAt - fltWide - 0.2, 2.8, fltZ - FLT_STAIR_HALF - 0.6), Vector3(fltAt + fltWide + 0.2, 3.0, fltZ + FLT_STAIR_HALF + 0.3), Look.DARK)
+	_add(Vector3(fltAt, 2.72, fltZ), Vector3(0.2, 0.05, 3.0), Look.LAMP, false)
+	objNow.arrLamps.append(Vector3(fltAt, objNow.fltY + 1.9, fltZ - FLT_STAIR_HALF))
+
+
+func _lift_house() -> void:
+	_lift_shaft(true, 3.0)
+	_span(Vector3(vc2Lift.x - FLT_LIFT_HALF - 0.4, 3.0, vc2Lift.y - FLT_LIFT_HALF - 0.5), Vector3(vc2Lift.x + FLT_LIFT_HALF + 0.4, 3.2, vc2Lift.y + FLT_LIFT_HALF + 0.3), Look.DARK)
+	objNow.arrLamps.append(Vector3(vc2Lift.x, objNow.fltY + 2.6, vc2Lift.y - FLT_LIFT_HALF - 1.2))
+
+
+## The pad: marked, and kept clear.
+func _pad() -> void:
+	arrTaken.append(Rect2(vc2Pad - Vector2.ONE * FLT_PAD_HALF, Vector2.ONE * FLT_PAD_HALF * 2.0).grow(-0.85))
+	_add(Vector3(vc2Pad.x, 0.015, vc2Pad.y), Vector3(13.0, 0.03, 13.0), Look.PAD, false)
+	for vc2At: Vector2 in [Vector2(-1.4, 0.0), Vector2(1.4, 0.0), Vector2.ZERO]:
+		_add(Vector3(vc2Pad.x + vc2At.x, 0.035, vc2Pad.y), Vector3(2.4, 0.02, 0.45) if vc2At == Vector2.ZERO else Vector3(0.45, 0.02, 4.0), Look.LAMP, false)
+	for fltX: float in [-1.0, 1.0]:
+		for fltZ: float in [-1.0, 1.0]:
+			_add(Vector3(vc2Pad.x + fltX * 6.5, 0.06, vc2Pad.y + fltZ * 6.5), Vector3(0.35, 0.12, 0.35), Look.ALARM, false)
+			objNow.arrLamps.append(Vector3(vc2Pad.x + fltX * 6.5, objNow.fltY + 1.2, vc2Pad.y + fltZ * 6.5))

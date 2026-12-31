@@ -1,5 +1,5 @@
 extends Control
-## The title: the quiet way in, storming the roof, Options, Quit. Either way in shows the loading cover, then opens the city (drow/world/drow_world.tscn).
+## The title: the quiet way in, storming the roof, which building, Options, Quit. Either way in shows the loading cover, then opens the city (drow/world/drow_world.tscn).
 
 const STR_WORLD_SCENE: String = "res://drow/world/drow_world.tscn"
 const COL_BACK: Color = Color(0.025, 0.012, 0.045)
@@ -7,6 +7,7 @@ const COL_BACK: Color = Color(0.025, 0.012, 0.045)
 var nodMenu: PanelContainer
 var nodOptions: OptionsMenu
 var nodDeploy: Button
+var nodBuilding: Button
 
 
 func _ready() -> void:
@@ -25,6 +26,9 @@ func _ready() -> void:
 	nodDeploy = Ui.main_button("Quiet way in", _deploy.bind(TowerMissionSettings.Way.QUIET))
 	nodColumn.add_child(nodDeploy)
 	nodColumn.add_child(Ui.button("Storm the roof", _deploy.bind(TowerMissionSettings.Way.LOUD), 46.0))
+	nodBuilding = Ui.button("", _switch_building, 46.0)
+	nodColumn.add_child(nodBuilding)
+	_name_building()
 	nodColumn.add_child(Ui.button("Options", func() -> void:
 		nodMenu.hide()
 		nodOptions.show(), 46.0))
@@ -38,6 +42,15 @@ func _ready() -> void:
 		nodMenu.show()
 		nodDeploy.grab_focus())
 	nodDeploy.grab_focus.call_deferred()
+
+
+func _switch_building() -> void:
+	TowerMissionSettings.bolWideAsked = not TowerMissionSettings.bolWideAsked
+	_name_building()
+
+
+func _name_building() -> void:
+	nodBuilding.text = "Building: %s" % ("wide, with rooms" if TowerMissionSettings.bolWideAsked else "the first tower")
 
 
 func _deploy(enmWay: TowerMissionSettings.Way) -> void:

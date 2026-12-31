@@ -1,11 +1,13 @@
 class_name TowerLift
 extends Node3D
-## The lift from the lowest floor straight to the roof. Two cabins that look the same, one at either end: once its doors are shut you can't tell,
-## so at the end of the ride everybody in it is simply put in the other one. Shut until unlock(); then the lower doors open, and it goes up by itself
-## once you are inside.
+## A lift, from one floor to another, one way: the one from the lowest floor straight to the roof, or one part of the way down. Two cabins that look the same,
+## one at either end: once its doors are shut you can't tell, so at the end of the ride everybody in it is simply put in the other one. Shut until
+## unlock(); then the doors where it starts open, and it goes by itself once you are inside.
 
 signal left
 signal arrived
+## You got out again before it went.
+signal stayed
 
 const FLT_DOOR_SECONDS: float = 0.7
 const FLT_RIDE_SECONDS: float = 4.5
@@ -13,7 +15,7 @@ const FLT_RIDE_SECONDS: float = 4.5
 const FLT_BOARD_SECONDS: float = 0.9
 const COL_INSIDE: Color = Color(0.85, 0.9, 1.0)
 
-enum Phase { LOCKED, OPEN, SHUTTING, RIDING, UP }
+enum Phase { LOCKED, OPEN, SHUTTING, RIDING, THERE }
 
 
 class Cabin:
@@ -27,8 +29,8 @@ class Cabin:
 
 
 var nodTower: Tower
-var objLow: Cabin
-var objHigh: Cabin
+var objFrom: Cabin
+var objTo: Cabin
 var enmPhase: Phase = Phase.LOCKED
 var fltTime: float = 0.0
 ## Whoever rides along: func() -> Array[Node3D] of WalkControllers, you first. func(nodWho) is asked nothing: they are teleported.
@@ -36,10 +38,11 @@ var cbRiders: Callable = Callable()
 var nodHum: AudioStreamPlayer3D
 
 
-func setup(nodNewTower: Tower) -> void:
+## From one spot to another, in the Tower: the middles of the cabins' floors.
+func setup(nodNewTower: Tower, vc3From: Vector3, vc3To: Vector3) -> void:
 	nodTower = nodNewTower
-	objLow = _make_cabin(nodTower.objPlan.height_of(nodTower.objPlan.intFloors))
-	objHigh = _make_cabin(nodTower.objPlan.top())
+	objFrom = _make_cabin(vc3From)
+	objTo = _make_cabin(vc3To)
 	nodHum = AudioStreamPlayer3D.new()
 	nodHum.stream = load("res://drow/sound/lift.wav") as AudioStream
 	nodHum.bus = &"Effects"
@@ -50,24 +53,37 @@ func setup(nodNewTower: Tower) -> void:
 func unlock() -> void:
 	if enmPhase == Phase.LOCKED:
 		enmPhase = Phase.OPEN
-		objLow.bolOpen = true
+		objFrom.bolOpen = true
 		fltTime = 0.0
 
 
-## The middle of the lower cabin's floor, in the world.
+## The middle of the floor of the cabin you get in at, and of the one you get out of, in the world.
 func entrance() -> Vector3:
-	return objLow.nodAt.global_position
+	return objFrom.nodAt.global_position
+
+
+func way_out() -> Vector3:
+	return objTo.nodAt.global_position
+
+
+## In either cabin or its doorway: nowhere to stand about or hide.
+func is_in(vc3At: Vector3) -> bool:
+	for objCabin: Cabin in [objFrom, objTo] as Array[Cabin]:
+		var vc3Here: Vector3 = objCabin.nodAt.to_local(vc3At)
+		if absf(vc3Here.x) < TowerPlan.FLT_LIFT_HALF + 0.2 and absf(vc3Here.z) < TowerPlan.FLT_LIFT_HALF + 0.3 and absf(vc3Here.y) < 2.0:
+			return true
+	return false
 
 
 func is_inside(vc3At: Vector3) -> bool:
-	var vc3Here: Vector3 = objLow.nodAt.to_local(vc3At)
+	var vc3Here: Vector3 = objFrom.nodAt.to_local(vc3At)
 	return absf(vc3Here.x) < TowerPlan.FLT_LIFT_HALF and absf(vc3Here.z) < TowerPlan.FLT_LIFT_HALF - 0.25 and vc3Here.y > -0.5 and vc3Here.y < 2.5
 
 
 func _physics_process(fltDelta: float) -> void:
-	for objCabin: Cabin in [objLow, objHigh] as Array[Cabin]:
+	for objCabin: Cabin in [objFrom, objTo] as Array[Cabin]:
 		_move_doors(objCabin, fltDelta)
-	if enmPhase == Phase.LOCKED or enmPhase == Phase.UP or not cbRiders.is_valid():
+	if enmPhase == Phase.LOCKED or enmPhase == Phase.THERE or not cbRiders.is_valid():
 		return
 	var arrRiders: Array[WalkController] = cbRiders.call()
 	if arrRiders.is_empty():
@@ -77,7 +93,7 @@ func _physics_process(fltDelta: float) -> void:
 			fltTime = fltTime + fltDelta if is_inside(arrRiders[0].global_position) else 0.0
 			if fltTime > FLT_BOARD_SECONDS:
 				enmPhase = Phase.SHUTTING
-				objLow.bolOpen = false
+				objFrom.bolOpen = false
 				fltTime = 0.0
 				left.emit()
 		Phase.SHUTTING:
@@ -85,20 +101,21 @@ func _physics_process(fltDelta: float) -> void:
 			if fltTime > FLT_DOOR_SECONDS + 0.1:
 				if not is_inside(arrRiders[0].global_position): # Slipped out again.
 					enmPhase = Phase.OPEN
-					objLow.bolOpen = true
+					objFrom.bolOpen = true
 					fltTime = 0.0
+					stayed.emit()
 					return
 				enmPhase = Phase.RIDING
 				fltTime = 0.0
 				_gather(arrRiders)
-				nodHum.position = objLow.nodAt.position + Vector3.UP * 2.0
+				nodHum.position = objFrom.nodAt.position + Vector3.UP * 2.0
 				nodHum.play()
 		Phase.RIDING:
 			fltTime += fltDelta
 			if fltTime > FLT_RIDE_SECONDS:
 				_lift(arrRiders)
-				enmPhase = Phase.UP
-				objHigh.bolOpen = true
+				enmPhase = Phase.THERE
+				objTo.bolOpen = true
 				arrived.emit()
 
 
@@ -106,11 +123,10 @@ func _process(fltDelta: float) -> void:
 	if enmPhase != Phase.RIDING:
 		return
 	# The lights of the floors going by.
+	var fltWay: float = signf(objTo.nodAt.position.y - objFrom.nodAt.position.y)
 	var fltSpeed: float = sin(PI * clampf(fltTime / FLT_RIDE_SECONDS, 0.0, 1.0)) * 9.0 + 0.5
-	for nodRunning: MeshInstance3D in objLow.arrRunning:
-		nodRunning.position.y -= fltSpeed * fltDelta
-		if nodRunning.position.y < 0.1:
-			nodRunning.position.y += 2.4
+	for nodRunning: MeshInstance3D in objFrom.arrRunning:
+		nodRunning.position.y = 0.1 + fposmod(nodRunning.position.y - 0.1 - fltSpeed * fltDelta * fltWay, 2.4)
 
 
 ## The others are put in the corners behind you, wherever they were.
@@ -119,11 +135,11 @@ func _gather(arrRiders: Array[WalkController]) -> void:
 	for intI: int in range(1, arrRiders.size()):
 		var vc2At: Vector2 = ARR_CORNERS[(intI - 1) % ARR_CORNERS.size()]
 		if not is_inside(arrRiders[intI].global_position):
-			arrRiders[intI].teleport(objLow.nodAt.global_transform * Transform3D(Basis.IDENTITY, Vector3(vc2At.x, 0.05, vc2At.y)))
+			arrRiders[intI].teleport(objFrom.nodAt.global_transform * Transform3D(Basis.IDENTITY, Vector3(vc2At.x, 0.05, vc2At.y)))
 
 
 func _lift(arrRiders: Array[WalkController]) -> void:
-	var vc3Up: Vector3 = objHigh.nodAt.global_position - objLow.nodAt.global_position
+	var vc3Up: Vector3 = objTo.nodAt.global_position - objFrom.nodAt.global_position
 	for nodRider: WalkController in arrRiders:
 		nodRider.global_position += vc3Up
 		nodRider.reset_physics_interpolation()
@@ -141,10 +157,10 @@ func _move_doors(objCabin: Cabin, fltDelta: float) -> void:
 		objCabin.arrDoors[intI].position.x = fltSide * (fltWide * 0.5 + (fltWide - 0.25) * smoothstep(0.0, 1.0, objCabin.fltOpen))
 
 
-func _make_cabin(fltY: float) -> Cabin:
+func _make_cabin(vc3At: Vector3) -> Cabin:
 	var objOut: Cabin = Cabin.new()
 	objOut.nodAt = Node3D.new()
-	objOut.nodAt.position = Vector3(0.0, fltY, TowerPlan.FLT_LIFT_Z)
+	objOut.nodAt.position = vc3At
 	add_child(objOut.nodAt)
 	const FLT_IN: float = TowerPlan.FLT_LIFT_HALF
 	var matMetal: StandardMaterial3D = Tower._look(Color(0.3, 0.32, 0.37), 0.35, 0.6)
