@@ -40,6 +40,9 @@ Puddles and reflections: Esc, Options.
   `nearest()`, `has_tile()`. Street level only, and it knows nothing of moving cars.
 - `squad/squad.gd` (`Squad`): the team: where each should be, who has to be fetched, which cars are coming.
   `squad/team_mate.gd` (`TeamMate`): one of them: a `WalkController` that finds its own way. `squad/mate_model.gd`: how it looks.
+- `gunship/gunship.tscn` (+ `helicopter_controller.gd`, `HelicopterController`): the helicopter for the drop and the pick-up, not yet in the game. It flies
+  itself: `fly_along()`, `land_at()`, `hold_at()`, `circle()`; passengers go at `seat_transform(i)`; each side door has a gun. Solid only while it stands.
+  The model is a placeholder. The script is the same file as in JyveAFK/VehicleControllers: make any fix in both.
 - `test/range.tscn` (+ `range.gd`, `range_player.gd`): the test range. Open it and press F6; it loads at once, without the city.
 - `sound/`: placeholder sounds, made by `tools/make_sounds.py`.
 - `ui/crosshair.gd` (as wide as the spread, and the hit mark), `ui/ammo_label.gd`, `ui/frame_label.gd` (F3), `ui/drow_cover.gd` (the loading cover without the pizza).
