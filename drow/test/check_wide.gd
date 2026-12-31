@@ -105,7 +105,7 @@ func _check_lift(nodLift: TowerLift, intTo: int) -> void:
 func _check_doors(intLevel: int) -> void:
 	var nodTower: Tower = nodWorld.nodTower
 	nodWorld.nodSquad.order(Squad.Order.HOLD, nodWorld.nodPlayer.nodWalker.global_position)
-	var arrPairs: Array[TowerDoors.Pair] = nodTower.nodDoors.arrFloors[intLevel]
+	var arrPairs: Array[TowerDoors.Pair] = nodTower.nodDoors.dicFloors[intLevel]
 	var objPair: TowerDoors.Pair = arrPairs[arrPairs.size() - 1]
 	for objOne: TowerDoors.Pair in arrPairs: # The furthest from you and the team.
 		if objOne.nodAt.global_position.distance_to(nodTower.stairs_foot(intLevel - 1)) > objPair.nodAt.global_position.distance_to(nodTower.stairs_foot(intLevel - 1)):

@@ -7,6 +7,8 @@ extends Node
 ## wide plays the wide building instead (WidePlan): storming it and then the quiet way in, with its lift, long stairs, sliding doors and cameras (check_wide.gd).
 ## To watch it play, open the scene in the editor and press F6 (in real time then).
 ##
+## raid plays the raid (DungeonPlan): with its floors coming and going, key cards, finds and map (check_raid.gd).
+##
 ## The parts: the city is made gently once you play; the door gun's zoom and heat; the gunship turns softly all the way; the gunship lands; roof, every floor, the data, the lift, the gunship home; another go, with the floating origin
 ## moved in the air; the team's orders; whoever is down stays where they fell when you run over them; dreamwalking: into each mate and home, pushed out, whoever you are in going down, your own body going down; everybody down is lost; starting over in the air; nobody is put in the lift shaft; the quiet way in. Any error Godot reports on the way counts too.
 ## You can't go down here, so a run says nothing about how hard the mission is; it does print what you would have lost. Street and air traffic,
@@ -20,7 +22,7 @@ const ARR_KEYS: Array[String] = ["move_forward", "move_back", "move_left", "move
 ## Longer than this for the whole check means something hangs: seconds on the clock.
 const INT_MOST_SECONDS: int = 540
 ## The mission itself: seconds in the game. It takes about 200.
-const FLT_MISSION: float = 420.0
+const FLT_MISSION: float = 600.0
 ## No nearer to where it wants to go for this long: it tries a step aside; for the second, it gives up, seconds.
 const FLT_STUCK: float = 2.0
 const FLT_GIVES_UP: float = 25.0
@@ -46,7 +48,7 @@ class Ears:
 		var strHeard: String = "%s (%s:%d)" % [strWhy if strWhy != "" else strCode, strFile, intLine]
 		mtxHeard.lock()
 		dicHeard[strHeard] = int(dicHeard.get(strHeard, 0)) + 1
-		bolBroken = bolBroken or strFile.ends_with("check_mission.gd") or strFile.ends_with("check_quiet.gd") or strFile.ends_with("check_wide.gd")
+		bolBroken = bolBroken or strFile.ends_with("check_mission.gd") or strFile.ends_with("check_quiet.gd") or strFile.ends_with("check_wide.gd") or strFile.ends_with("check_raid.gd")
 		mtxHeard.unlock()
 
 
@@ -58,6 +60,7 @@ var bolQuick: bool = false
 var bolDreams: bool = false
 var bolQuietOnly: bool = false
 var bolWide: bool = false
+var bolRaid: bool = false
 var bolMeasures: bool = false
 ## _play() goes on from where the quiet way in has got to.
 var bolQuietHome: bool = false
@@ -99,6 +102,8 @@ func _ready() -> void:
 			bolQuietOnly = true
 		elif strArg == "wide":
 			bolWide = true
+		elif strArg == "raid":
+			bolRaid = true
 		elif strArg == "measure":
 			bolMeasures = true
 	seed(intSeed)
@@ -183,7 +188,7 @@ func _finish() -> void:
 
 func _run() -> void:
 	# The same rooms each time for a seed.
-	TowerMissionSettings.bolWideAsked = bolWide
+	TowerMissionSettings.enmBuilding = TowerMissionSettings.Building.RAID if bolRaid else (TowerMissionSettings.Building.WIDE if bolWide else TowerMissionSettings.Building.TOWER)
 	TowerMissionSettings.chosen().intSeed = intSeed
 	TowerMissionSettings.enmAsked = TowerMissionSettings.Way.LOUD
 	nodWorld = (load(STR_WORLD) as PackedScene).instantiate() as DrowWorld
@@ -208,6 +213,10 @@ func _run() -> void:
 		return
 	if bolQuietOnly:
 		await objQuiet.run()
+		_finish()
+		return
+	if bolRaid:
+		await CheckRaid.new(self, nodWorld).run(bolQuick)
 		_finish()
 		return
 	if bolWide:
@@ -589,7 +598,7 @@ func _check_spots() -> void:
 			if vc3Spot == Vector3.INF:
 				continue
 			var vc3Here: Vector3 = nodTower.to_local(vc3Spot)
-			var bolInLift: bool = absf(vc3Here.x - nodTower.objPlan.vc2Lift.x) < TowerPlan.FLT_LIFT_HALF and absf(vc3Here.z - nodTower.objPlan.vc2Lift.y) < TowerPlan.FLT_LIFT_HALF
+			var bolInLift: bool = absf(vc3Here.x - nodTower.objPlan.shaft_of(intLevel).x) < TowerPlan.FLT_LIFT_HALF and absf(vc3Here.z - nodTower.objPlan.shaft_of(intLevel).y) < TowerPlan.FLT_LIFT_HALF
 			intBad += int(bolInLift)
 			intGood += int(not bolInLift)
 	_expect(intBad == 0 and intGood > 1000, "Places for guards: %d good, %d in the lift shaft" % [intGood, intBad])
@@ -609,7 +618,7 @@ func _play_tick(nodMission: TowerMission) -> void:
 		Input.action_release(strKey)
 	var vc3To: Vector3 = _wants(nodMission)
 	var vc3Here: Vector3 = nodPlayer.nodWalker.global_position
-	if nodMission.is_at_goal() and (bolWide or nodMission.left_on(nodMission.intHere) == 0) and vc3Here.distance_to(vc3To) < 1.2:
+	if nodMission.is_at_goal() and (bolWide or bolRaid or nodMission.left_on(nodMission.intHere) == 0) and vc3Here.distance_to(vc3To) < 1.2:
 		_let_go()
 		Input.action_press("move_use")
 		fltStuck = 0.0
@@ -664,7 +673,7 @@ func _wants(nodMission: TowerMission) -> Vector3:
 		TowerMission.Stage.TOP:
 			var nodRide: GunshipRide = nodMission.nodRide
 			return nodRide.nodShip.to_global(Vector3(3.0, 0.0, 0.0)) if nodRide.is_landed() else nodTower.pad().origin
-	if nodMission.left_on(nodMission.intHere) > 0 and not (bolWide and nodMission.intHere > 0):
+	if nodMission.left_on(nodMission.intHere) > 0 and not ((bolWide or bolRaid) and nodMission.intHere > 0):
 		var vc3Best: Vector3 = vc3Here
 		var fltBest: float = INF
 		for nodGuard: CorpGuard in nodMission.dicGuards[nodMission.intHere]:
@@ -673,6 +682,12 @@ func _wants(nodMission: TowerMission) -> Vector3:
 				fltBest = fltFar
 				vc3Best = nodGuard.global_position
 		return vc3Best
+	if nodMission.nodExplore != null: # What you want is behind a locked door: the card first, and now and then what else there is to find.
+		for objFind: TowerPlan.Find in nodMission.nodExplore.dicLying:
+			var bolHere: bool = nodTower.objPlan.arrLevels[nodMission.intHere].arrFinds.has(objFind)
+			var bolReached: bool = objFind.enmWhat == TowerPlan.FindKind.CARD or nodMission.nodExplore.objKnown.shut_door(nodMission.intHere) == null
+			if bolHere and bolReached and (objFind.enmWhat == TowerPlan.FindKind.CARD or nodMission.intHere % 2 == 0):
+				return nodTower.to_global(objFind.vc3At)
 	if nodMission.intHere >= nodMission.resSettings.intFloors:
 		return nodTower.goal()
 	return nodTower.way_down(nodMission.intHere) if nodTower.dicLifts.has(nodMission.intHere) else nodTower.stairs_foot(nodMission.intHere)

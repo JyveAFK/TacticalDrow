@@ -46,6 +46,21 @@ func setup(nodNewMission: TowerMission) -> void:
 			nodTower.add_child(nodCamera) # So it moves with the floating origin.
 			nodCamera.spotted.connect(ring)
 			arrCameras.append(nodCamera)
+			_show_camera(nodCamera, nodTower.is_floor_ready(intLevel))
+	if nodTower.nodFloors != null: # Its floors come and go.
+		nodTower.nodFloors.made.connect(_show_cameras.bind(true))
+		nodTower.nodFloors.dropped.connect(_show_cameras.bind(false))
+
+
+func _show_cameras(intLevel: int, bolThere: bool) -> void:
+	for nodCamera: SecurityCamera in arrCameras:
+		if nodCamera.intLevel == intLevel:
+			_show_camera(nodCamera, bolThere)
+
+
+static func _show_camera(nodCamera: SecurityCamera, bolThere: bool) -> void:
+	nodCamera.visible = bolThere
+	nodCamera.process_mode = Node.PROCESS_MODE_INHERIT if bolThere else Node.PROCESS_MODE_DISABLED
 
 
 ## A guard who doesn't know of you yet. Those the alarm brings do.
@@ -193,10 +208,11 @@ func ring() -> void:
 	rang.emit()
 
 
-## The stairs they come by: whichever are further from you.
+## The stairs they come by: whichever are further from you; in the raid the way down may still be behind a locked door.
 func _way_up(intLevel: int) -> Vector3:
 	var vc3You: Vector3 = nodPlayer.nodWalker.global_position
 	var vc3Out: Vector3 = nodTower.stairs_top(0) if intLevel == 0 else nodTower.stairs_foot(intLevel - 1)
-	if intLevel > 0 and intLevel < nodTower.objPlan.intFloors and nodTower.stairs_top(intLevel).distance_to(vc3You) > vc3Out.distance_to(vc3You):
+	var bolShut: bool = nodMission.nodExplore != null and nodMission.nodExplore.objKnown.shut_door(intLevel) != null
+	if intLevel > 0 and intLevel < nodTower.objPlan.intFloors and not bolShut and nodTower.stairs_top(intLevel).distance_to(vc3You) > vc3Out.distance_to(vc3You):
 		vc3Out = nodTower.stairs_top(intLevel)
 	return vc3Out

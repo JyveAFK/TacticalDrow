@@ -55,6 +55,10 @@ func setup(nodNewMission: TowerMission) -> void:
 	nodDream.name = "Dream"
 	add_child(nodDream)
 	nodDream.setup(nodMission)
+	if nodMission.nodExplore != null:
+		var nodMap: RaidOverlay = RaidOverlay.new()
+		add_child(nodMap)
+		nodMap.setup(nodMission.nodExplore)
 	nodSquad.ordered.connect(func(_enmNew: Squad.Order) -> void: fltOrder = 2.0)
 
 
@@ -88,6 +92,8 @@ func _draw() -> void:
 	if nodMission.nodQuiet != null and nodMission.enmStage in [TowerMission.Stage.DOWN, TowerMission.Stage.LIFT]:
 		_draw_quiet(nodMission.nodQuiet)
 	_draw_way()
+	if nodMission.nodExplore != null:
+		_draw_explore(nodMission.nodExplore)
 	_draw_busy()
 	_draw_team()
 	_draw_ride()
@@ -161,6 +167,14 @@ func _draw_way() -> void:
 	var vc3To: Vector3 = nodMission.target()
 	if vc3To != Vector3.INF:
 		_draw_mark(vc3To, COL_WAY)
+
+
+## In the raid: what you just found, and which key has the map.
+func _draw_explore(nodExplore: RaidExplore) -> void:
+	if nodExplore.fltNote > 0.0:
+		_words(nodExplore.strNote, Vector2(size.x * 0.5, 124.0), 20, COL_GOOD)
+	if nodMission.intHere > 0:
+		_words("%s  map" % GameSettings.prompt_text("city_map"), Vector2(size.x - 90.0, 150.0), 15, Ui.COL_SOFT)
 
 
 ## A diamond at a place, or at the edge you have to turn to, with how far it is.

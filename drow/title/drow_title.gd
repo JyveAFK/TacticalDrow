@@ -1,5 +1,5 @@
 extends Control
-## The title: the quiet way in, storming the roof, which building, Options, Quit. Either way in shows the loading cover, then opens the city (drow/world/drow_world.tscn).
+## The title: the quiet way in, storming the roof, which building, Options, Quit. Either way in shows the raid's briefing first (Briefing), then the loading cover, and opens the city (drow/world/drow_world.tscn).
 
 const STR_WORLD_SCENE: String = "res://drow/world/drow_world.tscn"
 const COL_BACK: Color = Color(0.025, 0.012, 0.045)
@@ -8,6 +8,7 @@ var nodMenu: PanelContainer
 var nodOptions: OptionsMenu
 var nodDeploy: Button
 var nodBuilding: Button
+var nodBriefing: Briefing
 
 
 func _ready() -> void:
@@ -23,9 +24,9 @@ func _ready() -> void:
 	nodMenu.custom_minimum_size = Vector2(420, 0)
 	var nodColumn: VBoxContainer = nodMenu.get_child(0) as VBoxContainer
 	nodColumn.add_child(Ui.title("Tactical Drow", 48))
-	nodDeploy = Ui.main_button("Quiet way in", _deploy.bind(TowerMissionSettings.Way.QUIET))
+	nodDeploy = Ui.main_button("Quiet way in", _choose.bind(TowerMissionSettings.Way.QUIET))
 	nodColumn.add_child(nodDeploy)
-	nodColumn.add_child(Ui.button("Storm the roof", _deploy.bind(TowerMissionSettings.Way.LOUD), 46.0))
+	nodColumn.add_child(Ui.button("Storm the roof", _choose.bind(TowerMissionSettings.Way.LOUD), 46.0))
 	nodBuilding = Ui.button("", _switch_building, 46.0)
 	nodColumn.add_child(nodBuilding)
 	_name_building()
@@ -41,21 +42,38 @@ func _ready() -> void:
 		nodOptions.hide()
 		nodMenu.show()
 		nodDeploy.grab_focus())
+	nodBriefing = Briefing.new()
+	nodBriefing.hide()
+	add_child(nodBriefing)
+	nodBriefing.deploy.connect(_deploy)
+	nodBriefing.closed.connect(func() -> void:
+		nodBriefing.hide()
+		nodMenu.show()
+		nodDeploy.grab_focus())
 	nodDeploy.grab_focus.call_deferred()
 
 
 func _switch_building() -> void:
-	TowerMissionSettings.bolWideAsked = not TowerMissionSettings.bolWideAsked
+	TowerMissionSettings.enmBuilding = ((TowerMissionSettings.enmBuilding + 1) % TowerMissionSettings.Building.size()) as TowerMissionSettings.Building
 	_name_building()
 
 
 func _name_building() -> void:
-	nodBuilding.text = "Building: %s" % ("wide, with rooms" if TowerMissionSettings.bolWideAsked else "the first tower")
+	nodBuilding.text = "Building: %s" % (["raid, a dungeon to explore", "wide, with rooms", "the first tower"] as Array[String])[TowerMissionSettings.enmBuilding]
 
 
-func _deploy(enmWay: TowerMissionSettings.Way) -> void:
+func _choose(enmWay: TowerMissionSettings.Way) -> void:
 	TowerMissionSettings.enmAsked = enmWay
 	nodMenu.hide()
+	if TowerMissionSettings.chosen().bolRaid:
+		nodBriefing.show()
+		nodBriefing.open()
+	else:
+		_deploy()
+
+
+func _deploy() -> void:
+	nodBriefing.hide()
 	GameSettings.save_settings()
 	var nodCover: DrowCover = DrowCover.new()
 	nodCover.bolHold = true

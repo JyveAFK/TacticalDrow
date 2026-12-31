@@ -1,7 +1,8 @@
 class_name TowerDoors
 extends Node3D
 ## The sliding doors of a Tower (TowerPlan.Level.arrDoors): two leaves each, that slide into the wall for whoever comes near, friend or foe, and shut behind
-## them. Shut, nobody sees or shoots through. The walkable map knows nothing of them. Only those on your floor and the next ones move.
+## them. Shut, nobody sees or shoots through. The walkable map knows nothing of them. Only those on your floor and the next ones move. A locked one (TowerPlan.Lock)
+## stays shut and glows red until Tower.unlock().
 
 ## They open for somebody this near, metres, and stay open this long after, seconds.
 const FLT_NEAR: float = 2.3
@@ -14,8 +15,11 @@ const FLT_THICK: float = 0.07
 class Pair:
 	extends RefCounted
 	var nodAt: Node3D
+	var objDoor: TowerPlan.Door
 	var arrLeaves: Array[AnimatableBody3D] = []
-	var fltWide: float = 1.8
+	var arrLooks: Array[MeshInstance3D] = []
+	var intLayer: int = 0
+	var bolLocked: bool = false
 	## Shut (0) to open (1), and seconds until it shuts.
 	var fltOpen: float = 0.0
 	var fltStays: float = 0.0
@@ -23,56 +27,84 @@ class Pair:
 
 ## func() -> PackedVector3Array: where everybody on their feet is, in the world.
 var cbWho: Callable = Callable()
-var arrFloors: Array[Array] = []
+## Those of each floor that is there: arrays of Pair.
+var dicFloors: Dictionary[int, Array] = {}
+var dicNodes: Dictionary[int, Node3D] = {}
+## Two leaves for each render layer, and two more for when they are locked.
+var dicLeaves: Dictionary[int, Array] = {}
+var shpLeaf: BoxShape3D
+var objPlan: TowerPlan
+var arrLayers: Array[int] = []
 var fltWait: float = 0.0
 var intHere: int = -1
 
 
-func setup(objPlan: TowerPlan, arrLayers: Array[int]) -> void:
+func setup(objNewPlan: TowerPlan, arrNewLayers: Array[int]) -> void:
 	name = "Doors"
+	objPlan = objNewPlan
+	arrLayers = arrNewLayers
 	var matDoor: StandardMaterial3D = Tower._look(Color(0.3, 0.32, 0.38), 0.4, 0.6)
 	var matGlow: StandardMaterial3D = Tower._glow(Color(0.1, 0.75, 1.0), 2.0)
-	var dicLeaves: Dictionary[int, Array] = {}
+	var matRed: StandardMaterial3D = Tower._glow(Color(1.0, 0.13, 0.08), 3.0)
 	for intLayer: int in arrLayers:
-		dicLeaves[intLayer] = [_leaf_mesh(matDoor, matGlow, 1.0), _leaf_mesh(matDoor, matGlow, -1.0)]
-	var shpLeaf: BoxShape3D = BoxShape3D.new()
+		dicLeaves[intLayer] = [_leaf_mesh(matDoor, matGlow, 1.0), _leaf_mesh(matDoor, matGlow, -1.0), _leaf_mesh(matDoor, matRed, 1.0, true), _leaf_mesh(matDoor, matRed, -1.0, true)]
+	shpLeaf = BoxShape3D.new()
 	shpLeaf.size = _leaf_size()
-	for intLevel: int in range(objPlan.arrLevels.size()):
-		var arrPairs: Array[Pair] = []
-		for objDoor: TowerPlan.Door in objPlan.arrLevels[intLevel].arrDoors:
-			var objPair: Pair = Pair.new()
-			objPair.fltWide = objDoor.fltWide
-			objPair.nodAt = Node3D.new()
-			objPair.nodAt.position = objDoor.vc3At
-			objPair.nodAt.rotation.y = PI * 0.5 if objDoor.bolAcross else 0.0
-			add_child(objPair.nodAt)
-			var intLayer: int = arrLayers[intLevel % arrLayers.size()]
-			for intI: int in range(2):
-				var nodLeaf: AnimatableBody3D = AnimatableBody3D.new()
-				nodLeaf.collision_layer = 1
-				nodLeaf.collision_mask = 0
-				nodLeaf.sync_to_physics = false
-				var nodShape: CollisionShape3D = CollisionShape3D.new()
-				nodShape.shape = shpLeaf
-				nodLeaf.add_child(nodShape)
-				var nodMesh: MeshInstance3D = MeshInstance3D.new()
-				nodMesh.mesh = dicLeaves[intLayer][intI] as Mesh
-				nodMesh.layers = intLayer
-				nodMesh.visibility_range_end = 70.0
-				nodLeaf.add_child(nodMesh)
-				objPair.nodAt.add_child(nodLeaf)
-				objPair.arrLeaves.append(nodLeaf)
-			_put(objPair)
-			arrPairs.append(objPair)
-		arrFloors.append(arrPairs)
+
+
+func make_floor(intLevel: int) -> void:
+	var nodAll: Node3D = Node3D.new()
+	var arrPairs: Array[Pair] = []
+	for objDoor: TowerPlan.Door in objPlan.arrLevels[intLevel].arrDoors:
+		var objPair: Pair = Pair.new()
+		objPair.objDoor = objDoor
+		objPair.nodAt = Node3D.new()
+		objPair.nodAt.position = objDoor.vc3At
+		objPair.nodAt.rotation.y = PI * 0.5 if objDoor.bolAcross else 0.0
+		nodAll.add_child(objPair.nodAt)
+		objPair.intLayer = arrLayers[intLevel % arrLayers.size()]
+		for intI: int in range(2):
+			var nodLeaf: AnimatableBody3D = AnimatableBody3D.new()
+			nodLeaf.collision_layer = 1
+			nodLeaf.collision_mask = 0
+			nodLeaf.sync_to_physics = false
+			var nodShape: CollisionShape3D = CollisionShape3D.new()
+			nodShape.shape = shpLeaf
+			nodLeaf.add_child(nodShape)
+			var nodMesh: MeshInstance3D = MeshInstance3D.new()
+			nodMesh.layers = objPair.intLayer
+			nodMesh.visibility_range_end = 70.0
+			nodLeaf.add_child(nodMesh)
+			objPair.nodAt.add_child(nodLeaf)
+			objPair.arrLeaves.append(nodLeaf)
+			objPair.arrLooks.append(nodMesh)
+		_show_lock(objPair)
+		_put(objPair)
+		arrPairs.append(objPair)
+	add_child(nodAll)
+	dicFloors[intLevel] = arrPairs
+	dicNodes[intLevel] = nodAll
+
+
+func drop_floor(intLevel: int) -> void:
+	if dicNodes.has(intLevel):
+		dicNodes[intLevel].queue_free()
+	dicNodes.erase(intLevel)
+	dicFloors.erase(intLevel)
+
+
+func _show_lock(objPair: Pair) -> void:
+	objPair.bolLocked = objPair.objDoor.enmLock != TowerPlan.Lock.NONE
+	for intI: int in range(2):
+		objPair.arrLooks[intI].mesh = dicLeaves[objPair.intLayer][intI + (2 if objPair.bolLocked else 0)] as Mesh
 
 
 static func _leaf_size() -> Vector3:
 	return Vector3(WidePlan.FLT_DOOR_WIDE * 0.5, TowerPlan.FLT_DOOR_HIGH, FLT_THICK)
 
 
-## One leaf, with a strip of light down the edge where the two meet. fltEdge: which side that is.
-static func _leaf_mesh(matDoor: Material, matGlow: Material, fltEdge: float) -> ArrayMesh:
+## One leaf, with a strip of light down the edge where the two meet. fltEdge: which side that is. bolBar: another strip across it.
+static func _leaf_mesh(matDoor: Material, matGlow: Material, fltEdge: float, bolBar: bool = false) -> ArrayMesh:
 	var mshOut: ArrayMesh = ArrayMesh.new()
 	var mshLeaf: BoxMesh = BoxMesh.new()
 	mshLeaf.size = _leaf_size()
@@ -82,6 +114,10 @@ static func _leaf_mesh(matDoor: Material, matGlow: Material, fltEdge: float) -> 
 	mshGlow.size = Vector3(0.03, _leaf_size().y - 0.4, FLT_THICK + 0.01)
 	var objTool: SurfaceTool = SurfaceTool.new()
 	objTool.append_from(mshGlow, 0, Transform3D(Basis.IDENTITY, Vector3(fltEdge * (_leaf_size().x * 0.5 - 0.06), 0.0, 0.0)))
+	if bolBar:
+		var mshBar: BoxMesh = BoxMesh.new()
+		mshBar.size = Vector3(_leaf_size().x - 0.1, 0.12, FLT_THICK + 0.02)
+		objTool.append_from(mshBar, 0, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.05, 0.0)))
 	objTool.commit(mshOut)
 	mshOut.surface_set_material(1, matGlow)
 	return mshOut
@@ -91,11 +127,11 @@ static func _put(objPair: Pair) -> void:
 	for intI: int in range(2):
 		var fltSide: float = -1.0 if intI == 0 else 1.0
 		# A little less than all the way, to be seen in the doorway's side.
-		objPair.arrLeaves[intI].position = Vector3(fltSide * objPair.fltWide * (0.25 + 0.47 * smoothstep(0.0, 1.0, objPair.fltOpen)), TowerPlan.FLT_DOOR_HIGH * 0.5, 0.0)
+		objPair.arrLeaves[intI].position = Vector3(fltSide * objPair.objDoor.fltWide * (0.25 + 0.47 * smoothstep(0.0, 1.0, objPair.fltOpen)), TowerPlan.FLT_DOOR_HIGH * 0.5, 0.0)
 
 
 func _physics_process(fltDelta: float) -> void:
-	if arrFloors.is_empty() or not cbWho.is_valid():
+	if dicFloors.is_empty() or not cbWho.is_valid():
 		return
 	fltWait -= fltDelta
 	var bolLook: bool = fltWait <= 0.0
@@ -105,8 +141,12 @@ func _physics_process(fltDelta: float) -> void:
 		var trnHere: Transform3D = global_transform.affine_inverse()
 		for vc3At: Vector3 in cbWho.call() as PackedVector3Array:
 			arrNear.append(trnHere * vc3At)
-	for intLevel: int in range(maxi(intHere - 1, 0), mini(intHere + 2, arrFloors.size())):
-		for objPair: Pair in arrFloors[intLevel]:
+	for intLevel: int in range(maxi(intHere - 1, 0), intHere + 2):
+		for objPair: Pair in dicFloors.get(intLevel, []):
+			if objPair.bolLocked != (objPair.objDoor.enmLock != TowerPlan.Lock.NONE):
+				_show_lock(objPair)
+			if objPair.bolLocked:
+				continue
 			if bolLook and _is_near(objPair, arrNear):
 				objPair.fltStays = FLT_STAYS
 			objPair.fltStays -= fltDelta

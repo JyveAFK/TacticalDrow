@@ -9,6 +9,10 @@ const INT_WIDE_SEEDS: int = 4
 const INT_SAMPLES: int = 7
 
 
+## Look at undersides as well.
+var bolUnders: bool = true
+
+
 class Box:
 	extends RefCounted
 	var vc3Low: Vector3
@@ -27,6 +31,11 @@ func _initialize() -> void:
 		var objPlan: WidePlan = WidePlan.build(intSeed, 5, true)
 		for intLevel: int in range(objPlan.arrLevels.size()):
 			_compare_all(_boxes(objPlan, maxi(intLevel - 1, 0), intLevel + 1), dicFound, intLevel)
+	for intSeed: int in range(1, INT_WIDE_SEEDS + 1): # The raid, the same way; inside the skyscraper nobody is ever under a floor.
+		bolUnders = false
+		var objRaid: DungeonPlan = DungeonPlan.raid(intSeed, 2, 6, true)
+		for intLevel: int in range(objRaid.arrLevels.size()):
+			_compare_all(_boxes(objRaid, maxi(intLevel - 1, 0), intLevel + 1), dicFound, intLevel)
 	for strFound: String in dicFound:
 		print("%s   (x%d)" % [strFound, dicFound[strFound]])
 	print("ALL GOOD" if dicFound.is_empty() else "%d KINDS OF OVERLAP" % dicFound.size())
@@ -77,6 +86,8 @@ func _compare(arrBoxes: Array[Box], objA: Box, objB: Box, dicFound: Dictionary[S
 		if vc3High[intU] - vc3Low[intU] < 0.005 or vc3High[intV] - vc3Low[intV] < 0.005:
 			continue
 		for bolUp: bool in [true, false] as Array[bool]:
+			if intAxis == Vector3.AXIS_Y and not bolUp and not bolUnders:
+				continue
 			var fltA: float = objA.vc3High[intAxis] if bolUp else objA.vc3Low[intAxis]
 			var fltB: float = objB.vc3High[intAxis] if bolUp else objB.vc3Low[intAxis]
 			if absf(fltA - fltB) > FLT_NEAR:

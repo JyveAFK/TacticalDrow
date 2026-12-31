@@ -51,6 +51,10 @@ class Slot:
 	## The first and last column it covers.
 	var intFrom: int = 0
 	var intTo: int = 0
+	## Mirrored (-1) or as drawn (1).
+	var fltFlip: float = 1.0
+	## Nobody gets in (DungeonPlan).
+	var bolSealed: bool = false
 
 
 var arrLinks: Array[Link] = []
@@ -131,16 +135,21 @@ func storey_of(intLevel: int) -> int:
 	return intOut
 
 
+## The cabin of the lift down from a level: up there, or where it arrives.
+func cabin_of(intLevel: int, _bolBelow: bool) -> Vector2:
+	return arrLinks[intLevel].cabin()
+
+
 ## For a lift: in front of its doors, above and below.
 func stairs_top(intLevel: int) -> Vector3:
 	var objLink: Link = arrLinks[intLevel]
-	var vc2At: Vector2 = objLink.cabin() - Vector2(0.0, FLT_LIFT_HALF + 1.3) if objLink.enmWay == Way.LIFT else objLink.middle() - Vector2(0.0, FLT_STAIR_HALF + 1.0)
+	var vc2At: Vector2 = cabin_of(intLevel, false) - Vector2(0.0, FLT_LIFT_HALF + 1.3) if objLink.enmWay == Way.LIFT else objLink.middle() - Vector2(0.0, FLT_STAIR_HALF + 1.0)
 	return Vector3(vc2At.x, height_of(intLevel), vc2At.y)
 
 
 func stairs_foot(intLevel: int) -> Vector3:
 	var objLink: Link = arrLinks[intLevel]
-	var vc2At: Vector2 = objLink.cabin() - Vector2(0.0, FLT_LIFT_HALF + 1.3) if objLink.enmWay == Way.LIFT else objLink.middle() + Vector2(0.0, FLT_STAIR_HALF + 1.0)
+	var vc2At: Vector2 = cabin_of(intLevel, true) - Vector2(0.0, FLT_LIFT_HALF + 1.3) if objLink.enmWay == Way.LIFT else objLink.middle() + Vector2(0.0, FLT_STAIR_HALF + 1.0)
 	return Vector3(vc2At.x, height_of(intLevel + 1), vc2At.y)
 
 
