@@ -34,6 +34,8 @@ var fltShell: float = 1.0
 var fltDrawn: float = 0.0
 var fltSwing: float = 0.0
 var nodInHand: Node3D
+## Healing somebody with the free hand: how far it is held out, 0 to 1.
+var fltMends: float = 0.0
 ## Seconds into the signal, and how far the hand has gone from the rifle to it, 0 to 1.
 var fltSignFor: float = 0.0
 var fltSigning: float = 0.0
@@ -103,6 +105,16 @@ func load_one(fltThrough: float, fltDelta: float) -> void:
 	fltShell = fltThrough if fltThrough >= 0.0 else 1.0
 
 
+## Before hold(): the left hand is held out to somebody, or goes back to the gun.
+func mend(bolOn: bool, fltDelta: float) -> void:
+	fltMends = move_toward(fltMends, 1.0 if bolOn else 0.0, fltDelta * 6.0)
+
+
+## Where the left palm is, from the eyes.
+func palm() -> Vector3:
+	return objBones.at(HumanBones.Bone.L_HAND) + Vector3(0.0, 0.0, -0.1)
+
+
 ## A hand signal of your own. Not while the hand is needed (Rifle knows).
 func signal_with(enmNew: PersonAnimator.Sign) -> void:
 	enmSign = enmNew
@@ -151,6 +163,8 @@ func hold(trnRifle: Transform3D, fltReload: float, fltDelta: float) -> void:
 		if _objBefore != null:
 			_objShown = _objBefore.toward(_objShown, smoothstep(0.0, 0.3, fltSignFor))
 		objLeft = objLeft.toward(_objShown, fltSigning)
+	if fltMends > 0.001: # The open palm, out to the left.
+		objLeft = objLeft.toward(Hand.new(Vector3(-0.24, -0.1, -0.52), Vector3(0.1, 0.9, -0.3), Vector3(0.1, -0.2, -1.0), Vector2(0.15, 0.15)), smoothstep(0.0, 1.0, fltMends))
 	if fltDrawn > 0.001:
 		objLeft = objLeft.toward(_throwing_hand(), smoothstep(0.0, 1.0, fltDrawn))
 	_arm(0, objLeft)

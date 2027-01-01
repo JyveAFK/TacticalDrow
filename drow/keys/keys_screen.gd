@@ -2,6 +2,7 @@ class_name KeysScreen
 extends Control
 ## Tab: what is on your action keys. Each dial (DialList) is a block: which choice is the tap, which the press and hold, and in which order scrolling
 ## brings the rest. The second page, "Movement", has the sliders for how fast you go and how long you can run (PaceSettings); it opens on the page you left.
+## The third, "Team", is which class each mate has (TeamClass); it counts once you close this. The title shows that page alone (bolTeamOnly).
 ## The game is paused behind it. An inventory can become another page here later.
 
 signal closed
@@ -11,11 +12,17 @@ const FLT_REST: float = 360.0
 const STR_KEYS: String = "Tap a key for the first on its list. Press and hold for the second. Keep holding and scroll for the others, in this order."
 const STR_PACE: String = "Try it: change something, close this, walk about, and open it again. It is kept."
 
-enum Page { KEYS, MOVEMENT }
+const STR_TEAM: String = "Each has the guns of their class, which are yours while you are in them, and one skill that only you can set off, from inside."
+
+enum Page { KEYS, MOVEMENT, TEAM }
 
 ## Also the next time the world is made.
 static var enmPage: Page = Page.KEYS
 
+## Only who is in the team. Set it before this enters the tree.
+var bolTeamOnly: bool = false
+## The page that shows.
+var enmNow: Page = Page.KEYS
 var nodLists: VBoxContainer
 var nodSlow: CheckBox
 var nodClose: Button
@@ -35,7 +42,8 @@ func _ready() -> void:
 	var nodCard: PanelContainer = Ui.card(self, 0.92)
 	nodCard.custom_minimum_size = Vector2(980, 0)
 	var nodColumn: VBoxContainer = nodCard.get_child(0) as VBoxContainer
-	nodPages = Ui.picks(["Action keys", "Movement"], enmPage, _turn_to)
+	nodPages = Ui.picks(["Action keys", "Movement", "Team"], enmPage, _turn_to)
+	nodPages.visible = not bolTeamOnly
 	nodColumn.add_child(nodPages)
 	nodIntro = Ui.soft(STR_KEYS)
 	nodColumn.add_child(nodIntro)
@@ -62,18 +70,20 @@ func _ready() -> void:
 
 func open() -> void:
 	nodSlow.set_pressed_no_signal(DialList.bolSlow)
-	_turn_to(enmPage)
+	_turn_to(Page.TEAM if bolTeamOnly else enmPage)
 	show()
 	nodScroll.scroll_vertical = 0
 	nodClose.grab_focus()
 
 
 func _turn_to(intPage: int) -> void:
-	enmPage = intPage as Page
+	enmNow = intPage as Page
+	if not bolTeamOnly:
+		enmPage = enmNow
 	for nodPage: Node in nodPages.get_children(): # Without a signal the one before stays lit by itself.
-		(nodPage as Button).set_pressed_no_signal(nodPage.get_index() == enmPage)
-	nodIntro.text = STR_KEYS if enmPage == Page.KEYS else STR_PACE
-	nodSlow.visible = enmPage == Page.KEYS
+		(nodPage as Button).set_pressed_no_signal(nodPage.get_index() == enmNow)
+	nodIntro.text = ([STR_KEYS, STR_PACE, STR_TEAM] as Array[String])[enmNow]
+	nodSlow.visible = enmNow == Page.KEYS
 	nodScroll.scroll_vertical = 0
 	_fill()
 
@@ -86,7 +96,11 @@ func _process(_fltDelta: float) -> void:
 
 ## This page alone.
 func _reset() -> void:
-	if enmPage == Page.MOVEMENT:
+	if enmNow == Page.TEAM:
+		TeamClass.reset()
+		_fill()
+		return
+	if enmNow == Page.MOVEMENT:
 		PaceSettings.shared().reset()
 		PaceSettings.shared().save_own()
 		_fill()
@@ -103,13 +117,44 @@ func _fill() -> void:
 	for nodOld: Node in nodLists.get_children():
 		nodLists.remove_child(nodOld)
 		nodOld.queue_free()
-	if enmPage == Page.MOVEMENT:
+	if enmNow == Page.MOVEMENT:
 		nodLists.add_child(_sliders())
+		return
+	if enmNow == Page.TEAM:
+		for intI: int in range(Squad.INT_MATES):
+			nodLists.add_child(_mate(intI))
 		return
 	var arrAll: Array[DialList] = DialList.dicAll.values()
 	arrAll.sort_custom(func(objA: DialList, objB: DialList) -> bool: return GameSettings.prompt_text(objA.strAction) < GameSettings.prompt_text(objB.strAction)) # By key.
 	for objList: DialList in arrAll:
 		nodLists.add_child(_block(objList))
+
+
+## One mate: the classes to pick from, and what the one picked brings.
+func _mate(intMate: int) -> PanelContainer:
+	var resClass: TeamClass = TeamClass.picked(intMate)
+	var nodRows: VBoxContainer = VBoxContainer.new()
+	nodRows.add_theme_constant_override("separation", 6)
+	var nodRow: HBoxContainer = HBoxContainer.new()
+	nodRow.add_theme_constant_override("separation", 12)
+	nodRows.add_child(nodRow)
+	var nodName: Label = Ui.text(Squad.ARR_NAMES[intMate], 24)
+	nodName.custom_minimum_size.x = 150.0
+	nodName.add_theme_color_override("font_color", Squad.ARR_LINES[intMate].lightened(0.2))
+	nodRow.add_child(nodName)
+	var arrNames: Array[String] = []
+	for strKey: String in TeamClass.DIC_ALL:
+		arrNames.append(TeamClass.of(strKey).strName)
+	nodRow.add_child(Ui.picks(arrNames, TeamClass.DIC_ALL.keys().find(TeamClass.key_of(intMate)), _pick_class.bind(intMate), 0, 40.0))
+	for strLine: String in ["%s  Guns: %s." % [resClass.strHint, resClass.guns_text()], "%s: %s" % [resClass.strAbility, resClass.strAbilityHint]] as Array[String]:
+		nodRows.add_child(Ui.soft(strLine, 17))
+	return Ui.block(nodRows)
+
+
+## The name last, as the button brings which class by itself.
+func _pick_class(intClass: int, intMate: int) -> void:
+	TeamClass.pick(intMate, TeamClass.DIC_ALL.keys()[intClass])
+	_refill.call_deferred(get_viewport().gui_get_focus_owner())
 
 
 func _sliders() -> PanelContainer:

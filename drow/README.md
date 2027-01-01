@@ -136,6 +136,14 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   and lasts half as long, so throw from the fan's side. While you aim a gas grenade it says what the wind will do. Three rifle rounds break a fan, loudly; the button under it (hold E) stops it without a sound, and starts it again.
   Rooms and guards are where they were. The first tower has no fans. Run in Godot 4.8 in the cloud: parts of their own in the check, and looked at in pictures. Not tested: how it feels or sounds, what the fans
   cost on a real machine. The fans and their sound are placeholders.
+- **Milestone 7, team classes and their guns** (2027-01-01): each mate is a heavy, scout, healer or suppressor: their own health and two guns of their own, both yours on 1 while you are in them. And each
+  can do one thing that only you can set off, from inside, on 3: the heavy **stands fast** (8 s: a third of each hit, no spin-up, no rounds used), the scout **vanishes** (9 s, until a shot), the healer sends out
+  a **healing wave** (60 health within 14 m, and whoever is down gets up), the suppressor a **shockwave** (guards within 12 m stunned for 5 s). Then it takes 30 to 40 s to come back, also while you are elsewhere, and what
+  goes on goes on when you leave. Who is what: "Team" on the title, or Tab; to begin with a heavy, a scout and a healer. Seven guns: minigun (its barrels turn first), grenade launcher, silenced burst rifle,
+  crossbow, compact SMG (aim at a wounded mate and the free hand heals them), arc gun (stuns, and jumps on), gas launcher. The launchers have a few rounds for the whole mission. Your own body still carries two of the five guns as before; on the test range all twelve
+  are on 1. By themselves the mates fight with the first gun of their class and never use the skill; a scout is noticed later, a healer gets people up twice as fast.
+  Run in Godot 4.8 in the cloud: a part of its own in the mission check, whole missions in all three buildings, and looked at in pictures. Not tested: how any of it feels or sounds, how strong each class is for
+  a person, a real gamepad. The guns and sounds are placeholders. Later: other clans' versions of the guns, to steal.
 - Next, after Jyve has tried the raid: a second building and a skybridge; then landing at the car park, and basements; then sites of up to four buildings that remember what you did.
 - Next: 5 more kinds of mission and the way in and out made richer, 6 a city that reacts, 7 breadth.
 - **Bodies of their own** (2027-01-01): a model with blend shapes gives everybody another body, within limits set in the Characters tab: for all, and for a class
@@ -147,9 +155,9 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
 
 Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run (while your stamina lasts), Space jump, C crouch (Ctrl while held), E (held) a lift's button, the computer, the cameras' switch; E a guard from behind, or a manhole,
 Q dreamwalk (into who you look at, or who is best; and home; hold and scroll for one of them),
-1 your main gun; hold 1 the other one. 4 throw an explosive grenade; hold 4 smoke; hold 4 and scroll: flashbang, tear gas. Right mouse calls a throw off.
+1 your main gun; hold 1 the other one (in a team mate: theirs). 3 in a team mate: what their class can do (pad: D-pad right). 4 throw an explosive grenade; hold 4 smoke; hold 4 and scroll: flashbang, tear gas. Right mouse calls a throw off.
 M the raid's map, H call the gunship or send it off, T subway train, Esc menu, F3 frame rate, F4 where bots can walk, F fly over the city and back.
-The team: 2 follow me; hold 2 move there; hold 2 and scroll: cover (by twos; how they start), stick close, hold where you look, attack where you look, fall back behind you. Tab: what is on the keys, and which two guns you carry.
+The team: 2 follow me; hold 2 move there; hold 2 and scroll: cover (by twos; how they start), stick close, hold where you look, attack where you look, fall back behind you. Tab: what is on the keys, which two guns you carry, and which class each mate has.
 In the gunship: right mouse zooms at the gun, P the gun or the pilot's seat, G the other door, L land on the roof. Flying: W S A D, Q E sideways, Space up, C down, mouse to look, V view.
 Puddles and reflections: Esc, Options.
 
@@ -167,7 +175,7 @@ godot --headless --path . --fixed-fps 60 res://drow/test/check_mission.tscn
 ```
 
 It takes about two minutes and must end in "ALL GOOD". Run it before every pull request, with `tools/check_warnings.gd`, with `-- wide quick` (the wide building, two minutes; also takes `seed=`), with `-- raid` (the raid, two minutes; also takes `quick` and `seed=`), and with `drow/tools/check_overlaps.gd`
-and `drow/tools/check_rooms.gd` (`godot --headless --path . -s drow/tools/check_rooms.gd`) after changing the Tower, the wide building or a room. `-- seed=5` plays another tower, `-- dream quick` a mission jumping from body to body all the way, `-- quiet` only the quiet way in, `-- weapons` only the guns and grenades (and the gunship's wind), `-- fans` only the big fans, `-- pace` only how you move, `-- guards` only how gung-ho the guards are, `-- music` only the sound of the music (40 seconds, and without `--fixed-fps`, with nothing else running), `-- measure` how easily you are noticed on each floor (two minutes); the start of `drow/test/check_mission.gd` says what is checked. To watch it play, open the scene and
+and `drow/tools/check_rooms.gd` (`godot --headless --path . -s drow/tools/check_rooms.gd`) after changing the Tower, the wide building or a room. `-- seed=5` plays another tower, `-- dream quick` a mission jumping from body to body all the way, `-- quiet` only the quiet way in, `-- weapons` only the guns and grenades (and the gunship's wind), `-- classes` only the team's classes and their guns, `-- fans` only the big fans, `-- pace` only how you move, `-- guards` only how gung-ho the guards are, `-- music` only the sound of the music (40 seconds, and without `--fixed-fps`, with nothing else running), `-- measure` how easily you are noticed on each floor (two minutes); the start of `drow/test/check_mission.gd` says what is checked. To watch it play, open the scene and
 press F6. A milestone that adds something to the mission adds its part to this check.
 
 The people's movements have a check of their own, half a minute: `godot --headless --path . --fixed-fps 60 res://drow/test/people.tscn -- --check`.
@@ -229,11 +237,14 @@ others: a whole character too, of whom only the arms are shown. Without a model,
   does it: speeds, stamina, the shaking aim. `fltBoost` is for magic that speeds you up, later: 1.5 is half as fast again, the team too. `ui/stamina_view.gd` (`StaminaView`): the bar. The team's pace: `Squad._keep_pace()`.
 - `player/drow_controls.gd` (`DrowControls`): the shooter's keys and pad buttons. The triggers fire and aim here instead of driving.
 - `keys/key_dial.gd` (`KeyDial`): **a dial on a key**: tap, press and hold, scroll; slows time while you point. `keys/dial_list.gd` (`DialList`): what is on it, in your order, and saving that.
-  `keys/dial_view.gd` (`DialView`): its menu beside the crosshair. `keys/keys_screen.gd` (`KeysScreen`): Tab, with a second page for how you move. For another dial: a `DialList.shared()`, a `KeyDial` with it, and listen to `chosen`;
+  `keys/dial_view.gd` (`DialView`): its menu beside the crosshair. `keys/keys_screen.gd` (`KeysScreen`): Tab: the keys, a page for how you move, and one for who has which class (also on the title). For another dial: a `DialList.shared()`, a `KeyDial` with it, and listen to `chosen`;
   the menu and the screen show it by themselves. The orders' is `Squad.orders_list()`.
 - `combat/rifle.tres` and `combat/weapons/*.tres` (`RifleSettings`, `rifle_settings.gd`): **every number of each gun's feel**, for the Inspector.
-- `combat/rifle.gd` (`Rifle`): your guns, on the camera: which two you carry and their dial, firing, spread, recoil, aiming, reloading, how they move in your hands. Another gun: a `.tres` and a line in `DIC_GUNS`.
+- `combat/rifle.gd` (`Rifle`): your guns, on the camera: which two you carry and their dial, firing, spread, recoil, aiming, reloading, how they move in your hands. Another gun: a `.tres` and a line in `DIC_GUNS`, or `DIC_CLASS_GUNS` for a class's. In a mate's body: their two.
   `combat/rifle_model.gd` (`RifleModel`): their boxes, and where the hands go on each (`hold_of()`).
+- `classes/heavy.tres`, `scout.tres`, `healer.tres`, `suppressor.tres` (`TeamClass`, `team_class.gd`): **each class's numbers**: health, guns, how they fight by themselves, their skill, how long it lasts and takes to come back. Also who has which class (`user://drow_team.cfg`).
+- `classes/class_abilities.gd` (`ClassAbilities`): what the four skills do, on 3, and the healing hand. A child of the Squad.
+- `combat/arc_bolt.gd` (`ArcBolt`): a jagged line of light: the arc gun's, the shockwave's and the healing hand's.
 - `grenades/grenades.tres` (`GrenadeSettings`, `grenade_settings.gd`): **what the grenades do**: how many, fuses, damage, how long guards are blind, how long smoke stays.
   `grenades/grenades.gd` (`Grenades`): their dial, throwing, the dots, and what each does to whom. `grenades/grenade.gd` (`Grenade`): one in the air. `grenades/blast.gd` (`Blast`): fire, sparks, flash and bang.
   `grenades/gas_cloud.gd` (`GasCloud`): a box of the building that fills with smoke or gas, on top of `addons/web_gas`. What guards do about it is `Fighter._suffers()`; who sees through it, `Fight.can_see()`.

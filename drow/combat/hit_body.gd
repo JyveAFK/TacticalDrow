@@ -24,6 +24,12 @@ var fltRestores: float = 0.0
 var bolDown: bool = false
 ## Not in the world now (you, flying over the city): nobody looks for them.
 var bolAbsent: bool = false
+## What the class of whoever is in it makes of them (TeamClass): this share of each hit's damage is felt; guards take this many times as long to notice them;
+## they get somebody up this many times as fast. And unseen: nobody sees them at all (ClassAbilities).
+var fltFeels: float = 1.0
+var fltHides: float = 1.0
+var fltHelps: float = 1.0
+var bolUnseen: bool = false
 ## Shots at them go this much wider, degrees (in the gunship).
 var fltHarder: float = 0.0
 ## They keep at least this much (in the gunship).
@@ -83,7 +89,7 @@ func share() -> float:
 func take_hit(objHit: ShotHit) -> void:
 	if bolDown:
 		return
-	fltHealth -= objHit.fltDamage * (objHit.fltHeadTimes if objHit.intShape == INT_HEAD else 1.0)
+	fltHealth -= objHit.fltDamage * (objHit.fltHeadTimes if objHit.intShape == INT_HEAD else 1.0) * fltFeels
 	fltHealth = maxf(fltHealth, fltLeast)
 	fltSinceHurt = 0.0
 	if fltHealth > 0.0:
@@ -108,6 +114,12 @@ func help(fltShare: float) -> void:
 		get_up(0.6)
 
 
+## So much health more, if there is room for it.
+func heal(fltMuch: float) -> void:
+	if not bolDown:
+		fltHealth = minf(fltHealth + fltMuch, fltMost)
+
+
 func get_up(fltWith: float) -> void:
 	fltHealth = maxf(fltHealth, fltMost * fltWith)
 	fltHelped = 0.0
@@ -120,7 +132,7 @@ func get_up(fltWith: float) -> void:
 
 ## Whoever is in this body and whoever is in the other change places (DreamWalk): what each can take goes with them. Nobody is told: neither was hit.
 func swap_with(nodOther: HitBody) -> void:
-	for strPart: StringName in [&"fltMost", &"fltHealth", &"fltRestores", &"bolDown", &"fltSinceHurt", &"fltHelped"] as Array[StringName]:
+	for strPart: StringName in [&"fltMost", &"fltHealth", &"fltRestores", &"bolDown", &"fltSinceHurt", &"fltHelped", &"fltFeels", &"fltHides", &"fltHelps", &"bolUnseen"] as Array[StringName]:
 		var varMine: Variant = get(strPart)
 		set(strPart, nodOther.get(strPart))
 		nodOther.set(strPart, varMine)

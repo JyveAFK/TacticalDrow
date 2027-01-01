@@ -1,5 +1,5 @@
 extends Control
-## The title: the quiet way in, storming the roof, which building, Options, Quit. Either way in shows the raid's briefing first (Briefing), then the loading cover, and opens the city (drow/world/drow_world.tscn).
+## The title: the quiet way in, storming the roof, which building, who is in the team (KeysScreen), Options, Quit. Either way in shows the raid's briefing first (Briefing), then the loading cover, and opens the city (drow/world/drow_world.tscn).
 
 const STR_WORLD_SCENE: String = "res://drow/world/drow_world.tscn"
 const COL_BACK: Color = Color(0.025, 0.012, 0.045)
@@ -9,6 +9,7 @@ var nodOptions: OptionsMenu
 var nodDeploy: Button
 var nodBuilding: Button
 var nodBriefing: Briefing
+var nodTeam: KeysScreen
 
 
 func _ready() -> void:
@@ -31,6 +32,9 @@ func _ready() -> void:
 	nodBuilding = Ui.button("", _switch_building, 46.0)
 	nodColumn.add_child(nodBuilding)
 	_name_building()
+	nodColumn.add_child(Ui.button("Team", func() -> void:
+		nodMenu.hide()
+		nodTeam.open(), 46.0))
 	nodColumn.add_child(Ui.button("Options", func() -> void:
 		nodMenu.hide()
 		nodOptions.show(), 46.0))
@@ -41,6 +45,13 @@ func _ready() -> void:
 	add_child(nodOptions)
 	nodOptions.closed.connect(func() -> void:
 		nodOptions.hide()
+		nodMenu.show()
+		nodDeploy.grab_focus())
+	nodTeam = KeysScreen.new()
+	nodTeam.bolTeamOnly = true
+	add_child(nodTeam)
+	nodTeam.closed.connect(func() -> void:
+		nodTeam.hide()
 		nodMenu.show()
 		nodDeploy.grab_focus())
 	nodBriefing = Briefing.new()

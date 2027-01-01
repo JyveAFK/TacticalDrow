@@ -22,6 +22,9 @@ const INT_SOUNDS: int = 8
 const FLT_TRACER_LONG: float = 5.0
 const FLT_TRACER_THICK: float = 0.022
 const FLT_MARK: float = 0.09
+const INT_BOLTS: int = 10
+## A spark that jumps on does this share of the damage, and stuns for this share of the time.
+const FLT_JUMP_SHARE: float = 0.5
 
 
 class Tracer:
@@ -40,6 +43,8 @@ var arrSounds: Array[AudioStreamPlayer3D] = []
 var nodMarks: MultiMeshInstance3D
 ## One for each colour.
 var dicTracers: Dictionary[Color, StandardMaterial3D] = {}
+var arrBolts: Array[ArcBolt] = []
+var intBolt: int = 0
 var arrFlashes: Array[Sprite3D] = []
 var arrFlashLeft: Array[float] = []
 var arrShots: Array[AudioStreamPlayer3D] = []
@@ -63,6 +68,10 @@ func _ready() -> void:
 		objTracer.nodStreak.visible = false
 		add_child(objTracer.nodStreak)
 		arrTracers.append(objTracer)
+	for intI: int in range(INT_BOLTS):
+		var nodBolt: ArcBolt = ArcBolt.new()
+		add_child(nodBolt)
+		arrBolts.append(nodBolt)
 	var nodFirst: GPUParticles3D = _make_sparks()
 	for intI: int in range(INT_SPARKS):
 		var nodSpark: GPUParticles3D = nodFirst if intI == 0 else nodFirst.duplicate() as GPUParticles3D
@@ -99,18 +108,22 @@ func _make_sounds(arrInto: Array[AudioStreamPlayer3D], intMany: int, strPath: St
 		arrInto.append(nodSound)
 
 
-## The flash and the bang of somebody else's rifle.
-func bang(vc3Muzzle: Vector3, colFlash: Color, fltPitch: float) -> void:
+## The flash and the bang of somebody else's gun.
+func bang(vc3Muzzle: Vector3, colFlash: Color, fltPitch: float, resGun: RifleSettings) -> void:
+	var bolQuiet: bool = resGun.fltLoud <= RifleSettings.FLT_QUIET
 	var nodFlash: Sprite3D = arrFlashes[intFlash]
 	nodFlash.position = to_local(vc3Muzzle)
 	nodFlash.modulate = colFlash * 2.0
 	nodFlash.scale = Vector3.ONE * randf_range(0.8, 1.3)
-	nodFlash.visible = true
+	nodFlash.visible = not bolQuiet
 	arrFlashLeft[intFlash] = FLT_FLASH
 	intFlash = (intFlash + 1) % INT_FLASHES
 	var nodShot: AudioStreamPlayer3D = arrShots[intShot]
 	intShot = (intShot + 1) % INT_SHOTS
 	nodShot.position = nodFlash.position
+	nodShot.stream = load(resGun.strShot) as AudioStream
+	nodShot.volume_db = resGun.fltVolume
+	nodShot.unit_size = 5.0 if bolQuiet else 14.0
 	nodShot.pitch_scale = fltPitch * randf_range(0.96, 1.04)
 	nodShot.play()
 
@@ -142,6 +155,8 @@ func shift(vc3Offset: Vector3) -> void:
 		nodSpark.position -= vc3Offset
 	for nodSound: AudioStreamPlayer3D in arrSounds + arrShots:
 		nodSound.position -= vc3Offset
+	for nodBolt: ArcBolt in arrBolts:
+		nodBolt.position -= vc3Offset
 	for nodFlash: Sprite3D in arrFlashes:
 		nodFlash.position -= vc3Offset
 	for intI: int in range(INT_MARKS):
@@ -157,6 +172,8 @@ func shoot(vc3From: Vector3, vc3Way: Vector3, vc3Muzzle: Vector3, resRifle: Rifl
 	if resRifle.bolTracer:
 		_trace(vc3Muzzle, vc3End, resRifle)
 	flew.emit(vc3From, vc3End, nodBy, resRifle.fltLoud)
+	if resRifle.enmFires == RifleSettings.Fires.ARC:
+		bolt(vc3Muzzle, vc3End, resRifle.colTracer)
 	if dicHit.is_empty():
 		return null
 	var objHit: ShotHit = ShotHit.new()
@@ -165,15 +182,58 @@ func shoot(vc3From: Vector3, vc3Way: Vector3, vc3Muzzle: Vector3, resRifle: Rifl
 	objHit.vc3Way = vc3Way
 	objHit.fltDamage = resRifle.damage_at(vc3From.distance_to(vc3End))
 	objHit.fltHeadTimes = resRifle.fltHeadTimes
+	objHit.fltStuns = resRifle.fltStuns
 	objHit.intShape = int(dicHit["shape"])
 	objHit.nodBy = nodBy
 	var objStruck: Object = dicHit["collider"]
+	objHit.objStruck = objStruck
 	if objStruck.has_method("take_hit"):
 		objStruck.call("take_hit", objHit)
 	elif objStruck is StaticBody3D and not objStruck is AnimatableBody3D:
 		_mark(objHit)
 	_spark(objHit, bolHushed)
+	if resRifle.intJumps > 0 and objStruck is HitBody:
+		_jump_on(objHit, resRifle, intMask)
 	return objHit
+
+
+## From whoever a spark hit to the nearest others with nothing in between, each from the last.
+func _jump_on(objFirst: ShotHit, resRifle: RifleSettings, intMask: int) -> void:
+	var arrDone: Array[HitBody] = [objFirst.objStruck as HitBody]
+	var shpReach: SphereShape3D = SphereShape3D.new()
+	shpReach.radius = resRifle.fltJumpsFar
+	var prmReach: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	prmReach.shape = shpReach
+	prmReach.collision_mask = intMask & (INT_LAYER | INT_TEAM_LAYER)
+	for intI: int in range(resRifle.intJumps):
+		var vc3From: Vector3 = arrDone[-1].chest()
+		prmReach.transform.origin = vc3From
+		var nodNext: HitBody = null
+		for dicNear: Dictionary in get_world_3d().direct_space_state.intersect_shape(prmReach, 32):
+			var nodWho: HitBody = dicNear["collider"] as HitBody
+			if nodWho == null or nodWho in arrDone or nodWho.bolDown or (nodNext != null and nodWho.chest().distance_to(vc3From) >= nodNext.chest().distance_to(vc3From)):
+				continue
+			if get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(vc3From, nodWho.chest(), 1)).is_empty():
+				nodNext = nodWho
+		if nodNext == null:
+			return
+		arrDone.append(nodNext)
+		bolt(vc3From, nodNext.chest(), resRifle.colTracer)
+		var objHit: ShotHit = ShotHit.new()
+		objHit.vc3At = nodNext.chest()
+		objHit.vc3Way = vc3From.direction_to(objHit.vc3At)
+		objHit.vc3Normal = -objHit.vc3Way
+		objHit.fltDamage = resRifle.fltDamage * FLT_JUMP_SHARE
+		objHit.fltStuns = resRifle.fltStuns * FLT_JUMP_SHARE
+		objHit.nodBy = objFirst.nodBy
+		objHit.objStruck = nodNext
+		nodNext.take_hit(objHit)
+
+
+## A jagged spark from one spot to another, gone at once.
+func bolt(vc3From: Vector3, vc3To: Vector3, colBolt: Color) -> void:
+	arrBolts[intBolt].go(vc3From, vc3To, colBolt)
+	intBolt = (intBolt + 1) % INT_BOLTS
 
 
 ## Nothing left of what was shot: for another go.
@@ -185,6 +245,8 @@ func clear() -> void:
 		objTracer.nodStreak.visible = false
 	for nodFlash: Sprite3D in arrFlashes:
 		nodFlash.visible = false
+	for nodBolt: ArcBolt in arrBolts:
+		nodBolt.hide()
 	for nodSpark: GPUParticles3D in arrSparks:
 		nodSpark.restart()
 		nodSpark.emitting = false

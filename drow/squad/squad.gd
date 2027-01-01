@@ -142,8 +142,9 @@ var fltAimWait: float = 0.0
 ## You sent them where they can't go: shown for this long, seconds.
 var fltNoWay: float = 0.0
 var objPairs: SquadPairs = SquadPairs.new(self)
-## You, going from one body to another.
+## You, going from one body to another; and what you can do in theirs.
 var nodDream: DreamWalk = DreamWalk.new()
+var nodAbilities: ClassAbilities = ClassAbilities.new()
 
 
 func setup(nodNewPlayer: DrowPlayer, nodNewNav: NavTiles, nodNewFight: Fight, nodNewOrigin: CityOrigin) -> void:
@@ -162,6 +163,10 @@ func setup(nodNewPlayer: DrowPlayer, nodNewNav: NavTiles, nodNewFight: Fight, no
 	add_child(nodDial)
 	nodDream.setup(self)
 	add_child(nodDream)
+	nodDream.walked.connect(func(_intTo: int, _bolPushed: bool) -> void: apply_classes())
+	nodAbilities.setup(self)
+	add_child(nodAbilities)
+	_name_classes()
 
 
 ## A bang starts the shooting; smoke and tear gas don't.
@@ -178,12 +183,14 @@ func _on_origin_shifted(vc3Offset: Vector3) -> void:
 	vc3Back -= vc3Offset
 	vc3BackBy -= vc3Offset
 	nodMarker.position -= vc3Offset
+	nodAbilities.shift(vc3Offset)
 	objPairs.shift(vc3Offset)
 
 
 ## Out of the world until you are next on your feet somewhere, then all of them with you.
 func recall() -> void:
 	nodDream.clear()
+	nodAbilities.clear()
 	for nodMate: TeamMate in arrMates:
 		nodMate.queue_free()
 	arrMates.clear()
@@ -194,6 +201,27 @@ func recall() -> void:
 	bolSeated = false
 	nodBoards = null
 	order(Order.COVER)
+
+
+## What you picked on the setup screen counts at once. Whoever you are in: you come home first, or, while your own body is down, once you leave them.
+func apply_classes() -> void:
+	_name_classes()
+	for intI: int in range(arrMates.size()):
+		if arrMates[intI].resClass == TeamClass.picked(intI):
+			continue
+		if intI == nodDream.intIn:
+			if not nodDream.home_body().bolDown:
+				nodDream.come_home() # Which brings it here again.
+			continue
+		arrMates[intI].take_class(TeamClass.picked(intI))
+		nodAbilities.arrLeft[intI] = 0.0
+
+
+## Beside their names on the dial to dreamwalk.
+func _name_classes() -> void:
+	for objChoice: DialList.Choice in nodDream.nodDial.objList.arrUsual:
+		if objChoice.intWhich >= 0:
+			objChoice.strNote = TeamClass.picked(objChoice.intWhich).strName
 
 
 # ---------------------------------------------------------------- orders
@@ -574,10 +602,12 @@ func _help(fltDelta: float) -> void:
 			continue
 		if nodBody.get_parent() is TeamMate and (nodBody.get_parent() as TeamMate).bolLeftBehind:
 			continue
+		var fltHelps: float = 0.0 # Whoever is quickest at it.
 		for nodOther: HitBody in arrAll:
 			if not nodOther.bolDown and nodOther.global_position.distance_to(nodBody.global_position) < FLT_HELP_NEAR:
-				nodBody.help(fltDelta / FLT_HELP_SECONDS)
-				break
+				fltHelps = maxf(fltHelps, nodOther.fltHelps)
+		if fltHelps > 0.0:
+			nodBody.help(fltDelta / FLT_HELP_SECONDS * fltHelps)
 		_send_helper(nodBody)
 
 
@@ -595,7 +625,7 @@ func _send_helper(nodBody: HitBody) -> void:
 			continue
 		if nodMate.nodHelps == nodBody:
 			return
-		var fltFar: float = nodMate.global_position.distance_to(nodBody.global_position)
+		var fltFar: float = nodMate.global_position.distance_to(nodBody.global_position) / nodMate.nodBody.fltHelps # A healer rather than others.
 		# You come first; for each other they wait for a quiet moment.
 		if nodMate.nodHelps == null and fltFar < fltBest and (nodBody == nodPlayer.nodBody or nodBody == nodDream.home_body() or not nodMate.bolSees):
 			fltBest = fltFar
@@ -631,7 +661,7 @@ func _bring_out(vc3You: Vector3) -> void:
 	for intI: int in range(INT_MATES):
 		var nodMate: TeamMate = TeamMate.new()
 		nodMate.name = ARR_NAMES[intI]
-		nodMate.setup_mate(self, nodFight, nodNav, ARR_LINES[intI])
+		nodMate.setup_mate(self, nodFight, nodNav, ARR_LINES[intI], TeamClass.picked(intI))
 		add_child(nodMate)
 		arrMates.append(nodMate)
 		var vc3At: Vector3 = _place(intI, vc3You)

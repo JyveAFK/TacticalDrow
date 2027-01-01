@@ -14,6 +14,8 @@ const FLT_FLOOR: float = 2.5
 const FLT_THROUGH_GAS: float = 0.15
 ## What hides people from each other: the city and the traffic.
 const INT_SIGHT_MASK: int = 1 | 4
+## Somebody unseen is seen all the same from this near, metres.
+const FLT_BUMPS_INTO: float = 1.3
 ## Spots looked at when somebody wants cover.
 const INT_TRIES: int = 14
 const FLT_CAR_ROOM: float = 0.7
@@ -149,6 +151,8 @@ func is_clear(vc3From: Vector3, vc3To: Vector3) -> bool:
 
 ## Whether somebody can be seen from a spot: their chest or their head, and not through smoke.
 func can_see(vc3Eye: Vector3, nodWho: HitBody) -> bool:
+	if nodWho.bolUnseen and nodWho.chest().distance_to(vc3Eye) > FLT_BUMPS_INTO:
+		return false
 	if not is_clear(vc3Eye, nodWho.chest()) and not is_clear(vc3Eye, nodWho.eye()):
 		return false
 	return nodGrenades == null or nodGrenades.seen_through(vc3Eye, nodWho.chest()) > FLT_THROUGH_GAS

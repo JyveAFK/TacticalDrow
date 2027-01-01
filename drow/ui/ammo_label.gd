@@ -1,6 +1,6 @@
 class_name AmmoLabel
 extends Label
-## The rounds left, at the bottom right.
+## The rounds left, at the bottom right; and how many more there are, for a gun that runs out.
 
 const COL_LOW: Color = Color(1.0, 0.35, 0.35)
 
@@ -23,5 +23,8 @@ func setup(nodNewRifle: Rifle) -> void:
 
 func _process(_fltDelta: float) -> void:
 	visible = nodRifle.bolReady
+	var intSpare: int = nodRifle.objGun.intSpare
 	text = "Reloading" if nodRifle.is_reloading() else "%d / %d" % [nodRifle.intRounds, nodRifle.resSettings.intMagazine]
+	if intSpare >= 0 and not nodRifle.is_reloading(): # It doesn't last for ever.
+		text += "  +%d" % intSpare if intSpare > 0 or nodRifle.intRounds > 0 else "  none left"
 	add_theme_color_override("font_color", COL_LOW if nodRifle.intRounds * 4 <= nodRifle.resSettings.intMagazine else Ui.COL_TEXT)

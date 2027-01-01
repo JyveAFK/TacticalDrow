@@ -1,7 +1,7 @@
 class_name CheckWeapons
 extends CheckQuiet
 ## Guns and grenades, for check_mission.gd ("weapons" for this alone): the dial, each gun firing and loading, who hears a silenced one, carrying two others,
-## a team mate's rifle while you are in them, and what each grenade does to guards, to what anybody sees and to you. On the first floor, with guards put there.
+## a team mate's guns while you are in them (the rest about classes: check_classes.gd), and what each grenade does to guards, to what anybody sees and to you. On the first floor, with guards put there.
 
 var nodRifle: Rifle
 var nodGrenades: Grenades
@@ -138,11 +138,11 @@ func _check_body() -> void:
 	nodDream.arrRest.fill(1.0)
 	await _dial("drow_dream", 2)
 	await _seconds(0.5)
-	_expect(nodDream.intIn == 1 and nodRifle.bolBorrowed and nodRifle.resSettings.strName == "Rifle" and nodRifle.intRounds != 9, "Q held and scrolled: in the second mate, with their rifle")
+	_expect(nodDream.intIn == 1 and nodRifle.bolBorrowed and nodRifle.objGun.strKey == "burst_rifle" and nodRifle.intRounds != 9, "Q held and scrolled: in the second mate, a scout, with their burst rifle")
 	await _dial("drow_weapons", 1)
 	await _dial("drow_grenades", 0)
-	await _seconds(0.5)
-	_expect(nodRifle.objNext == null and nodRifle.bolBorrowed and nodGrenades.arrLeft[0] == nodGrenades.resSettings.intEach, "Your other gun and your grenades are on your own body")
+	await _seconds(0.7)
+	_expect(nodRifle.objGun.strKey == "crossbow" and nodRifle.bolBorrowed and nodGrenades.arrLeft[0] == nodGrenades.resSettings.intEach, "The same key: their crossbow. Your grenades are on your own body")
 	await _dial("drow_dream", 0)
 	await _seconds(0.6)
 	_expect(not nodDream.is_out() and not nodRifle.bolBorrowed and nodRifle.intRounds == 9, "Q tapped: home, and your own rifle as you left it")

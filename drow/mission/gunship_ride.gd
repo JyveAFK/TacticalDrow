@@ -343,7 +343,7 @@ func _look_point() -> Vector3:
 
 func _on_round_fired(vc3Muzzle: Vector3, vc3Way: Vector3) -> void:
 	var nodCombat: Combat = nodPlayer.nodRifle.nodCombat
-	nodCombat.bang(vc3Muzzle, RES_GUN.colTracer, 0.72)
+	nodCombat.bang(vc3Muzzle, RES_GUN.colTracer, 0.72, RES_GUN)
 	var objHit: ShotHit = nodCombat.shoot(vc3Muzzle, vc3Way, vc3Muzzle, RES_GUN, [], Combat.INT_SHOT_MASK, nodPlayer.nodBody)
 	if objHit != null:
 		nodPlayer.nodRifle.landed.emit(objHit)

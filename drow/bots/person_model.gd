@@ -21,8 +21,8 @@ static var _bolWarned: bool = false
 
 
 ## colLine: what glows on the mannequin's armour, for one of the team. strWho: one of the names in model_characters.cfg, who always has the same body; anybody
-## else gets one of their own each time, within the limits set in the Characters tab.
-static func animated(bolGuard: bool, colLine: Color = Color.WHITE, strWho: String = "") -> PersonAnimator:
+## else gets one of their own each time, within the limits set in the Characters tab. strClass: the class whose limits count, instead of the one set there.
+static func animated(bolGuard: bool, colLine: Color = Color.WHITE, strWho: String = "", strClass: String = "") -> PersonAnimator:
 	var strId: String = STR_GUARD_ID if bolGuard else STR_TEAM_ID
 	var nodOut: PersonAnimator = PersonAnimator.new()
 	nodOut.name = "Person"
@@ -31,7 +31,7 @@ static func animated(bolGuard: bool, colLine: Color = Color.WHITE, strWho: Strin
 	var nodOwn: Node3D = ModelOverride.instantiate_override(strId)
 	if nodOwn != null:
 		if nodOwn is CharacterModel and strWho != "":
-			(nodOwn as CharacterModel).be(strWho)
+			_give_body(nodOwn as CharacterModel, strWho, strClass)
 		if nodOut.setup(nodOwn, RifleModel.make(1)):
 			return nodOut
 		nodOwn.free()
@@ -40,6 +40,20 @@ static func animated(bolGuard: bool, colLine: Color = Color.WHITE, strWho: Strin
 			push_warning("%s has no skeleton with humanoid bones (hips, head, arms, hands, legs and feet), so the mannequin is shown. The Characters tab, at the top of the editor, names the missing ones." % strId)
 	nodOut.setup(Mannequin.make(bolGuard, colLine), RifleModel.make(1))
 	return nodOut
+
+
+static func _give_body(nodModel: CharacterModel, strWho: String, strClass: String) -> void:
+	if strClass == "":
+		nodModel.be(strWho)
+	else:
+		nodModel.set_body(nodModel.resRecipe.body(strClass, nodModel.resRecipe.seed_of(strWho)))
+
+
+## They have another class from now on, and so another body, if the model has any to choose from.
+static func change_class(nodPerson: Node, strWho: String, strClass: String) -> void:
+	for nodModel: Node in nodPerson.find_children("*", "", true, false):
+		if nodModel is CharacterModel:
+			_give_body(nodModel as CharacterModel, strWho, strClass)
 
 
 static func drow(colLine: Color) -> Node3D:

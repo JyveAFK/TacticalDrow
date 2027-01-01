@@ -182,7 +182,7 @@ func _physics_process(fltDelta: float) -> void:
 			for nodBot: Fighter in nodFight.arrBots:
 				if nodBot is CorpGuard and (nodBot as CorpGuard).intLevel == intLevel and not nodBot.bolAlert:
 					nodBot.alarm()
-	if resQuiet != null and bolAlert and not nodBody.bolDown:
+	if resQuiet != null and bolAlert and not nodBody.bolDown and fltStun <= 0.0: # Stunned, it can't tell anybody either.
 		_mind_calm(fltDelta)
 	if bolAlert and bolSees and not bolCalled and fltShout <= 0.0 and not nodBody.bolDown:
 		_call_others()
@@ -329,7 +329,7 @@ func _friend() -> CorpGuard:
 
 
 func is_hindered() -> bool:
-	return fltBlind > 0.0 or bolChokes
+	return fltBlind > 0.0 or bolChokes or fltStun > 0.0
 
 
 ## Covering a friend who pushes: it stays out and shoots, but for bullets too close by.
@@ -528,13 +528,13 @@ func _sight() -> float:
 	var fltTakes: float = lerpf(resQuiet.fltNear, resQuiet.fltFar, clampf((vc3Off.length() - FLT_IN_FRONT) / (resQuiet.fltSees - FLT_IN_FRONT), 0.0, 1.0))
 	fltTakes *= resQuiet.fltLowTimes if bolLow else 1.0
 	fltTakes *= lerpf(1.0, resQuiet.fltEdgeTimes, smoothstep(0.4, 1.0, fltOff / resQuiet.fltAside))
-	return 1.0 / maxf(fltTakes, 0.05)
+	return 1.0 / maxf(fltTakes * nodYou.fltHides, 0.05)
 
 
 ## Whether it hears you walk.
 func is_heard() -> bool:
 	var nodYou: WalkController = nodPlayer.nodWalker
-	if nodPlayer.fltLow > 0.5 or nodYou.fltSpeed < 1.0 or nodPlayer.bolSeated or absf(nodYou.global_position.y - global_position.y) > Fight.FLT_FLOOR:
+	if nodPlayer.fltLow > 0.5 or nodPlayer.nodBody.bolUnseen or nodYou.fltSpeed < 1.0 or nodPlayer.bolSeated or absf(nodYou.global_position.y - global_position.y) > Fight.FLT_FLOOR:
 		return false
 	var fltHears: float = resQuiet.fltHearsRun if nodPlayer.is_running() else resQuiet.fltHearsWalk
 	return nodYou.global_position.distance_to(global_position) < fltHears

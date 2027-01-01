@@ -8,7 +8,10 @@ const COL_BACK: Color = Color(0.0, 0.0, 0.0, 0.6)
 const COL_GOOD: Color = Color(0.45, 0.9, 1.0)
 const COL_BAD: Color = Color(1.0, 0.25, 0.25)
 const COL_WAY: Color = Color(1.0, 0.8, 0.3)
-const FLT_BAR: float = 190.0
+const FLT_BAR: float = 216.0
+## A team mate's own bar, and the line under what class they are.
+const FLT_MATE: float = 60.0
+const FLT_CLASS: float = 60.0
 const FLT_MARGIN: float = 24.0
 const COL_HOT: Color = Color(1.0, 0.45, 0.1)
 ## The door gun's heat, under the crosshair: how far under the middle, and how big.
@@ -355,9 +358,10 @@ func _draw_team() -> void:
 		if nodBody.bolDown:
 			draw_string(resFont, Vector2(FLT_MARGIN + 90.0, fltRow + 5.0), "down", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 14, COL_BAD)
 			continue
-		_bar(Vector2(FLT_MARGIN + 90.0, fltRow - 3.0), 6.0, nodBody, Squad.ARR_LINES[intI], FLT_BAR - 76.0)
+		_bar(Vector2(FLT_MARGIN + 90.0, fltRow - 3.0), 6.0, nodBody, Squad.ARR_LINES[intI], FLT_MATE)
+		_draw_class(intI, Vector2(FLT_MARGIN + 98.0 + FLT_MATE, fltRow + 5.0))
 		if nodDream.resSettings.bolOn:
-			draw_rect(Rect2(FLT_MARGIN + 90.0, fltRow + 4.0, (FLT_BAR - 76.0) * nodDream.arrRest[intI], 2.0), DreamWalk.COL_DREAM)
+			draw_rect(Rect2(FLT_MARGIN + 90.0, fltRow + 4.0, FLT_MATE * nodDream.arrRest[intI], 2.0), DreamWalk.COL_DREAM)
 	if nodDream.resSettings.bolOn:
 		_draw_jump(nodDream, Vector2(FLT_MARGIN + 14.0, fltY - 121.0))
 	var strOrder: String = ARR_ORDERS[nodSquad.enmOrder]
@@ -370,6 +374,16 @@ func _draw_team() -> void:
 			fltOrder = maxf(fltOrder, 1.2)
 	draw_string(resFont, Vector2(FLT_MARGIN + 14.0, fltY - 100.0), strOrder, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 14, COL_WAY if fltOrder > 0.0 else Ui.COL_SOFT)
 	_draw_keys(Vector2(FLT_MARGIN + 14.0, fltY - 80.0))
+
+
+## What somebody is, in its colour while what they can do is ready or going on, and filling up again under it.
+func _draw_class(intI: int, vc2At: Vector2) -> void:
+	var nodAbilities: ClassAbilities = nodSquad.nodAbilities
+	var resClass: TeamClass = nodAbilities.class_of(intI)
+	var bolReady: bool = nodAbilities.arrWait[intI] <= 0.0 or nodAbilities.arrLeft[intI] > 0.0
+	draw_string(resFont, vc2At, resClass.strName, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12, resClass.colLook.lightened(0.15) if bolReady else Ui.COL_SOFT)
+	if not bolReady:
+		draw_rect(Rect2(vc2At + Vector2(0.0, 3.0), Vector2(FLT_CLASS * nodAbilities.share(intI), 1.0)), resClass.colLook)
 
 
 ## Where the key to dreamwalk takes you now.

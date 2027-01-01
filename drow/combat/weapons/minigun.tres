@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="RifleSettings" format=3]
+
+[ext_resource type="Script" path="res://drow/combat/rifle_settings.gd" id="1_set"]
+
+[resource]
+script = ExtResource("1_set")
+strName = "Minigun"
+strHint = "Fills a room with lead once its barrels turn. Keep aiming and they stay turning."
+enmWeight = 2
+enmLook = 5
+strShot = "res://drow/sound/minigun.wav"
+strReload = "res://drow/sound/reload_long.wav"
+fltLoud = 1.4
+fltCarry = 0.72
+fltDraw = 1.0
+fltRoundsPerMinute = 1500.0
+fltSpinUp = 0.7
+intMagazine = 200
+fltDamage = 19.0
+fltHeadTimes = 2.0
+fltFullTo = 25.0
+fltWeakFrom = 70.0
+fltWeakShare = 0.6
+fltReloadSeconds = 5.0
+fltHip = 1.9
+fltAimed = 0.9
+fltMoving = 2.4
+fltPerShot = 0.05
+fltMostBloom = 0.9
+fltSettles = 2.5
+fltKickUp = 0.16
+fltKickSide = 0.2
+fltKickStays = 0.3
+fltShove = 0.02
+fltAimSeconds = 0.35
+fltAimedView = 60.0
+fltAimedLook = 0.6
+fltAimedWalk = 0.4

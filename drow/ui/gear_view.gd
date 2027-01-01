@@ -39,15 +39,11 @@ func _draw() -> void:
 func _draw_guns(fltY: float) -> void:
 	var arrWords: Array[String] = []
 	var arrColours: Array[Color] = []
-	if nodRifle.bolBorrowed:
-		arrWords.append("Their %s" % nodRifle.resSettings.strName.to_lower())
-		arrColours.append(COL_ON)
-	else:
-		var strNow: String = (nodRifle.objNext if nodRifle.objNext != null else nodRifle.objGun).strKey
-		var arrAll: Array[DialList.Choice] = nodRifle.nodDial.objList.on_key()
-		for intI: int in range(mini(arrAll.size(), 2)):
-			arrWords.append("%s  %s" % [_key("drow_weapons") if intI == 0 else "hold", arrAll[intI].strName])
-			arrColours.append(COL_ON if arrAll[intI].strKey == strNow else Ui.COL_SOFT)
+	var strNow: String = (nodRifle.objNext if nodRifle.objNext != null else nodRifle.objGun).strKey
+	var arrAll: Array[DialList.Choice] = nodRifle.dial().objList.on_key()
+	for intI: int in range(mini(arrAll.size(), 2)):
+		arrWords.append("%s  %s" % [_key("drow_weapons") if intI == 0 else "hold", arrAll[intI].strName])
+		arrColours.append(COL_ON if arrAll[intI].strKey == strNow else Ui.COL_SOFT)
 	_row(arrWords, arrColours, fltY)
 
 

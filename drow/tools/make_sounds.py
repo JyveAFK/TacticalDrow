@@ -227,6 +227,52 @@ def rotor():
         out.writeframes((sound / np.max(np.abs(sound)) * 0.6 * 32767).astype("<i2").tobytes())
 
 
+def class_guns():
+    """The guns of the classes (drow/classes)."""
+    bang("minigun", 0.3, (0.012, 1.3), (0.045, 1.4), (0.05, 1.3), 62, (0.07, 0.15), 0.6)
+    n = int(0.3 * RATE)
+    t = np.arange(n) / RATE
+    save("burst", noise(0.3, 300, 3200) * fade(n, 0.02) * 1.3 + np.sin(2 * np.pi * 95 * t) * fade(n, 0.03) * 0.6 + click(0.04, n, 1300) * 0.15, 0.36)
+    n = int(0.7 * RATE)
+    t = np.arange(n) / RATE
+    save("launcher", np.sin(2 * np.pi * (95 * t + 2.5 * (1 - np.exp(-t * 30)))) * fade(n, 0.09) * 1.8 + noise(0.7, 150, 1800) * fade(n, 0.05) * 1.2 + noise(0.7, 800, 5000) * fade(n, 0.2) * 0.12, 0.75)
+    n = int(0.4 * RATE)
+    t = np.arange(n) / RATE
+    save("crossbow", np.sin(2 * np.pi * (170 * t + 1.2 * (1 - np.exp(-t * 60)))) * fade(n, 0.05) + noise(0.4, 400, 3000) * fade(n, 0.012) * 0.8, 0.3)
+    n = int(1.6 * RATE)
+    t = np.arange(n) / RATE
+    creak = noise(1.6, 300, 1500) * (np.sin(2 * np.pi * 34 * t) > 0.6) * np.exp(-((t - 0.75) / 0.3) ** 2) * 0.3
+    save("crossbow_draw", click(0.2, n, 500) * 0.5 + creak + click(1.15, n, 380) * 1.2 + click(1.4, n, 900) * 0.6, 0.35)
+    n = int(0.6 * RATE)
+    t = np.arange(n) / RATE
+    crackle = noise(0.6, 1500, 12000) * (np.random.default_rng(5).random(n // 220 + 1).repeat(220)[:n] > 0.45) * fade(n, 0.12)
+    save("arc", crackle * 1.4 + np.sign(np.sin(2 * np.pi * 110 * t)) * fade(n, 0.1) * 0.6 + noise(0.6, 900, 9000) * fade(n, 0.012) * 1.5, 0.6)
+    # The minigun's barrels turning, a second that goes round.
+    n = RATE
+    t = np.arange(n) / RATE
+    save_round("barrels", sum(np.sin(2 * np.pi * f * t) * a for f, a in ((90, 0.5), (270, 0.3), (540, 0.25), (1080, 0.1))) * (0.8 + 0.2 * np.sin(2 * np.pi * 30 * t)), 0.3)
+
+
+def abilities():
+    """What the classes can do: standing fast, vanishing, healing all round, the shockwave; and one that isn't ready."""
+    n = int(1.0 * RATE)
+    t = np.arange(n) / RATE
+    save("stand_fast", np.sin(2 * np.pi * (48 * t + 1.5 * (1 - np.exp(-t * 20)))) * fade(n, 0.2) * 1.5 + click(0.0, n, 300) * 1.2 + click(0.12, n, 220) * 1.4 + sum(np.sin(2 * np.pi * f * t) for f in (110, 165)) * np.minimum(1, t * 5) * fade(n, 0.3) * 0.5, 0.6)
+    save("vanish", noise(1.0, 1500, 7000) * np.exp(-((t - 0.25) / 0.16) ** 2) * 0.6 + np.sin(2 * np.pi * (900 * t - 380 * t ** 2)) * np.exp(-t / 0.25) * 0.35, 0.35)
+    s = (t - 0.1).clip(0)
+    save("heal", sum(np.sin(2 * np.pi * f * s) * np.exp(-s / d) * a for f, d, a in ((392, 0.35, 0.5), (523, 0.3, 0.45), (784, 0.25, 0.3))) + noise(1.0, 2000, 9000) * np.exp(-((t - 0.12) / 0.07) ** 2) * 0.25, 0.45)
+    save("shockwave", np.sin(2 * np.pi * (40 * t + 3 * (1 - np.exp(-t * 14)))) * fade(n, 0.2) * 1.8 + noise(1.0, 1200, 11000) * (np.random.default_rng(6).random(n // 300 + 1).repeat(300)[:n] > 0.5) * fade(n, 0.2), 0.75)
+
+
+def save_round(name, sound, loud):
+    """One that goes round and round: no fading out at its end."""
+    with wave.open(os.path.join(OUT, name + ".wav"), "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(RATE)
+        out.writeframes((sound / np.max(np.abs(sound)) * loud * 32767).astype("<i2").tobytes())
+
+
 os.makedirs(OUT, exist_ok=True)
 rifle()
 impact()
@@ -245,3 +291,5 @@ loading()
 grenades()
 copying()
 power_down()
+class_guns()
+abilities()

@@ -1,0 +1,53 @@
+[gd_resource type="Resource" script_class="TeamClass" format=3]
+
+[ext_resource type="Script" path="res://drow/classes/team_class.gd" id="1_class"]
+[ext_resource type="Script" path="res://drow/bots/fighter_settings.gd" id="2_fighter"]
+[ext_resource type="Script" path="res://drow/combat/rifle_settings.gd" id="3_rifle"]
+
+[sub_resource type="Resource" id="rifle"]
+script = ExtResource("3_rifle")
+strName = "Minigun"
+enmLook = 5
+strShot = "res://drow/sound/minigun.wav"
+fltLoud = 1.4
+fltRoundsPerMinute = 1100.0
+intMagazine = 120
+fltDamage = 7.0
+fltHeadTimes = 2.0
+fltRange = 200.0
+fltReloadSeconds = 4.5
+colTracer = Color(0.25, 0.75, 1, 1)
+
+[sub_resource type="Resource" id="fighter"]
+script = ExtResource("2_fighter")
+resRifle = SubResource("rifle")
+fltRestores = 10.0
+fltSeesAside = 110.0
+fltHealth = 150.0
+fltFirst = 6.0
+fltBest = 2.6
+fltReacts = 0.8
+intBurstLeast = 14
+intBurstMost = 24
+fltPauseLeast = 1.1
+fltPauseMost = 2.0
+fltLikes = 13.0
+fltOutLeast = 2.2
+fltOutMost = 3.6
+
+[resource]
+script = ExtResource("1_class")
+strName = "Heavy"
+strHint = "Takes a lot, and keeps a whole room down."
+strBody = "Heavy"
+colLook = Color(1, 0.55, 0.2, 1)
+arrGuns = Array[String](["minigun", "grenade_launcher"])
+resFighter = SubResource("fighter")
+fltFeels = 0.85
+enmAbility = 0
+strAbility = "Stand fast"
+strAbilityHint = "For 8 seconds you feel a third of each hit, the barrels turn at once and no round is used up, grenades neither."
+strSound = "res://drow/sound/stand_fast.wav"
+fltLasts = 8.0
+fltCools = 35.0
+fltMuch = 0.35

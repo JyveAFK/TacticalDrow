@@ -12,6 +12,10 @@ var nodGrenades: Grenades
 var nodCloud: GasCloud
 var fltAge: float = 0.0
 var fltFuse: float = 1.0
+## Fired from a launcher: an explosive one goes off at the first thing it touches, people too. Its damage and reach, as a share of a thrown one's.
+var bolFired: bool = false
+var fltPower: float = 1.0
+var _vc3Was: Vector3 = Vector3.INF
 var nodClink: AudioStreamPlayer3D
 
 
@@ -62,15 +66,29 @@ func _physics_process(fltDelta: float) -> void:
 		linear_damp = 1.4
 		_fltSinceTouch += fltDelta
 	if nodCloud == null:
-		if fltAge >= fltFuse:
+		if fltAge >= fltFuse or (bolFired and (_bolTouched or _is_in_somebody())):
 			bolReleased = true
 			nodGrenades.go_off(self)
 	elif _fltSinceTouch >= fltFuse or fltAge > FLT_LATEST:
 		bolReleased = nodGrenades.let_out(self)
 
 
+## It went into somebody since the last tick: thrown ones go past people, and so do all gas grenades.
+func _is_in_somebody() -> bool:
+	var vc3From: Vector3 = _vc3Was
+	_vc3Was = global_position
+	if vc3From == Vector3.INF or vc3From.is_equal_approx(_vc3Was):
+		return false
+	var dicHit: Dictionary = get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(vc3From, _vc3Was, Combat.INT_LAYER))
+	if dicHit.is_empty():
+		return false
+	global_position = dicHit["position"] as Vector3
+	return true
+
+
 func shift(vc3Offset: Vector3) -> void:
 	position -= vc3Offset
+	_vc3Was -= vc3Offset
 	_vc3LastPuff -= vc3Offset
 	for intI: int in range(_vc3PuffArray.size()):
 		_vc3PuffArray[intI] -= vc3Offset

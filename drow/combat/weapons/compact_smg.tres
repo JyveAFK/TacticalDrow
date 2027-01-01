@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="RifleSettings" format=3]
+
+[ext_resource type="Script" path="res://drow/combat/rifle_settings.gd" id="1_set"]
+
+[resource]
+script = ExtResource("1_set")
+strName = "Compact SMG"
+strHint = "For one hand. Aim at a wounded mate close by: the other hand heals them while you go on shooting."
+enmWeight = 0
+enmLook = 9
+strShot = "res://drow/sound/smg.wav"
+strReload = "res://drow/sound/reload_short.wav"
+fltVolume = -2.0
+fltLoud = 0.8
+fltCarry = 1.05
+fltDraw = 0.3
+fltRoundsPerMinute = 850.0
+intMagazine = 28
+fltDamage = 20.0
+fltFullTo = 14.0
+fltWeakFrom = 40.0
+fltWeakShare = 0.5
+fltRange = 200.0
+fltReloadSeconds = 1.5
+fltHeals = 22.0
+fltHealsFar = 10.0
+fltHip = 1.3
+fltAimed = 0.3
+fltMoving = 0.7
+fltPerShot = 0.14
+fltMostBloom = 1.7
+fltSettles = 6.0
+fltKickUp = 0.36
+fltKickSide = 0.28
+fltShove = 0.025
+fltAimSeconds = 0.12
+fltAimedView = 56.0
+fltAimedLook = 0.7
+fltAimedWalk = 0.75
+colTracer = Color(0.3, 1, 0.5, 1)

@@ -301,6 +301,7 @@ func _make_ui() -> void:
 	nodLayer.add_child(nodKeys)
 	nodKeys.closed.connect(func() -> void:
 		nodKeys.hide()
+		nodSquad.apply_classes()
 		_resume())
 	var nodCoverLayer: CanvasLayer = CanvasLayer.new()
 	nodCoverLayer.layer = 10
