@@ -99,8 +99,6 @@ func _check_floors() -> void:
 	var nodTower: Tower = nodWorld.nodTower
 	var objPlan: DungeonPlan = nodTower.objPlan as DungeonPlan
 	var nodExplore: RaidExplore = mission().nodExplore
-	for nodMate: TeamMate in nodWorld.nodSquad.arrMates: # They wait on the roof... and so does it.
-		nodMate.process_mode = Node.PROCESS_MODE_DISABLED
 	var intGate: int = -1
 	var intBar: int = -1
 	for intLevel: int in range(objPlan.intTop + 1, objPlan.intFloors + 1):
@@ -108,7 +106,12 @@ func _check_floors() -> void:
 			intGate = intLevel if intGate < 0 and objDoor.enmLock == TowerPlan.Lock.CARD else intGate
 			intBar = intLevel if intBar < 0 and objDoor.enmLock == TowerPlan.Lock.BAR else intBar
 	for intLevel: int in range(1, objPlan.intFloors + 1):
-		await _go_to(intLevel)
+		if nodTower.dicLifts.has(intLevel - 1): # With the whole team; from there on they wait, and so does the floor.
+			await CheckLift.new(nodCheck, nodWorld).run(nodTower.dicLifts[intLevel - 1], intLevel, true)
+			for nodMate: TeamMate in nodWorld.nodSquad.arrMates:
+				nodMate.process_mode = Node.PROCESS_MODE_DISABLED
+		else:
+			await _go_to(intLevel)
 		await _until(func() -> bool: return floors().is_ready(mini(intLevel + 1, objPlan.intFloors)))
 		_expect(mission().intHere == intLevel and mission().left_on(intLevel) > 0, "On floor %d, with its guards; there: %s" % [intLevel, there()])
 		for nodGuard: CorpGuard in mission().dicGuards.get(intLevel, []):

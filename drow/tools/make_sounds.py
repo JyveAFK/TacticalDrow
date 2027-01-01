@@ -102,6 +102,13 @@ def done():
     save("done", out, 0.4)
 
 
+def button():
+    """A button held long enough: a click and a short tone."""
+    n = int(0.35 * RATE)
+    t = np.arange(n) / RATE
+    save("button", click(0.0, n, 520) + np.sin(2 * np.pi * 740 * t) * fade(n, 0.07) * 0.5, 0.4)
+
+
 def dream():
     """You leave one body for another: a breath that rushes up, and a low bell where it lands."""
     n = int(0.9 * RATE)
@@ -160,3 +167,4 @@ rotor()
 dream()
 wonder()
 learn()
+button()

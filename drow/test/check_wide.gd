@@ -1,6 +1,6 @@
 class_name CheckWide
 extends RefCounted
-## The wide building, for check_mission.gd: guards only where they can be reached, the sliding doors, storming it from the roof to the data and out again; then
+## The wide building, for check_mission.gd: guards only where they can be reached, the sliding doors, the lift (check_lift.gd), storming it from the roof to the data and out again; then
 ## the quiet way in: each camera has a switch you can walk to, the one on the long stairs sees you there, and all the way down and out with nobody the wiser.
 
 var nodCheck: Node
@@ -55,7 +55,7 @@ func _check_quiet() -> void:
 	var bolDoors: bool = false
 	for intLevel: int in range(1, mission().resSettings.intFloors + 1):
 		if nodTower.dicLifts.has(intLevel - 1):
-			await _check_lift(nodTower.dicLifts[intLevel - 1], intLevel)
+			await CheckLift.new(nodCheck, nodWorld).run(nodTower.dicLifts[intLevel - 1], intLevel, false)
 		else:
 			_place_you(nodTower.stairs_foot(intLevel - 1), nodTower.global_position)
 		await _seconds(0.4)
@@ -85,20 +85,6 @@ func _check_quiet() -> void:
 	nodCheck.set("bolQuietHome", true)
 	await nodCheck.call("_play")
 	_expect(nodQuiet.intAlarms == 0 and mission().intKilled == 0, "Nobody ever knew you were there")
-
-
-## Down with the whole team in it.
-func _check_lift(nodLift: TowerLift, intTo: int) -> void:
-	_place_you(nodLift.entrance(), nodLift.entrance() - nodWorld.nodTower.global_basis.z)
-	var fltTook: float = 0.0
-	while mission().intHere != intTo and fltTook < 15.0:
-		await nodWorld.get_tree().physics_frame
-		fltTook += 1.0 / 60.0
-	await _seconds(0.5)
-	var intWith: int = 0
-	for nodMate: TeamMate in nodWorld.nodSquad.arrMates:
-		intWith += int(nodWorld.nodTower.level_of(nodMate.global_position) == intTo)
-	_expect(mission().intHere == intTo and intWith == Squad.INT_MATES and not nodWorld.nodSquad.nodDream.bolBarred, "The lift takes you and %d mates down, in %.1f s" % [intWith, fltTook])
 
 
 ## Shut they hide what is behind; they open for you, and shut again.

@@ -44,6 +44,9 @@ var bolChased: bool = false
 var bolWarned: bool = false
 var bolLate: bool = false
 var intKilled: int = 0
+## The button you could hold now, or null, and whether you do.
+var nodButton: HoldButton
+var bolHolds: bool = false
 var nodAlarm: AudioStreamPlayer
 var nodDone: AudioStreamPlayer
 
@@ -63,7 +66,7 @@ func setup(resNewSettings: TowerMissionSettings, nodNewTower: Tower, nodNewPlaye
 		nodDown.cbRiders = _riders_from.bind(intLevel)
 		nodDown.left.connect(_bar_dreams.bind(true))
 		nodDown.stayed.connect(_bar_dreams.bind(false))
-		nodDown.arrived.connect(_on_down_arrived)
+		nodDown.arrived.connect(_on_down_arrived.bind(nodDown))
 	nodTower.nodDoors.cbWho = nodFight.spots.bind(null)
 	nodFight.cbBarred = nodTower.is_in_lift
 	nodRide = GunshipRide.new()
@@ -124,6 +127,9 @@ func clear() -> void:
 			nodGuard.queue_free()
 	dicGuards.clear()
 	nodFight.forget_all()
+	nodSquad.nodBoards = null
+	nodButton = null
+	bolHolds = false
 	enmStage = Stage.WAITING
 	intHere = 0
 	intLowest = 0
@@ -213,6 +219,7 @@ func _forget_above(intLevel: int) -> void:
 
 func _physics_process(fltDelta: float) -> void:
 	if enmStage == Stage.WAITING or is_over():
+		nodButton = null
 		return
 	if not nodPlayer.is_afoot():
 		return
@@ -231,6 +238,8 @@ func _physics_process(fltDelta: float) -> void:
 	var intNow: int = nodTower.level_of(nodPlayer.nodWalker.global_position)
 	if intNow >= 0:
 		intHere = intNow
+	_use_buttons(fltDelta)
+	_mind_lifts()
 	if nodQuiet != null and enmStage in [Stage.DOWN, Stage.LIFT]:
 		nodQuiet.tick(fltDelta)
 	if nodExplore != null and enmStage in [Stage.DOWN, Stage.LIFT]:
@@ -258,6 +267,25 @@ func _physics_process(fltDelta: float) -> void:
 		Stage.TOP:
 			if is_expected():
 				_ring_alarm()
+
+
+## Holding the use key at a button (HoldButton), pressed while it was in reach: one that was for something else doesn't count. A guard to be taken down comes first.
+func _use_buttons(fltDelta: float) -> void:
+	var nodWas: HoldButton = nodButton
+	nodButton = HoldButton.nearest(nodPlayer) if nodQuiet == null or nodQuiet.in_reach() == null else null
+	if nodWas != nodButton:
+		bolHolds = false
+		if is_instance_valid(nodWas):
+			nodWas.let_go()
+	if nodButton == null:
+		return
+	if Input.is_action_just_pressed("move_use"):
+		bolHolds = true
+	if not Input.is_action_pressed("move_use"):
+		bolHolds = false
+		nodButton.let_go()
+	if bolHolds and nodButton.hold(fltDelta):
+		bolHolds = false # Once for each time you press it.
 
 
 ## Whether they wait for you on the roof: always, but when you got in and out without an alarm.
@@ -370,15 +398,56 @@ func _riders_from(intLevel: int) -> Array[WalkController]:
 	return arrOut
 
 
+## The lift you are at, if any: the team gets in with you.
+func _mind_lifts() -> void:
+	var nodNow: TowerLift = lift_here()
+	nodSquad.nodBoards = nodNow
+	if nodNow != null and nodNow.is_called() and not nodSquad.is_with_you():
+		nodSquad.order(nodSquad.enmBefore)
+
+
+## The one that is taking you and the team in, or on its way with you, or null.
+func lift_here() -> TowerLift:
+	if nodTower.nodLift.is_boarding():
+		return nodTower.nodLift
+	for intLevel: int in nodTower.dicLifts:
+		if nodTower.dicLifts[intLevel].is_boarding():
+			return nodTower.dicLifts[intLevel]
+	return null
+
+
+## In the lift, what it waits for; or nothing.
+func lift_text() -> String:
+	var nodNow: TowerLift = lift_here()
+	if nodNow == null:
+		return ""
+	if nodNow.enmPhase == TowerLift.Phase.OPEN:
+		return "The button is beside the doors"
+	if nodNow.enmPhase != TowerLift.Phase.WAITING:
+		return ""
+	var arrNames: PackedStringArray = PackedStringArray()
+	for nodWho: WalkController in nodNow.arrMissing:
+		arrNames.append(nodSquad.nodDream.name_of(nodWho as TeamMate))
+	return "Waiting for %s" % " and ".join(arrNames) if not arrNames.is_empty() else "Get in"
+
+
 func _bar_dreams(bolBarred: bool) -> void:
 	nodSquad.nodDream.bolBarred = bolBarred
 
 
-func _on_down_arrived() -> void:
+func _on_down_arrived(nodBy: TowerLift) -> void:
 	_bar_dreams(false)
+	_get_out(nodBy)
+
+
+## Out of the lift, each from where they stand in it. Whoever it left behind comes after you.
+func _get_out(nodBy: TowerLift) -> void:
+	nodSquad.nodBoards = null
 	for nodMate: TeamMate in nodSquad.arrMates:
 		nodMate.forget_goal()
 		nodMate.drop_cover()
+		if not nodBy.arrAboard.has(nodMate):
+			nodSquad.leave_behind(nodMate)
 
 
 func _on_lift_left() -> void:
@@ -394,10 +463,10 @@ func _on_lift_arrived() -> void:
 	nodRide.fetch()
 	nodFight.forget_all()
 	nodSquad.order(nodSquad.enmBefore)
+	_get_out(nodTower.nodLift)
 	for nodMate: TeamMate in nodSquad.arrMates:
-		nodMate.forget_goal()
-		nodMate.drop_cover()
-		nodMate.nodBody.get_up(0.7)
+		if not nodMate.bolLeftBehind:
+			nodMate.nodBody.get_up(0.7)
 	for intLevel: int in dicGuards:
 		for nodGuard: CorpGuard in dicGuards[intLevel]:
 			nodGuard.queue_free()
