@@ -64,6 +64,59 @@ def reload():
     save("reload", click(0.18, n, 620) + click(1.0, n, 480) * 1.3 + click(1.45, n, 900) + click(1.56, n, 700) * 1.2, 0.5)
 
 
+def bang(name, seconds, crack, body, thump, deep, tail, loud):
+    """Another gun: how long and how loud the crack, the body, the thump (at this many Hz) and the tail are."""
+    n = int(seconds * RATE)
+    t = np.arange(n) / RATE
+    out = noise(seconds, 900, 9000) * fade(n, crack[0]) * crack[1] + noise(seconds, 120, 1400) * fade(n, body[0]) * body[1]
+    out += np.sin(2 * np.pi * (deep * t + 2.2 * (1 - np.exp(-t * 38)))) * fade(n, thump[0]) * thump[1] + noise(seconds, 200, 2500) * fade(n, tail[0]) * tail[1]
+    save(name, out, loud)
+
+
+def guns():
+    bang("smg", 0.35, (0.013, 1.5), (0.035, 1.1), (0.04, 0.8), 75, (0.09, 0.18), 0.7)
+    bang("shotgun", 0.9, (0.03, 1.5), (0.1, 1.7), (0.13, 1.9), 42, (0.24, 0.35), 0.9)
+    bang("machine_gun", 0.5, (0.02, 1.4), (0.07, 1.5), (0.08, 1.8), 48, (0.13, 0.22), 0.85)
+    # Silenced: a puff and the slide, hardly a crack.
+    n = int(0.3 * RATE)
+    save("pistol", noise(0.3, 250, 2600) * fade(n, 0.022) * 1.2 + click(0.035, n, 1500) * 0.25 + click(0.075, n, 1100) * 0.18, 0.32)
+
+
+def loading():
+    """As reload(), for a pistol, a machine gun, and one shell of the shotgun."""
+    n = int(1.3 * RATE)
+    save("reload_short", click(0.13, n, 760) + click(0.7, n, 620) * 1.2 + click(1.05, n, 1100), 0.45)
+    n = int(4.2 * RATE)
+    save("reload_long", click(0.44, n, 420) * 1.2 + click(2.31, n, 340) * 1.5 + click(2.5, n, 500) + click(3.35, n, 620) + click(3.61, n, 480) * 1.4, 0.5)
+    n = int(0.52 * RATE)
+    save("shell", click(0.0, n, 300) * 0.0 + click(0.4, n, 860), 0.4)
+
+
+def grenades():
+    n = int(0.3 * RATE)
+    save("pin", click(0.0, n, 2400) + click(0.07, n, 1700) * 0.6, 0.3)
+    n = int(0.16 * RATE)
+    t = np.arange(n) / RATE
+    save("bounce", np.sin(2 * np.pi * 1180 * t) * fade(n, 0.018) + noise(0.16, 400, 4000) * fade(n, 0.01), 0.4)
+    n = int(2.2 * RATE)
+    t = np.arange(n) / RATE
+    boom = np.sin(2 * np.pi * (34 * t + 3.5 * (1 - np.exp(-t * 16)))) * fade(n, 0.32) * 2.2
+    rubble = noise(2.2, 300, 5000) * np.exp(-((t - 0.5) / 0.35) ** 2) * 0.14
+    save("explosion", noise(2.2, 60, 7000) * fade(n, 0.06) * 2.2 + noise(2.2, 40, 700) * fade(n, 0.4) * 1.3 + boom + rubble, 0.95)
+    n = int(1.1 * RATE)
+    save("flashbang", noise(1.1, 500, 14000) * fade(n, 0.03) * 2.4 + noise(1.1, 80, 1500) * fade(n, 0.12), 0.9)
+    n = int(3.5 * RATE)
+    t = np.arange(n) / RATE
+    save("ears", np.sin(2 * np.pi * 3150 * t) * np.exp(-t / 1.1) * np.minimum(1, t * 20), 0.22)
+    n = int(3.0 * RATE)
+    t = np.arange(n) / RATE
+    save("hiss", noise(3.0, 2200, 12000) * np.minimum(1, t * 12) * np.exp(-t / 1.1), 0.4)
+    n = int(0.5 * RATE)
+    t = np.arange(n) / RATE
+    cough = np.exp(-((t - 0.05) / 0.035) ** 2) + 0.7 * np.exp(-((t - 0.27) / 0.05) ** 2)
+    save("cough", (noise(0.5, 250, 1800) + 0.6 * np.sign(np.sin(2 * np.pi * 125 * t))) * cough, 0.4)
+
+
 def lift():
     """The lift's ride (TowerLift.FLT_RIDE_SECONDS): a hum that rises and falls, and a bell at the end."""
     n = int(5.4 * RATE)
@@ -168,3 +221,6 @@ dream()
 wonder()
 learn()
 button()
+guns()
+loading()
+grenades()

@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="RifleSettings" format=3]
+
+[ext_resource type="Script" path="res://drow/combat/rifle_settings.gd" id="1_set"]
+
+[resource]
+script = ExtResource("1_set")
+strName = "SMG"
+strHint = "Fast and light for close rooms. Weak from afar."
+enmWeight = 0
+enmLook = 2
+strShot = "res://drow/sound/smg.wav"
+strReload = "res://drow/sound/reload.wav"
+fltLoud = 0.9
+fltCarry = 1.05
+fltDraw = 0.35
+fltRoundsPerMinute = 900.0
+intMagazine = 32
+fltDamage = 22.0
+fltFullTo = 15.0
+fltWeakFrom = 45.0
+fltWeakShare = 0.5
+fltRange = 200.0
+fltReloadSeconds = 1.7
+fltHip = 1.5
+fltAimed = 0.3
+fltMoving = 0.8
+fltPerShot = 0.16
+fltMostBloom = 1.9
+fltSettles = 6.0
+fltKickUp = 0.4
+fltKickSide = 0.3
+fltShove = 0.028
+fltAimSeconds = 0.13
+fltAimedView = 55.0
+fltAimedLook = 0.7
+fltAimedWalk = 0.75

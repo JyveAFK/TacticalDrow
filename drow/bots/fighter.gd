@@ -9,6 +9,10 @@ const FLT_FACING: float = 0.22
 ## How far to either side of its door it can shoot, radians.
 const FLT_SEAT_ARC: float = 1.2
 const FLT_CROUCH_SECONDS: float = 0.22
+## In tear gas it looks this far for clean air, metres, and again after so long, seconds; it is hurt and coughs this often.
+const VC2_AIR: Vector2 = Vector2(4.0, 11.0)
+const FLT_AIR_AGAIN: float = 0.9
+const FLT_COUGHS: float = 0.7
 const COL_FLASH: Color = Color(1.0, 0.8, 0.6)
 
 var resFighter: FighterSettings
@@ -28,6 +32,13 @@ var fltNotice: float = 0.0
 var fltLookWait: float = 0.0
 ## Bullets close by: 0 calm, 1 keeps its head down.
 var fltPressed: float = 0.0
+## Blinded by a flashbang for this much longer, seconds. Tear gas: how bad it is, 0 to 1, whether it is in it now, and whether it is on its way out of it.
+var fltBlind: float = 0.0
+var fltChoke: float = 0.0
+var bolInGas: bool = false
+var bolChokes: bool = false
+var fltAirWait: float = 0.0
+var fltCoughWait: float = 0.0
 var objCover: Fight.Cover
 var bolInCover: bool = false
 ## Out of its cover, to shoot.
@@ -150,6 +161,9 @@ func _physics_process(fltDelta: float) -> void:
 		super(fltDelta)
 		return
 	fltPressed = maxf(fltPressed - fltDelta * 0.3, 0.0)
+	if _suffers(fltDelta):
+		super(fltDelta)
+		return
 	fltLookWait -= fltDelta
 	if fltLookWait <= 0.0:
 		_look(FLT_LOOK_EVERY - fltLookWait)
@@ -163,6 +177,80 @@ func _physics_process(fltDelta: float) -> void:
 		_idle(fltDelta)
 	_shoot(fltDelta)
 	super(fltDelta)
+
+
+## A flashbang: it sees nothing for so long, seconds.
+func dazzle(fltFor: float) -> void:
+	alarm()
+	fltBlind = maxf(fltBlind, fltFor)
+	fltCoughWait = 0.0
+
+
+## Blind, or in tear gas: it can't fight then. Only guards are; the team throws them, and is ready for it.
+func _suffers(fltDelta: float) -> bool:
+	if nodFight.nodGrenades == null or nodBody.enmSide == HitBody.Party.TEAM:
+		return false
+	fltBlind = maxf(fltBlind - fltDelta, 0.0)
+	fltAirWait -= fltDelta
+	fltCoughWait -= fltDelta
+	if Engine.get_physics_frames() % 8 == get_index() % 8:
+		bolInGas = nodFight.nodGrenades.is_in_tear_gas(nodBody.eye())
+	fltChoke = clampf(fltChoke + (fltDelta / 0.8 if bolInGas else -fltDelta / 4.0), 0.0, 1.0)
+	if fltBlind <= 0.0 and not bolInGas and fltChoke < 0.5:
+		if bolChokes:
+			bolChokes = false
+			bolStrolls = false
+		return false
+	bolSees = false
+	fltSeen = 0.0
+	bolAims = false
+	drop_cover()
+	if bolInGas:
+		alarm()
+	if fltCoughWait <= 0.0:
+		fltCoughWait = FLT_COUGHS * randf_range(0.8, 1.3)
+		_reel()
+	if fltBlind > 0.0: # Low, its arms before its eyes, turning this way and that.
+		forget_goal()
+		bolCrouch = true
+		fltFace = fltHeading + sin(fltBlind * 3.0) * 0.9
+		return true
+	bolCrouch = false
+	bolChokes = true
+	bolStrolls = true # No running while it can't breathe.
+	if bolInGas and fltAirWait <= 0.0:
+		fltAirWait = FLT_AIR_AGAIN
+		var vc3Air: Vector3 = _clean_air()
+		if vc3Air != Vector3.INF:
+			go_right_to(vc3Air)
+	return true
+
+
+func _reel() -> void:
+	if nodPerson != null:
+		nodPerson.hurt(Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * 0.8)
+	if not bolInGas:
+		return
+	nodCombat.cough(nodBody.eye())
+	var objSting: ShotHit = ShotHit.new() # Nobody's: it doesn't tell them where you are.
+	objSting.fltDamage = nodFight.nodGrenades.resSettings.fltStings * FLT_COUGHS
+	nodBody.take_hit(objSting)
+
+
+## The nearest spot to walk to without gas, or INF.
+func _clean_air() -> Vector3:
+	var vc3Out: Vector3 = Vector3.INF
+	var fltBest: float = INF
+	for intI: int in range(10):
+		var vc3Want: Vector3 = global_position + Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * randf_range(VC2_AIR.x, VC2_AIR.y)
+		var vc3On: Vector3 = nodNav.nearest(vc3Want)
+		if vc3On.distance_to(vc3Want) > 1.5 or nodFight.nodGrenades.is_in_tear_gas(vc3On + Vector3.UP * 1.5):
+			continue
+		var fltWalk: float = nodNav.walk(global_position, vc3On, 30.0)
+		if fltWalk < fltBest:
+			fltBest = fltWalk
+			vc3Out = vc3On
+	return vc3Out
 
 
 ## Tells the animated person what they do.
@@ -375,6 +463,10 @@ func _shoot(fltDelta: float) -> void:
 	fltShotWait = 60.0 / resFighter.resRifle.fltRoundsPerMinute if intBurst > 0 else randf_range(resFighter.fltPauseLeast, resFighter.fltPauseMost)
 
 
+func _shakes() -> float:
+	return nodFight.nodGrenades.resSettings.fltShakes if nodFight.nodGrenades != null else 0.0
+
+
 func _fire() -> void:
 	intRounds -= 1
 	var vc3Eye: Vector3 = nodBody.eye()
@@ -382,7 +474,7 @@ func _fire() -> void:
 	var nodWalks: WalkController = nodFoe.get_parent() as WalkController
 	if nodWalks != null:
 		fltOff += resFighter.fltAtRunner * clampf(nodWalks.fltSpeed / 6.0, 0.0, 1.0)
-	fltOff += resFighter.fltWalking * clampf(fltSpeed / fltRunSpeed, 0.0, 1.0) + fltPressed * 1.5 + nodFoe.fltHarder + nodBody.fltHarder * 0.5
+	fltOff += resFighter.fltWalking * clampf(fltSpeed / fltRunSpeed, 0.0, 1.0) + fltPressed * 1.5 + fltChoke * _shakes() + nodFoe.fltHarder + nodBody.fltHarder * 0.5
 	var vc3At: Vector3 = nodFoe.chest() if nodFight.is_clear(vc3Eye, nodFoe.chest()) else nodFoe.eye()
 	var vc2Off: Vector2 = Vector2.from_angle(randf() * TAU) * sqrt(randf()) * tan(deg_to_rad(fltOff))
 	var vc3To: Vector3 = vc3Eye.direction_to(vc3At)

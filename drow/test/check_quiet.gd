@@ -56,7 +56,7 @@ func _wait_for(enmStage: TowerMission.Stage, fltMost: float) -> bool:
 
 func run() -> void:
 	var intShots: Array[int] = [0]
-	var cbShot: Callable = func(_vc3From: Vector3, _vc3To: Vector3, _nodBy: HitBody) -> void: intShots[0] += 1
+	var cbShot: Callable = func(_vc3From: Vector3, _vc3To: Vector3, _nodBy: HitBody, _fltLoud: float) -> void: intShots[0] += 1
 	if not _expect(await _land(80.0), "Quiet: the gunship sets you down by itself"):
 		return
 	nodWorld.nodCombat.flew.connect(cbShot)

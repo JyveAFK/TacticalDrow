@@ -1,12 +1,14 @@
 class_name ShootingRange
 extends Node3D
 ## The test range: open drow/test/range.tscn and press F6. Loads at once, so the rifle's numbers (drow/combat/rifle.tres) can be tried without
-## waiting for the city. Targets at 5 to 100 metres; a line on the ground every 5. Esc frees the mouse, a click takes it back.
+## waiting for the city, and so can the other guns (drow/combat/weapons) and the grenades (drow/grenades): all guns are on 1 here, and grenades never
+## run out. Targets at 5 to 100 metres; a line on the ground every 5. Esc frees the mouse, a click takes it back.
 
 const ARR_FAR: Array[float] = [5.0, 10.0, 15.0, 25.0, 35.0, 50.0, 75.0, 100.0]
 
 var nodCombat: Combat
 var nodPlayer: RangePlayer
+var nodGrenades: Grenades
 
 
 func _enter_tree() -> void:
@@ -44,6 +46,14 @@ func _ready() -> void:
 	var nodAmmo: AmmoLabel = AmmoLabel.new()
 	nodLayer.add_child(nodAmmo)
 	nodAmmo.setup(nodPlayer.nodRifle)
+	nodGrenades = Grenades.new()
+	nodGrenades.bolEndless = true
+	add_child(nodGrenades)
+	nodGrenades.setup(nodPlayer.nodCamera, nodPlayer.nodRifle, null, $Lamp as DirectionalLight3D)
+	nodLayer.add_child(DialView.new())
+	var nodGear: GearView = GearView.new()
+	nodLayer.add_child(nodGear)
+	nodGear.setup(nodPlayer.nodRifle, nodGrenades)
 	GameSettings.capture_mouse()
 
 

@@ -22,6 +22,7 @@ func setup(nodCombat: Combat) -> void:
 	add_child(nodCamera)
 	nodCamera.current = true
 	nodRifle = Rifle.new()
+	nodRifle.bolCarriesAll = true
 	nodCamera.add_child(nodRifle)
 	nodRifle.setup(nodCamera, nodCombat)
 	nodRifle.nodWalker = nodWalker

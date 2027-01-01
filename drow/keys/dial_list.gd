@@ -6,6 +6,10 @@ extends RefCounted
 const STR_PATH: String = "user://drow_keys.cfg"
 
 
+## It is in another order now.
+signal changed
+
+
 ## One thing to choose.
 class Choice:
 	extends RefCounted
@@ -15,6 +19,8 @@ class Choice:
 	var strHint: String = ""
 	## It is about a spot you look at: time slows while it is picked.
 	var bolPoints: bool = false
+	## Beside its name on the menu: how many are left.
+	var strNote: String = ""
 	## Its number for whoever asked for the dial.
 	var intWhich: int = 0
 
@@ -34,6 +40,8 @@ static var bolSlow: bool = true
 var strId: String = ""
 var strTitle: String = ""
 var strAction: String = ""
+## Only the first so many are on the key, because that is what you carry: weapons. 0: all.
+var intOnKey: int = 0
 ## In your order.
 var arrChoices: Array[Choice] = []
 ## As the game comes.
@@ -71,10 +79,12 @@ func arrange(pckKeys: PackedStringArray) -> void:
 		if not arrOut.has(objChoice):
 			arrOut.append(objChoice)
 	arrChoices = arrOut
+	changed.emit()
 
 
 func reset() -> void:
 	arrChoices = arrUsual.duplicate()
+	changed.emit()
 
 
 ## These two change places.
@@ -82,6 +92,12 @@ func swap(intA: int, intB: int) -> void:
 	var objWas: Choice = arrChoices[intA]
 	arrChoices[intA] = arrChoices[intB]
 	arrChoices[intB] = objWas
+	changed.emit()
+
+
+## What the key has to choose from now.
+func on_key() -> Array[Choice]:
+	return arrChoices if intOnKey == 0 else arrChoices.slice(0, intOnKey)
 
 
 func keys() -> PackedStringArray:

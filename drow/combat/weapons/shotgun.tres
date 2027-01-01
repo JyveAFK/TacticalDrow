@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="RifleSettings" format=3]
+
+[ext_resource type="Script" path="res://drow/combat/rifle_settings.gd" id="1_set"]
+
+[resource]
+script = ExtResource("1_set")
+strName = "Shotgun"
+strHint = "One pull clears a doorway. Loads shell by shell; fire to stop loading."
+enmLook = 3
+strShot = "res://drow/sound/shotgun.wav"
+strReload = "res://drow/sound/shell.wav"
+fltLoud = 1.1
+fltDraw = 0.5
+bolAutomatic = false
+intPellets = 9
+fltPelletSpread = 2.6
+fltRoundsPerMinute = 75.0
+intMagazine = 7
+fltDamage = 15.0
+fltHeadTimes = 1.6
+fltFullTo = 7.0
+fltWeakFrom = 28.0
+fltWeakShare = 0.25
+fltRange = 90.0
+fltReloadSeconds = 0.55
+bolSingly = true
+fltHip = 0.5
+fltAimed = 0.05
+fltMoving = 0.7
+fltPerShot = 0.0
+fltKickUp = 3.2
+fltKickSide = 0.7
+fltKickStays = 0.2
+fltKickBack = 6.0
+fltShove = 0.1
+fltAimSeconds = 0.18
+fltAimedView = 56.0
+fltAimedLook = 0.7
+fltAimedWalk = 0.65
+fltTracerSpeed = 220.0

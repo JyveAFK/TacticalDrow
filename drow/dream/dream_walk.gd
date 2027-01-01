@@ -13,9 +13,9 @@ extends Node
 signal walked(intTo: int, bolPushed: bool)
 
 const HOME: int = -1
-## The keys for each mate; the same again, or drow_dream, brings you home.
-const ARR_KEYS: Array[String] = ["drow_mate_1", "drow_mate_2", "drow_mate_3"]
-## drow_dream goes to whoever you look at this nearly, radians.
+## On the dial, before the mates by number: whoever next() says.
+const INT_BEST: int = -1
+## next() goes to whoever you look at this nearly, radians.
 const FLT_LOOKED_AT: float = 0.35
 const FLT_NOTE: float = 3.0
 const COL_DREAM: Color = Color(0.68, 0.35, 1.0)
@@ -38,6 +38,8 @@ var vc2TurnedFrom: Vector2 = Vector2.ZERO
 var strNote: String = ""
 var fltNote: float = 0.0
 var nodSound: AudioStreamPlayer
+## The key for it: a tap goes wherever next() says; hold and scroll to pick one.
+var nodDial: KeyDial = KeyDial.new()
 
 
 func setup(nodNewSquad: Squad) -> void:
@@ -49,7 +51,19 @@ func setup(nodNewSquad: Squad) -> void:
 	nodSound.bus = &"Effects"
 	nodSound.volume_db = -6.0
 	add_child(nodSound)
+	nodDial.name = "DreamDial"
+	nodDial.setup(dream_list(), func() -> bool: return is_ready() and fltFlight <= 0.0)
+	nodDial.chosen.connect(func(objChoice: DialList.Choice) -> void: _pick(objChoice.intWhich))
+	add_child(nodDial)
 	_rest_all()
+
+
+## What is on the key, as the game comes.
+static func dream_list() -> DialList:
+	var arrAll: Array[DialList.Choice] = [DialList.Choice.new(INT_BEST, "best", "Best, or home", "Into whoever you look at, or who sees a guard, or is most rested. And back to your body.")]
+	for intI: int in range(Squad.INT_MATES):
+		arrAll.append(DialList.Choice.new(intI, "mate_%d" % (intI + 1), Squad.ARR_NAMES[intI], "Into %s, wherever they are." % Squad.ARR_NAMES[intI]))
+	return DialList.shared("dream", "Dreamwalk", "drow_dream", arrAll)
 
 
 func _rest_all() -> void:
@@ -113,7 +127,7 @@ func _can_hold(intI: int) -> bool:
 	return not body_of(intI).bolDown and not nodMate.bolSwimming and not nodMate.bolClimbing
 
 
-## Where drow_dream takes you: home; or, from there, into whoever you look at, or else whoever sees a guard, or is most rested. -2: nowhere.
+## Where a tap takes you: home; or, from there, into whoever you look at, or else whoever sees a guard, or is most rested. -2: nowhere.
 func next() -> int:
 	if is_out():
 		return HOME if not home_body().bolDown else _best(true)
@@ -136,17 +150,14 @@ func _best(bolRested: bool) -> int:
 	return intOut
 
 
-func _unhandled_input(evInput: InputEvent) -> void:
-	if get_tree().paused or not is_ready() or fltFlight > 0.0:
-		return
-	if evInput.is_action_pressed("drow_dream"):
-		if next() == -2:
-			_note("Nobody can take you in now")
-		else:
-			go(next())
-	for intI: int in range(nodSquad.arrMates.size()):
-		if evInput.is_action_pressed(ARR_KEYS[intI]):
-			go(HOME if intI == intIn else intI)
+## From the dial: a mate by number (the one you are in: home), or the best.
+func _pick(intWhich: int) -> void:
+	if intWhich != INT_BEST:
+		go(HOME if intWhich == intIn else intWhich)
+	elif next() == -2:
+		_note("Nobody can take you in now")
+	else:
+		go(next())
 
 
 ## Into a mate, or home, at the next tick, if that is possible; or says why not.
@@ -245,7 +256,7 @@ func _swap(nodMate: TeamMate, bolMasked: bool) -> void:
 		var vc3To: Vector3 = nodMate.nodFoe.chest() - nodMate.nodBody.eye()
 		vc2Look = Vector2(atan2(-vc3To.x, -vc3To.z), atan2(vc3To.y, Vector2(vc3To.x, vc3To.z).length()))
 	nodPlayer.nodBody.swap_with(nodMate.nodBody)
-	nodPlayer.nodRifle.swap_rounds_with(nodMate)
+	nodPlayer.nodRifle.swap_with(nodMate, bolMasked)
 	nodSquad.nodFight.swap(nodPlayer.nodBody, nodMate.nodBody)
 	var bolYouLow: bool = nodPlayer.bolCrouch
 	nodPlayer.take_body(trnMate, vc3MateSpeed, vc2Look, nodMate.bolCrouch)
