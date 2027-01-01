@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="RifleSettings" format=3]
+
+[ext_resource type="Script" path="res://drow/combat/rifle_settings.gd" id="1_set"]
+
+[resource]
+script = ExtResource("1_set")
+strName = "Silenced burst rifle"
+strHint = "Three at a pull, heard only from close by."
+enmLook = 7
+strShot = "res://drow/sound/burst.wav"
+strReload = "res://drow/sound/reload.wav"
+fltLoud = 0.16
+fltCarry = 1.08
+fltDraw = 0.4
+bolAutomatic = false
+fltRoundsPerMinute = 950.0
+intBurst = 3
+fltBurstRest = 0.24
+intMagazine = 27
+fltDamage = 36.0
+fltRange = 250.0
+fltFullTo = 50.0
+fltWeakFrom = 110.0
+fltWeakShare = 0.7
+fltReloadSeconds = 1.8
+fltHip = 1.0
+fltAimed = 0.05
+fltMoving = 1.2
+fltPerShot = 0.12
+fltKickUp = 0.42
+fltKickSide = 0.16
+fltShove = 0.03
+fltAimedView = 42.0
+fltAimedLook = 0.5
+bolTracer = false

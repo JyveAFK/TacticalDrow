@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="RifleSettings" format=3]
+
+[ext_resource type="Script" path="res://drow/combat/rifle_settings.gd" id="1_set"]
+
+[resource]
+script = ExtResource("1_set")
+strName = "Grenade launcher"
+strHint = "Goes off where it hits. Four loaded, eight more for the mission. Mind your own feet."
+enmWeight = 2
+enmLook = 6
+strShot = "res://drow/sound/launcher.wav"
+strReload = "res://drow/sound/reload_long.wav"
+fltCarry = 0.85
+fltDraw = 0.7
+enmFires = 1
+bolAutomatic = false
+fltRoundsPerMinute = 80.0
+intMagazine = 4
+intSpare = 8
+fltReloadSeconds = 3.4
+fltThrow = 34.0
+fltPower = 0.75
+fltHip = 0.9
+fltAimed = 0.1
+fltMoving = 1.0
+fltPerShot = 0.3
+fltKickUp = 2.4
+fltKickSide = 0.5
+fltKickStays = 0.2
+fltKickBack = 7.0
+fltShove = 0.09
+fltAimSeconds = 0.22
+fltAimedView = 56.0
+fltAimedWalk = 0.5
+bolTracer = false

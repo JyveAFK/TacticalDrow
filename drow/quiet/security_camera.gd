@@ -127,7 +127,7 @@ func _look(fltSince: float) -> void:
 	bolSees = bolWatched and has_in_view(nodPlayer.nodBody)
 	if bolSees:
 		var bolWas: bool = fltNotice >= 1.0
-		fltNotice = minf(fltNotice + fltSince / resQuiet.fltCameraNotices, 1.0)
+		fltNotice = minf(fltNotice + fltSince / (resQuiet.fltCameraNotices * nodPlayer.nodBody.fltHides), 1.0)
 		if fltNotice >= 1.0:
 			nodFight.report(HitBody.Party.GUARDS, nodPlayer.nodBody, nodPlayer.nodBody.global_position)
 			if not bolWas:

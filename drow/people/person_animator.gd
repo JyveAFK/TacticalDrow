@@ -17,12 +17,10 @@ const FLT_FALL_SECONDS: float = 1.0
 const FLT_RISE_SECONDS: float = 1.1
 ## Further off than these they are moved less often: metres, and every so many frames.
 const ARR_FAR: Array[Vector2i] = [Vector2i(60, 6), Vector2i(35, 3), Vector2i(20, 2)]
-## Where the hands go on RifleModel, from its grip: the right wrist, the left one, the left one at the magazine; and the magazine and the muzzle.
+## Where the hands go on the rifle, from its grip: the right wrist, the left one, and the left one at the magazine. On other guns: RifleModel.hold_of().
 const VC3_GRIP: Vector3 = Vector3(0.022, -0.045, 0.1)
 const VC3_FORE: Vector3 = Vector3(-0.03, -0.045, -0.24)
 const VC3_AT_MAGAZINE: Vector3 = Vector3(-0.045, -0.19, -0.07)
-const VC3_MAGAZINE: Vector3 = Vector3(0.0, -0.075, -0.12)
-const VC3_MUZZLE: Vector3 = Vector3(0.0, 0.028, -0.62)
 ## Carrying it, the left hand is this much further back than VC3_FORE, metres, and that elbow on this side.
 const FLT_FORE_BACK: float = 0.07
 const VC3_ELBOW_OUT: Vector3 = Vector3(-1.0, -0.6, 0.0)
@@ -63,6 +61,8 @@ var objBones: HumanBones
 var objSteps: PersonSteps = PersonSteps.new()
 var nodRifle: Node3D
 var nodMagazine: Node3D
+## How the gun is held.
+var objHold: RifleModel.Hold = RifleModel.Hold.new()
 var nodMask: Node3D
 ## 0 to 1: how much further out they keep their elbows, for a bulky vest. A model says so itself, with META_ARMS_OUT on its root (the Characters tab's slider).
 var fltArmsOut: float = 0.0
@@ -132,9 +132,7 @@ func setup(nodModel: Node3D, nodNewRifle: Node3D) -> bool:
 		add_child(nodRifle)
 		# It is put in the hands every frame, as the bones are: nothing to smooth.
 		nodRifle.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		nodMagazine = nodRifle.get_node_or_null("Magazine") as Node3D
-		if nodMagazine != null:
-			_trnMagazine = nodMagazine.transform
+		_find_magazine()
 	nodOnScreen = VisibleOnScreenNotifier3D.new()
 	nodOnScreen.aabb = AABB(Vector3(-1.5, -0.5, -1.5), Vector3(3.0, 2.8, 3.0))
 	add_child(nodOnScreen)
@@ -142,6 +140,24 @@ func setup(nodModel: Node3D, nodNewRifle: Node3D) -> bool:
 	_fltClock = randf() * 100.0
 	_intTurn = randi() % 12
 	return true
+
+
+## Another gun in their hands from now on.
+func take_gun(enmLook: RifleSettings.Look) -> void:
+	if nodRifle != null:
+		remove_child(nodRifle)
+		nodRifle.queue_free()
+	nodRifle = RifleModel.make(1, enmLook)
+	objHold = RifleModel.hold_of(enmLook)
+	add_child(nodRifle)
+	nodRifle.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_find_magazine()
+
+
+func _find_magazine() -> void:
+	nodMagazine = nodRifle.get_node_or_null("Magazine") as Node3D
+	if nodMagazine != null:
+		_trnMagazine = nodMagazine.transform
 
 
 # ---------------------------------------------------------------- what happens to them
@@ -226,7 +242,7 @@ func is_signing() -> bool:
 
 ## Where the muzzle is drawn, in the world.
 func muzzle() -> Vector3:
-	return global_transform * (nodRifle.transform * VC3_MUZZLE)
+	return global_transform * (nodRifle.transform * Vector3(0.0, objHold.fltBarrel, -objHold.fltMuzzle))
 
 
 ## Whether they were moved just now, so that muzzle() is right.
@@ -735,8 +751,8 @@ func _apply(objPose: PersonPose) -> void:
 	if nodRifle != null:
 		nodRifle.transform = trnRifle
 	_apply_arm(objPose, 1, trnRifle, VC3_GRIP, Vector3(-0.1, -0.35, -0.9), Vector3(-1.0, 0.0, 0.0), Vector2(0.55, 0.85), Vector2.ZERO)
-	vc3ForeNow = VC3_FORE + Vector3(0.0, 0.0, objPose.fltForeBack)
-	_apply_arm(objPose, 0, trnRifle, vc3ForeNow, Vector3(0.45, 0.25, -0.85), Vector3(0.35, 0.9, 0.2), Vector2(0.55, 0.6), _reload_hand())
+	vc3ForeNow = objHold.vc3Fore + Vector3(0.0, 0.0, objPose.fltForeBack)
+	_apply_arm(objPose, 0, trnRifle, vc3ForeNow, objHold.vc3ForeAlong, objHold.vc3ForeFaces, Vector2(0.55, 0.6), _reload_hand())
 
 
 func _apply_leg(objPose: PersonPose, intI: int) -> void:
@@ -763,7 +779,7 @@ func _apply_arm(objPose: PersonPose, intI: int, trnRifle: Transform3D, vc3On: Ve
 	var vc3Faces: Vector3 = trnRifle.basis * vc3Palm.normalized()
 	if vc2Reload.x > 0.0:
 		var vc3Belt: Vector3 = vc3Shoulder + objPose.qtnChest * Vector3(0.0, -0.44, -0.1)
-		vc3Held = vc3Held.lerp((trnRifle * VC3_AT_MAGAZINE).lerp(vc3Belt, vc2Reload.y), vc2Reload.x)
+		vc3Held = vc3Held.lerp((trnRifle * objHold.vc3AtMagazine).lerp(vc3Belt, vc2Reload.y), vc2Reload.x)
 		vc3Fingers = PersonPose.between(vc3Fingers, PersonPose.between(trnRifle.basis * Vector3(0.7, 0.4, -0.6).normalized(), Vector3(0.2, -0.9, 0.2).normalized(), vc2Reload.y), vc2Reload.x)
 		vc3Faces = PersonPose.between(vc3Faces, PersonPose.between(trnRifle.basis * Vector3(0.6, 0.6, 0.5).normalized(), Vector3(1.0, 0.0, 0.1).normalized(), vc2Reload.y), vc2Reload.x)
 	var vc3To: Vector3 = vc3Free.lerp(vc3Held, fltHolds)
@@ -773,7 +789,7 @@ func _apply_arm(objPose: PersonPose, intI: int, trnRifle: Transform3D, vc3On: Ve
 	if intI == 0 and nodMagazine != null:
 		# Out of the rifle it goes with the hand, down to the belt, where another one comes from.
 		var bolOut: bool = vc2Reload.y > 0.02
-		var vc3Mag: Vector3 = objBones.at(HumanBones.Bone.L_HAND) + trnRifle.basis * (VC3_MAGAZINE - VC3_AT_MAGAZINE)
+		var vc3Mag: Vector3 = objBones.at(HumanBones.Bone.L_HAND) + trnRifle.basis * (_trnMagazine.origin - objHold.vc3AtMagazine)
 		nodMagazine.transform = Transform3D(_trnMagazine.basis, trnRifle.affine_inverse() * vc3Mag) if bolOut else _trnMagazine
 		nodMagazine.visible = vc2Reload.y < 0.85
 

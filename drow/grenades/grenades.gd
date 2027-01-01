@@ -19,6 +19,8 @@ const INT_CLOUDS: int = 2
 const INT_BLASTS: int = 3
 ## Smoke and gas begin this long after the first bounce, seconds.
 const FLT_GAS_FUSE: float = 0.55
+## Fired into the open, one goes off after this long, seconds.
+const FLT_LATEST_FIRED: float = 4.0
 ## Drawing the arm back and swinging it, seconds; it leaves the hand part of the way through the swing.
 const FLT_DRAWS: float = 0.15
 const FLT_SWINGS: float = 0.16
@@ -71,6 +73,7 @@ func setup(nodNewCamera: Camera3D, nodNewRifle: Rifle, nodNewFight: Fight, nodNe
 	nodCamera = nodNewCamera
 	nodRifle = nodNewRifle
 	nodFight = nodNewFight
+	nodRifle.launched.connect(launch)
 	if nodFight != null:
 		nodFight.nodGrenades = self
 	nodDial.name = "GrenadesDial"
@@ -252,6 +255,24 @@ func _let_go() -> void:
 	nodNew.launch(_speed())
 
 
+## Out of a launcher, along vc3Way: explosive, or tear gas.
+func launch(resGun: RifleSettings, vc3From: Vector3, vc3Way: Vector3) -> void:
+	var enmKind: Kind = Kind.TEAR if resGun.enmFires == RifleSettings.Fires.GAS else Kind.EXPLOSIVE
+	var vc3Speed: Vector3 = vc3Way * resGun.fltThrow
+	var vc3Out: Vector3 = vc3From + vc3Way * 0.6
+	if not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(vc3From, vc3Out + vc3Way * 0.1, INT_MASK)).is_empty():
+		vc3Out = vc3From
+	var nodNew: Grenade = Grenade.new()
+	nodNew.make(enmKind, self, _cloud_for(enmKind, way(vc3Out, vc3Speed)[-1]) if dicClouds.has(enmKind) else null)
+	nodNew.bolFired = true
+	nodNew.fltPower = resGun.fltPower
+	nodNew.fltFuse = FLT_LATEST_FIRED if enmKind == Kind.EXPLOSIVE else FLT_GAS_FUSE
+	nodNew.position = to_local(vc3Out)
+	nodNew.linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+	add_child(nodNew)
+	nodNew.launch(vc3Speed)
+
+
 ## Where it leaves from: your left hand, or your eyes if that is in a wall.
 func _hand() -> Vector3:
 	var vc3Eye: Vector3 = nodCamera.global_position
@@ -328,7 +349,7 @@ func go_off(nodBy: Grenade) -> void:
 	if nodBy.enmKind == Kind.EXPLOSIVE:
 		arrBooms[intBoom].go(vc3At)
 		intBoom = (intBoom + 1) % INT_BLASTS
-		_hurt_round(vc3At)
+		_hurt_round(vc3At, nodBy.fltPower)
 		WebPusher.explode(self, vc3At, 2.6, 3.0) # Blows smoke and gas aside.
 	else:
 		arrFlashes[intFlash].go(vc3At)
@@ -339,11 +360,12 @@ func go_off(nodBy: Grenade) -> void:
 	went_off.emit(nodBy.enmKind, vc3At)
 
 
-## Everybody and everything a bullet can hurt, by how near they are and whether there is a wall in between.
-func _hurt_round(vc3At: Vector3) -> void:
+## Everybody and everything a bullet can hurt, by how near they are and whether there is a wall in between. fltPower: how far and how hard, as a
+## share of a thrown one.
+func _hurt_round(vc3At: Vector3, fltPower: float) -> void:
 	var vc3From: Vector3 = vc3At + Vector3.UP * 0.25
 	var shpReach: SphereShape3D = SphereShape3D.new()
-	shpReach.radius = resSettings.fltReach
+	shpReach.radius = resSettings.fltReach * fltPower
 	var prmReach: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
 	prmReach.shape = shpReach
 	prmReach.transform.origin = vc3From
@@ -357,7 +379,7 @@ func _hurt_round(vc3At: Vector3) -> void:
 		arrDone.append(nodWho)
 		var nodHurt: HitBody = nodWho as HitBody
 		var vc3To: Vector3 = nodHurt.chest() if nodHurt != null else nodWho.global_position + Vector3.UP * 0.1
-		var fltShare: float = clampf(inverse_lerp(resSettings.fltReach, resSettings.fltFull, vc3From.distance_to(vc3To)), 0.0, 1.0)
+		var fltShare: float = clampf(inverse_lerp(resSettings.fltReach * fltPower, resSettings.fltFull * fltPower, vc3From.distance_to(vc3To)), 0.0, 1.0)
 		if nodHurt != null and nodHurt.enmSide == HitBody.Party.TEAM:
 			fltShare *= resSettings.fltYouShare if nodHurt == nodRifle.nodBody else resSettings.fltTeamShare
 		if fltShare <= 0.0 or not (_is_open(vc3From, vc3To) or (nodHurt != null and _is_open(vc3From, nodHurt.eye()))):
@@ -366,7 +388,7 @@ func _hurt_round(vc3At: Vector3) -> void:
 		objHit.vc3At = vc3To
 		objHit.vc3Way = vc3From.direction_to(vc3To)
 		objHit.vc3Normal = -objHit.vc3Way
-		objHit.fltDamage = resSettings.fltDamage * fltShare
+		objHit.fltDamage = resSettings.fltDamage * fltPower * fltShare
 		objHit.nodBy = nodRifle.nodBody if nodHurt != nodRifle.nodBody else null
 		nodWho.call("take_hit", objHit)
 		if nodHurt != nodRifle.nodBody and (objBest == null or objHit.enmResult > objBest.enmResult):

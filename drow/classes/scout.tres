@@ -1,0 +1,50 @@
+[gd_resource type="Resource" script_class="TeamClass" format=3]
+
+[ext_resource type="Script" path="res://drow/classes/team_class.gd" id="1_class"]
+[ext_resource type="Script" path="res://drow/bots/fighter_settings.gd" id="2_fighter"]
+[ext_resource type="Script" path="res://drow/combat/rifle_settings.gd" id="3_rifle"]
+
+[sub_resource type="Resource" id="rifle"]
+script = ExtResource("3_rifle")
+strName = "Silenced burst rifle"
+enmLook = 7
+strShot = "res://drow/sound/burst.wav"
+fltLoud = 0.16
+fltRoundsPerMinute = 900.0
+intMagazine = 27
+fltDamage = 20.0
+fltHeadTimes = 2.0
+fltRange = 200.0
+fltReloadSeconds = 2.0
+bolTracer = false
+
+[sub_resource type="Resource" id="fighter"]
+script = ExtResource("2_fighter")
+resRifle = SubResource("rifle")
+fltRestores = 10.0
+fltSeesAside = 110.0
+fltHealth = 85.0
+fltFirst = 3.4
+fltBest = 1.0
+fltReacts = 0.35
+intBurstLeast = 3
+intBurstMost = 3
+fltPauseLeast = 0.7
+fltPauseMost = 1.4
+fltLikes = 16.0
+
+[resource]
+script = ExtResource("1_class")
+strName = "Scout"
+strHint = "Hard to notice, quiet, and a good shot. Can't take much."
+strBody = "Scout"
+colLook = Color(0.65, 0.45, 1, 1)
+arrGuns = Array[String](["burst_rifle", "crossbow"])
+resFighter = SubResource("fighter")
+fltHides = 1.8
+enmAbility = 1
+strAbility = "Vanish"
+strAbilityHint = "For 9 seconds no guard or camera sees you, or hears you walk, unless you bump into them. A shot gives you away."
+strSound = "res://drow/sound/vanish.wav"
+fltLasts = 9.0
+fltCools = 30.0

@@ -1,7 +1,8 @@
 class_name Rifle
 extends Node3D
 ## Your guns: a child of the camera. You carry two, on a dial on one key (KeyDial); which two, and which is the tap, is their DialList's order. Fires while DrowControls' "drow_fire" is held, aims with "drow_aim", reloads with "drow_reload" or when empty.
-## In a team mate's body you have their rifle, and yours wait for you (swap_with).
+## In a team mate's body you have the two guns of their class (TeamClass) on the same key, and yours wait for you (swap_with). Grenades and gas that a gun
+## fires are Grenades' (launched).
 ##
 ## Bullets go from the middle of the view, not the muzzle, so they land where the crosshair is; the tracer starts at the muzzle. Whoever
 ## carries it (DrowPlayer, RangePlayer) sets nodWalker and bolReady each tick, turns the view by what kicked() says, adds vc2Kick to it, and
@@ -10,6 +11,8 @@ extends Node3D
 ## The view turns for good by this much (x: to the left, y: up), radians.
 signal kicked(vc2Turn: Vector2)
 signal landed(objHit: ShotHit)
+## A grenade or a can of gas left the barrel.
+signal launched(resGun: RifleSettings, vc3From: Vector3, vc3Way: Vector3)
 
 ## Where the rifle is carried; the others: RifleModel.hold_of().
 const VC3_HIP: Vector3 = Vector3(0.17, -0.17, -0.42)
@@ -32,7 +35,20 @@ const DIC_GUNS: Dictionary[String, String] = {
 	"shotgun": "res://drow/combat/weapons/shotgun.tres",
 	"machine_gun": "res://drow/combat/weapons/machine_gun.tres",
 }
+## Those of the classes: on the test range you have them all, in a mission whoever you are in has them.
+const DIC_CLASS_GUNS: Dictionary[String, String] = {
+	"minigun": "res://drow/combat/weapons/minigun.tres",
+	"grenade_launcher": "res://drow/combat/weapons/grenade_launcher.tres",
+	"burst_rifle": "res://drow/combat/weapons/burst_rifle.tres",
+	"crossbow": "res://drow/combat/weapons/crossbow.tres",
+	"compact_smg": "res://drow/combat/weapons/compact_smg.tres",
+	"arc_gun": "res://drow/combat/weapons/arc_gun.tres",
+	"gas_launcher": "res://drow/combat/weapons/gas_launcher.tres",
+}
 const INT_CARRIES: int = 2
+## The barrels of a minigun: turns a second at full speed, and how much longer they take to stop than to start.
+const FLT_TURNS: float = 9.0
+const FLT_SPINS_DOWN: float = 1.6
 
 
 ## One you have with you.
@@ -41,11 +57,17 @@ class Gun:
 	var strKey: String = ""
 	var resGun: RifleSettings
 	var intLeft: int = 0
+	## As many more besides; less than 0: no end of them.
+	var intSpare: int = -1
 
 	func _init(strNewKey: String, resNewGun: RifleSettings) -> void:
 		strKey = strNewKey
 		resGun = resNewGun
 		intLeft = resGun.intMagazine
+		intSpare = resGun.intSpare
+
+	func is_empty() -> bool:
+		return intLeft <= 0 and intSpare == 0
 
 ## Nearer to a wall than this, the rifle comes back towards you, metres.
 const FLT_WALL: float = 1.05
@@ -54,6 +76,8 @@ const FLT_WALL: float = 1.05
 var resSettings: RifleSettings
 var objHold: RifleModel.Hold
 var nodDial: KeyDial = KeyDial.new()
+## The same key while you are in a team mate: their two.
+var nodTheirDial: KeyDial = KeyDial.new()
 ## All of them, for the test range, instead of two.
 var bolCarriesAll: bool = false
 var arrGuns: Array[Gun] = []
@@ -61,7 +85,7 @@ var objGun: Gun
 ## The one that is coming up, or null, and how long until it is there.
 var objNext: Gun
 var fltChange: float = 0.0
-## You are in somebody else's body, with their rifle.
+## You are in somebody else's body, with their guns.
 var bolBorrowed: bool = false
 ## The left hand has something else to do (Grenades): no firing, aiming or reloading.
 var bolHandAway: bool = false
@@ -69,6 +93,15 @@ var fltAway: float = 0.0
 ## The trigger was pulled this long ago, for guns that fire once a pull; since the last shot, for the pump.
 var fltPulled: float = 1.0
 var fltSinceShot: float = 10.0
+## How many of this burst are still to come, and how fast the barrels turn, 0 to 1.
+var intBurst: int = 0
+var fltSpin: float = 0.0
+var fltTurned: float = 0.0
+## Firing uses nothing up and the barrels turn at once (ClassAbilities).
+var bolUnbound: bool = false
+## You aim with a gun that heals; and whom it heals now, or null (ClassAbilities).
+var bolMends: bool = false
+var nodMends: HitBody
 ## Up in front of you to load one at a time: 0 to 1.
 var fltLoading: float = 0.0
 var nodCamera: Camera3D
@@ -103,14 +136,17 @@ var vc2LastLook: Vector2 = Vector2.ZERO
 var bolDryClicked: bool = false
 var nodModel: Node3D
 var nodPump: Node3D
+var nodBarrels: Node3D
 var vc3Pump: Vector3 = Vector3.ZERO
 ## What was in your hands when you left your body.
 var objMine: Gun
+var arrMine: Array[Gun] = []
 var nodArms: OwnArms
 var nodFlash: MeshInstance3D
 var nodFlashLight: OmniLight3D
 var nodShot: AudioStreamPlayer
 var nodHands: AudioStreamPlayer
+var nodWhirr: AudioStreamPlayer
 
 
 func setup(nodNewCamera: Camera3D, nodNewCombat: Combat) -> void:
@@ -120,9 +156,19 @@ func setup(nodNewCamera: Camera3D, nodNewCombat: Combat) -> void:
 	_make_flash()
 	nodShot = _make_sound(6)
 	nodHands = _make_sound(2)
+	nodWhirr = _make_sound(1)
+	var resWhirr: AudioStreamWAV = (load("res://drow/sound/barrels.wav") as AudioStreamWAV).duplicate() as AudioStreamWAV
+	resWhirr.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	resWhirr.loop_end = floori(resWhirr.get_length() * float(resWhirr.mix_rate))
+	nodWhirr.stream = resWhirr
 	nodDial.name = "WeaponsDial"
-	nodDial.setup(weapons_list(), is_free)
+	nodDial.setup(all_list() if bolCarriesAll else weapons_list(), is_free)
 	nodDial.objList.intOnKey = 0 if bolCarriesAll else INT_CARRIES
+	nodTheirDial.name = "TheirWeaponsDial"
+	nodTheirDial.setup(DialList.new(), func() -> bool: return bolReady and bolBorrowed and not bolHandAway)
+	nodTheirDial.objList.strAction = "drow_weapons"
+	nodTheirDial.chosen.connect(func(objChoice: DialList.Choice) -> void: take(objChoice.strKey))
+	add_child(nodTheirDial)
 	nodDial.chosen.connect(func(objChoice: DialList.Choice) -> void: take(objChoice.strKey))
 	nodDial.objList.changed.connect(_pack)
 	add_child(nodDial)
@@ -134,11 +180,24 @@ func setup(nodNewCamera: Camera3D, nodNewCombat: Combat) -> void:
 
 ## What is on the key, as the game comes: the first two are what you carry. Only one of them all is heavy, so it is never two heavy ones.
 static func weapons_list() -> DialList:
+	return DialList.shared("weapons", "Weapons", "drow_weapons", choices(DIC_GUNS.keys()))
+
+
+## For the test range: the classes' guns too.
+static func all_list() -> DialList:
+	return DialList.shared("weapons_range", "Weapons", "drow_weapons", choices(DIC_GUNS.keys() + DIC_CLASS_GUNS.keys()))
+
+
+static func choices(arrKeys: Array) -> Array[DialList.Choice]:
 	var arrAll: Array[DialList.Choice] = []
-	for strKey: String in DIC_GUNS:
-		var resGun: RifleSettings = load(DIC_GUNS[strKey]) as RifleSettings
+	for strKey: String in arrKeys:
+		var resGun: RifleSettings = settings_of(strKey)
 		arrAll.append(DialList.Choice.new(arrAll.size(), strKey, resGun.strName, "%s. %s" % [resGun.weight_name().capitalize(), resGun.strHint]))
-	return DialList.shared("weapons", "Weapons", "drow_weapons", arrAll)
+	return arrAll
+
+
+static func settings_of(strKey: String) -> RifleSettings:
+	return load(DIC_GUNS.get(strKey, DIC_CLASS_GUNS.get(strKey, "")) as String) as RifleSettings
 
 
 ## Takes along what the list says now. Whatever you had already keeps the rounds in it; if the one in your hands stays behind, you have the first.
@@ -152,7 +211,7 @@ func _pack() -> void:
 		for objWas: Gun in arrWere:
 			if objWas.strKey == objChoice.strKey:
 				objNew = objWas
-		arrGuns.append(objNew if objNew != null else Gun.new(objChoice.strKey, load(DIC_GUNS[objChoice.strKey]) as RifleSettings))
+		arrGuns.append(objNew if objNew != null else Gun.new(objChoice.strKey, settings_of(objChoice.strKey)))
 	if objNext != null and not arrGuns.has(objNext):
 		objNext = null
 		fltChange = 0.0
@@ -171,6 +230,11 @@ func refill() -> void:
 ## Both hands free, to change guns or throw something.
 func is_free() -> bool:
 	return bolReady and not bolBorrowed and not bolHandAway
+
+
+## The key's dial now: yours, or that of whoever you are in.
+func dial() -> KeyDial:
+	return nodTheirDial if bolBorrowed else nodDial
 
 
 ## Puts the one in your hands away and takes this one. Breaks off a reload.
@@ -198,6 +262,8 @@ func _hold(objNew: Gun) -> void:
 	fltWait = 0.0
 	fltPulled = 1.0
 	fltSinceShot = 10.0
+	intBurst = 0
+	fltSpin = 0.0
 	if nodModel != null:
 		remove_child(nodModel)
 		nodModel.queue_free()
@@ -205,6 +271,7 @@ func _hold(objNew: Gun) -> void:
 	add_child(nodModel)
 	nodPump = nodModel.get_node_or_null("Pump") as Node3D
 	vc3Pump = nodPump.position if nodPump != null else Vector3.ZERO
+	nodBarrels = nodModel.get_node_or_null("Barrels") as Node3D
 	if nodArms == null:
 		nodArms = OwnArms.new()
 		nodCamera.add_child(nodArms)
@@ -235,7 +302,7 @@ func aimed_walk(fltUsual: float, fltAimedRifle: float) -> float:
 
 ## Firing or aiming: no running.
 func is_busy() -> bool:
-	return bolFiring or fltAim > 0.1
+	return bolFiring or fltAim > 0.1 or intBurst > 0
 
 
 func is_reloading() -> bool:
@@ -251,31 +318,42 @@ func spread() -> float:
 
 
 func reload() -> void:
-	if is_reloading() or objNext != null or intRounds >= resSettings.intMagazine:
+	if is_reloading() or objNext != null or intRounds >= resSettings.intMagazine or objGun.intSpare == 0:
 		return
 	fltReload = resSettings.fltReloadSeconds
+	intBurst = 0
 	nodHands.play()
 
 
-## You go into a team mate (bolOut), and have their rifle with what is in it, or you are back, and they have it again (DreamWalk). Yours stay as you left
-## them: your body fights on with a rifle like the team's.
-func swap_with(nodMate: Fighter, bolOut: bool) -> void:
+## You go into a team mate (bolOut), and have their guns with what is in them, or you are back, and they have them again (DreamWalk). The first is the one
+## they fight with by themselves: as full as they had it. Yours stay as you left them: your body fights on with a rifle like the team's.
+func swap_with(nodMate: TeamMate, bolOut: bool) -> void:
 	objNext = null
 	fltChange = 0.0
 	if bolOut:
 		objGun.intLeft = intRounds
 		objMine = objGun
+		arrMine = arrGuns
 		bolBorrowed = true
-		var objTheirs: Gun = Gun.new("rifle", load(DIC_GUNS["rifle"]) as RifleSettings)
-		objTheirs.intLeft = mini(nodMate.intRounds, objTheirs.resGun.intMagazine)
-		_hold(objTheirs)
-		fltReload = minf(maxf(nodMate.fltReload, 0.0), resSettings.fltReloadSeconds)
-		nodMate.intRounds = nodMate.resFighter.resRifle.intMagazine
-		nodMate.fltReload = 0.0
+		arrGuns = nodMate.arrGuns
+		nodTheirDial.objList.arrChoices = choices(nodMate.resClass.arrGuns)
+		var fltThrough: float = clampf(nodMate.fltReload / nodMate.resFighter.resRifle.fltReloadSeconds, 0.0, 1.0)
+		arrGuns[0].intLeft = ceili(float(nodMate.intRounds) / float(nodMate.resFighter.resRifle.intMagazine) * float(arrGuns[0].resGun.intMagazine))
+		_hold(arrGuns[0])
+		if intRounds < resSettings.intMagazine:
+			fltReload = fltThrough * resSettings.fltReloadSeconds
+		nodMate.outfit(true)
 	else:
-		nodMate.intRounds = intRounds
-		nodMate.fltReload = fltReload
+		nodMate.outfit(false)
+		var bolFirst: bool = objGun == arrGuns[0]
+		objGun.intLeft = intRounds
+		nodMate.intRounds = floori(float(arrGuns[0].intLeft) / float(arrGuns[0].resGun.intMagazine) * float(nodMate.resFighter.resRifle.intMagazine))
+		nodMate.fltReload = fltReload / resSettings.fltReloadSeconds * nodMate.resFighter.resRifle.fltReloadSeconds if bolFirst else 0.0
 		bolBorrowed = false
+		bolUnbound = false
+		nodMends = null
+		arrGuns = arrMine
+		objGun = null # Theirs is put away already.
 		_hold(objMine)
 		_pack() # In case you changed what you carry meanwhile.
 	fltAim = 0.0
@@ -297,7 +375,10 @@ func _physics_process(fltDelta: float) -> void:
 		nodArms.stop_signal()
 	_change(fltDelta)
 	var bolHands: bool = bolReady and objNext == null and not bolHandAway
-	var bolAims: bool = bolHands and not is_reloading() and Input.is_action_pressed("drow_aim")
+	bolMends = bolHands and resSettings.fltHeals > 0.0 and not is_reloading() and Input.is_action_pressed("drow_aim")
+	if not bolMends:
+		nodMends = null
+	var bolAims: bool = bolHands and nodMends == null and not is_reloading() and Input.is_action_pressed("drow_aim")
 	fltAim = move_toward(fltAim, 1.0 if bolAims else 0.0, fltDelta / resSettings.fltAimSeconds)
 	fltBloom = maxf(fltBloom - resSettings.fltSettles * fltDelta, 0.0)
 	fltWait = maxf(fltWait - fltDelta, -fltDelta) # Below 0: what is left of this tick counts towards the next shot.
@@ -306,12 +387,21 @@ func _physics_process(fltDelta: float) -> void:
 		if fltReload <= 0.0:
 			_loaded()
 	# One by one: a pull on the trigger is enough of it.
+	if resSettings.bolLoadsItself and intRounds <= 0 and bolHands and fltSinceShot > 0.25:
+		reload()
 	if is_reloading() and resSettings.bolSingly and intRounds > 0 and Input.is_action_just_pressed("drow_fire"):
 		fltReload = 0.0
 	# Just pressed counts too: a quick click can be over again before the next tick.
 	bolFiring = bolHands and not is_reloading() and (Input.is_action_pressed("drow_fire") or Input.is_action_just_pressed("drow_fire"))
 	fltPulled = 0.0 if bolFiring and Input.is_action_just_pressed("drow_fire") else fltPulled + fltDelta
 	fltSinceShot += fltDelta
+	_turn_barrels(bolFiring or bolAims, fltDelta)
+	if not bolHands or is_reloading() or intRounds <= 0:
+		intBurst = 0
+	if intBurst > 0:
+		if fltWait <= 0.0:
+			_shoot()
+		return
 	if not bolFiring:
 		bolDryClicked = false
 		if bolHands and Input.is_action_just_pressed("drow_reload"):
@@ -322,20 +412,43 @@ func _physics_process(fltDelta: float) -> void:
 			bolDryClicked = true
 			reload()
 		return
-	if fltWait <= 0.0 and (resSettings.bolAutomatic or fltPulled < FLT_EAGER):
+	if fltWait <= 0.0 and (resSettings.bolAutomatic or fltPulled < FLT_EAGER) and (resSettings.fltSpinUp <= 0.0 or fltSpin >= 1.0):
 		fltPulled = 1.0
-		fltWait += 60.0 / resSettings.fltRoundsPerMinute
-		_fire()
+		intBurst = resSettings.intBurst
+		_shoot()
+
+
+## The next of a burst, or the only one.
+func _shoot() -> void:
+	intBurst -= 1
+	fltWait += 60.0 / resSettings.fltRoundsPerMinute + (resSettings.fltBurstRest if intBurst <= 0 else 0.0)
+	_fire()
+
+
+## A minigun's: faster while you fire or aim.
+func _turn_barrels(bolOn: bool, fltDelta: float) -> void:
+	if resSettings.fltSpinUp <= 0.0:
+		return
+	if bolOn and bolUnbound:
+		fltSpin = 1.0
+	fltSpin = move_toward(fltSpin, 1.0 if bolOn else 0.0, fltDelta / (resSettings.fltSpinUp * (1.0 if bolOn else FLT_SPINS_DOWN)))
 
 
 ## The magazine is in, or one more shell: then the next, until it is full.
 func _loaded() -> void:
 	fltReload = 0.0
 	if not resSettings.bolSingly:
-		intRounds = resSettings.intMagazine
+		_fill(resSettings.intMagazine - intRounds)
 		return
-	intRounds += 1
+	_fill(1)
 	reload()
+
+
+func _fill(intMany: int) -> void:
+	if objGun.intSpare >= 0:
+		intMany = mini(intMany, objGun.intSpare)
+		objGun.intSpare -= intMany
+	intRounds += intMany
 
 
 ## The old gun goes down, and half way the new one comes up.
@@ -351,7 +464,8 @@ func _change(fltDelta: float) -> void:
 
 
 func _fire() -> void:
-	intRounds -= 1
+	if not bolUnbound:
+		intRounds -= 1
 	fltSinceShot = 0.0
 	# Evenly over the circle.
 	var vc2Off: Vector2 = Vector2.from_angle(randf() * TAU) * sqrt(randf()) * deg_to_rad(spread())
@@ -360,7 +474,11 @@ func _fire() -> void:
 	if nodWalker != null:
 		arrSkip.append(nodWalker.get_rid())
 	var objBest: ShotHit = null
-	for intI: int in range(resSettings.intPellets):
+	var bolThrows: bool = resSettings.enmFires in [RifleSettings.Fires.GRENADE, RifleSettings.Fires.GAS]
+	if bolThrows:
+		launched.emit(resSettings, nodCamera.global_position, (basView * Vector3(tan(vc2Off.x), tan(vc2Off.y), -1.0)).normalized())
+		nodCombat.flew.emit(nodCamera.global_position, nodCamera.global_position, nodBody, resSettings.fltLoud) # It is heard as a shot is.
+	for intI: int in range(0 if bolThrows else resSettings.intPellets):
 		var vc2One: Vector2 = vc2Off
 		if resSettings.intPellets > 1:
 			vc2One += Vector2.from_angle(randf() * TAU) * sqrt(randf()) * deg_to_rad(resSettings.fltPelletSpread)
@@ -416,6 +534,14 @@ func _process(fltDelta: float) -> void:
 			+ Vector3(0.0, 0.012 * fltTap, fltShove + fltWallShove)
 	rotation = Vector3(-vc2Lag.y * fltLoose + fltShove * 0.6 * fltLoose, -vc2Lag.x * fltLoose, 0.0) + VC3_RELOAD_TURN * fltUp + VC3_AWAY_TURN * fltGone + Vector3(0.05 * fltTap, 0.0, 0.0)
 	nodArms.fltPump = 0.0
+	fltTurned = fmod(fltTurned + fltSpin * FLT_TURNS * TAU * fltDelta, TAU)
+	if nodBarrels != null:
+		nodBarrels.rotation.z = fltTurned
+	nodWhirr.pitch_scale = lerpf(0.35, 1.0, fltSpin)
+	nodWhirr.volume_db = linear_to_db(maxf(fltSpin * 0.5, 0.001))
+	if (fltSpin > 0.0) != nodWhirr.playing:
+		nodWhirr.playing = fltSpin > 0.0
+	nodArms.mend(nodMends != null, fltDelta)
 	if nodPump != null:
 		nodArms.fltPump = FLT_PUMP * sin(PI * clampf(inverse_lerp(VC2_PUMP.x, VC2_PUMP.y, fltSinceShot), 0.0, 1.0))
 		nodPump.position = vc3Pump + Vector3(0.0, 0.0, nodArms.fltPump)

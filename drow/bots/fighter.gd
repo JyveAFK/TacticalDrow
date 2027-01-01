@@ -15,6 +15,11 @@ const FLT_CROUCH_SECONDS: float = 0.22
 const VC2_AIR: Vector2 = Vector2(4.0, 11.0)
 const FLT_AIR_AGAIN: float = 0.9
 const FLT_COUGHS: float = 0.7
+## Stunned again soon after, it is for this share of the time; until it has had its wits about it for so long, seconds.
+const FLT_STUN_AGAIN: float = 0.35
+const FLT_STUN_WEARS_OFF: float = 6.0
+## It twitches this often, seconds.
+const FLT_TWITCHES: float = 0.22
 const COL_FLASH: Color = Color(1.0, 0.8, 0.6)
 
 var resFighter: FighterSettings
@@ -37,6 +42,9 @@ var fltPressed: float = 0.0
 ## Blinded by a flashbang for this much longer, seconds. Tear gas: how bad it is, 0 to 1, whether it is in it now, and whether it is on its way out of it.
 var fltBlind: float = 0.0
 var fltChoke: float = 0.0
+## Struck by the arc gun or a shockwave: it can't do anything for this much longer, seconds; and how long ago that last ended.
+var fltStun: float = 0.0
+var fltSinceStun: float = 100.0
 var bolInGas: bool = false
 var bolChokes: bool = false
 var fltAirWait: float = 0.0
@@ -127,6 +135,8 @@ func _on_hurt(objHit: ShotHit) -> void:
 	if nodPerson != null and not nodBody.bolDown:
 		nodPerson.hurt(objHit.vc3Way)
 	keep_down(0.35)
+	if objHit.fltStuns > 0.0 and not nodBody.bolDown:
+		stun(objHit.fltStuns)
 	if objHit.nodBy != null and not nodBody.bolDown:
 		hear(objHit.nodBy, objHit.nodBy.eye())
 
@@ -135,6 +145,7 @@ func _on_downed(objHit: ShotHit) -> void:
 	if nodPerson != null:
 		nodPerson.fall(objHit.vc3Way)
 	bolHasGoal = false
+	fltStun = 0.0
 	drop_cover()
 	nodFoe = null
 	bolSees = false
@@ -163,7 +174,7 @@ func _physics_process(fltDelta: float) -> void:
 		super(fltDelta)
 		return
 	fltPressed = maxf(fltPressed - fltDelta * 0.3, 0.0)
-	if _suffers(fltDelta):
+	if _is_stunned(fltDelta) or _suffers(fltDelta):
 		super(fltDelta)
 		return
 	fltLookWait -= fltDelta
@@ -186,6 +197,45 @@ func dazzle(fltFor: float) -> void:
 	alarm()
 	fltBlind = maxf(fltBlind, fltFor)
 	fltCoughWait = 0.0
+
+
+## It can't move, see or shoot for so long, seconds. Only guards: the team's suits are earthed.
+func stun(fltFor: float) -> void:
+	if nodBody.enmSide == HitBody.Party.TEAM:
+		return
+	alarm()
+	if fltStun <= 0.0 and fltSinceStun < FLT_STUN_WEARS_OFF:
+		fltFor *= FLT_STUN_AGAIN
+	fltStun = maxf(fltStun, fltFor)
+	fltCoughWait = 0.0
+
+
+## It twitches where it stands.
+func _is_stunned(fltDelta: float) -> bool:
+	fltSinceStun += fltDelta
+	if fltStun <= 0.0:
+		return false
+	fltStun = maxf(fltStun - fltDelta, 0.0)
+	fltSinceStun = 0.0
+	bolSees = false
+	fltSeen = 0.0
+	bolAims = false
+	bolCrouch = true
+	drop_cover()
+	forget_goal()
+	fltFace = fltHeading
+	fltCoughWait -= fltDelta
+	if fltCoughWait <= 0.0:
+		fltCoughWait = FLT_TWITCHES
+		if nodPerson != null:
+			nodPerson.hurt(Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU))
+		var vc3At: Vector3 = nodBody.chest()
+		nodCombat.bolt(vc3At + _near(), vc3At + _near(), RifleModel.COL_ARC)
+	return true
+
+
+static func _near() -> Vector3:
+	return Vector3(randf_range(-0.3, 0.3), randf_range(-0.6, 0.5), randf_range(-0.3, 0.3))
 
 
 ## Blind, or in tear gas: it can't fight then. Only guards are; the team throws them, and is ready for it.
@@ -476,6 +526,8 @@ func _shoot(fltDelta: float) -> void:
 		return
 	if nodPerson != null and nodPerson.is_signing(): # One hand on the rifle.
 		return
+	if nodBody.eye().distance_to(nodFoe.chest()) > resFighter.resRifle.fltRange: # An arc gun doesn't reach far.
+		return
 	if intBurst <= 0:
 		intBurst = randi_range(resFighter.intBurstLeast, resFighter.intBurstMost)
 	_fire(bolPins)
@@ -516,4 +568,4 @@ func _fire(bolBlindly: bool = false) -> void:
 		nodPerson.fire()
 	var arrSkip: Array[RID] = []
 	nodCombat.shoot(vc3Eye, vc3Way, vc3Muzzle, resFighter.resRifle, arrSkip, intBulletMask, nodBody)
-	nodCombat.bang(vc3Muzzle, COL_FLASH.lerp(resFighter.resRifle.colTracer, 0.5), 1.0 if nodBody.enmSide == HitBody.Party.TEAM else 0.82)
+	nodCombat.bang(vc3Muzzle, COL_FLASH.lerp(resFighter.resRifle.colTracer, 0.5), 1.0 if nodBody.enmSide == HitBody.Party.TEAM else 0.82, resFighter.resRifle)

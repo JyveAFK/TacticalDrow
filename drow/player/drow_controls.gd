@@ -4,7 +4,7 @@ extends RefCounted
 ##   Left mouse / right trigger  fire        Right mouse / left trigger  aim        R / X on the pad  reload
 ##   T                           board or leave a subway train (R in BubbleCity)
 ##   C / B on the pad            crouch, until pressed again or you run      Ctrl   crouch while held
-##   1, 2, 4 / D-pad left, up, down   weapons, the team's orders, grenades. Each is a dial (KeyDial): tap, press and hold, or hold and scroll (the pad's shoulders). 3 is kept for spells
+##   1, 2, 4 / D-pad left, up, down   weapons, the team's orders, grenades. Each is a dial (KeyDial): tap, press and hold, or hold and scroll (the pad's shoulders). 3, D-pad right: what the class of whoever you are in can do (ClassAbilities)
 ##   Tab / right stick pressed   what is on those keys, and the sliders for how you move (KeysScreen)
 ##   Q / left shoulder           dreamwalk: a dial too: a tap goes into a team mate, or home again; hold and scroll for which
 ##   H / left stick pressed            call the gunship, or send it off again
@@ -35,6 +35,7 @@ static func ensure() -> void:
 	_add_keys("drow_duck", KEY_CTRL)
 	_add_keys("drow_weapons", KEY_1, JOY_BUTTON_DPAD_LEFT)
 	_add_keys("drow_orders", KEY_2, JOY_BUTTON_DPAD_UP)
+	_add_keys("drow_ability", KEY_3, JOY_BUTTON_DPAD_RIGHT)
 	_add_keys("drow_grenades", KEY_4, JOY_BUTTON_DPAD_DOWN)
 	_add_keys("drow_setup", KEY_TAB, JOY_BUTTON_RIGHT_STICK)
 	_add_wheel("drow_dial_up", MOUSE_BUTTON_WHEEL_UP, JOY_BUTTON_LEFT_SHOULDER)

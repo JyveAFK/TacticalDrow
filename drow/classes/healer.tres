@@ -1,0 +1,51 @@
+[gd_resource type="Resource" script_class="TeamClass" format=3]
+
+[ext_resource type="Script" path="res://drow/classes/team_class.gd" id="1_class"]
+[ext_resource type="Script" path="res://drow/bots/fighter_settings.gd" id="2_fighter"]
+[ext_resource type="Script" path="res://drow/combat/rifle_settings.gd" id="3_rifle"]
+
+[sub_resource type="Resource" id="rifle"]
+script = ExtResource("3_rifle")
+strName = "Compact SMG"
+enmLook = 9
+strShot = "res://drow/sound/smg.wav"
+fltVolume = -2.0
+fltLoud = 0.8
+fltRoundsPerMinute = 850.0
+intMagazine = 28
+fltDamage = 13.0
+fltHeadTimes = 2.0
+fltRange = 200.0
+fltReloadSeconds = 1.8
+colTracer = Color(0.3, 1, 0.5, 1)
+
+[sub_resource type="Resource" id="fighter"]
+script = ExtResource("2_fighter")
+resRifle = SubResource("rifle")
+fltRestores = 10.0
+fltSeesAside = 110.0
+fltFirst = 4.5
+fltBest = 1.7
+fltReacts = 0.4
+intBurstLeast = 4
+intBurstMost = 6
+fltPauseLeast = 0.6
+fltPauseMost = 1.3
+fltLikes = 9.0
+
+[resource]
+script = ExtResource("1_class")
+strName = "Healer"
+strHint = "Gets anybody up in half the time."
+strBody = "Healer"
+colLook = Color(0.2, 1, 0.45, 1)
+arrGuns = Array[String](["compact_smg", "silenced_pistol"])
+resFighter = SubResource("fighter")
+fltHelps = 2.0
+enmAbility = 2
+strAbility = "Healing wave"
+strAbilityHint = "All of you within 14 m get 60 health, and whoever is down gets up."
+strSound = "res://drow/sound/heal.wav"
+fltCools = 40.0
+fltReach = 14.0
+fltMuch = 60.0

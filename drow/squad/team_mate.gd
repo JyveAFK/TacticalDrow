@@ -6,6 +6,8 @@ extends Fighter
 ## With any order but to hold or attack, you lead: it takes cover behind or beside you as seen from whoever it fights, never in your line of fire, and gives up a
 ## spot that you have left behind. One at a time goes round the side when there is a group to pin down (Squad.nodFlanker).
 
+## How your own body fights while you are out of it.
+const STR_PLAIN: String = "res://drow/squad/mate.tres"
 ## So far past you towards the foe is still beside you, metres; further is never cover while following.
 const FLT_BESIDE: float = 0.5
 const FLT_TOO_FAR: float = 1.5
@@ -17,6 +19,10 @@ const FLT_BEHIND: float = 1.5
 const FLT_LINE: float = 1.3
 
 var nodSquad: Squad
+## What it is trained for, its two guns for when you are in it, and whether it is your body now, which fights with a rifle like any other.
+var resClass: TeamClass
+var arrGuns: Array[Rifle.Gun] = []
+var bolYours: bool = false
 ## Where you were when the Squad last gave it a place.
 var vc3PlacedBy: Vector3 = Vector3.INF
 ## It has to come along now, fight or not.
@@ -29,10 +35,42 @@ var bolLeftBehind: bool = false
 var bolKneels: bool = false
 
 
-func setup_mate(nodNewSquad: Squad, nodNewFight: Fight, nodNewNav: NavTiles, colLine: Color) -> void:
+func setup_mate(nodNewSquad: Squad, nodNewFight: Fight, nodNewNav: NavTiles, colLine: Color, resNewClass: TeamClass) -> void:
 	nodSquad = nodNewSquad
-	var resMate: FighterSettings = load("res://drow/squad/mate.tres") as FighterSettings
-	setup_fighter(nodNewFight, nodNewNav, resMate, HitBody.Party.TEAM, PersonModel.drow(colLine) if resMate.bolBoxes else PersonModel.animated(false, colLine, name))
+	resClass = resNewClass
+	var bolBoxes: bool = (load(STR_PLAIN) as FighterSettings).bolBoxes
+	setup_fighter(nodNewFight, nodNewNav, resClass.resFighter, HitBody.Party.TEAM, PersonModel.drow(colLine) if bolBoxes else PersonModel.animated(false, colLine, name, resClass.strBody))
+	_load_guns()
+	outfit(false)
+
+
+func _load_guns() -> void:
+	arrGuns.clear()
+	for strKey: String in resClass.arrGuns:
+		arrGuns.append(Rifle.Gun.new(strKey, Rifle.settings_of(strKey)))
+
+
+## Another class from now on, with everything loaded. You are not in it.
+func take_class(resNewClass: TeamClass) -> void:
+	var fltShare: float = nodBody.share()
+	nodBody.fltMost += resNewClass.resFighter.fltHealth - resClass.resFighter.fltHealth # What armour they found stays.
+	nodBody.fltHealth = nodBody.fltMost * fltShare
+	resClass = resNewClass
+	_load_guns()
+	outfit(false)
+	if nodPerson != null:
+		PersonModel.change_class(nodPerson, name, resClass.strBody)
+
+
+## It fights as its class does, or as your body (bolNowYours): with that gun in its hands, loaded.
+func outfit(bolNowYours: bool) -> void:
+	bolYours = bolNowYours
+	resFighter = load(STR_PLAIN) as FighterSettings if bolYours else resClass.resFighter
+	intRounds = resFighter.resRifle.intMagazine
+	fltReload = 0.0
+	intBurst = 0
+	if nodPerson != null:
+		nodPerson.take_gun(resFighter.resRifle.enmLook)
 
 
 ## Somebody else is here from now on: you, who left your body with the mask on (bolMasked), or the mate again (DreamWalk).

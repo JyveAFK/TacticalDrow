@@ -10,6 +10,8 @@ const FLT_BAR: float = 220.0
 const FLT_UP: float = 104.0
 const FLT_NOTE_AT: float = 122.0
 const INT_BANDS: int = 12
+## What you can do in there, over the line with whose body it is.
+const FLT_SKILL_UP: float = 34.0
 
 var nodMission: TowerMission
 var nodDream: DreamWalk
@@ -41,6 +43,8 @@ func _draw() -> void:
 		_draw_edges(Color(DreamWalk.COL_DREAM.lerp(COL_BAD, fltPush * 0.7), fltEdge))
 	if nodDream.fltNote > 0.0:
 		_words(nodDream.strNote, Vector2(size.x * 0.5, FLT_NOTE_AT), 20, DreamWalk.COL_DREAM.lightened(0.45))
+	elif nodDream.nodSquad.nodAbilities.fltNote > 0.0:
+		_words(nodDream.nodSquad.nodAbilities.strNote, Vector2(size.x * 0.5, FLT_NOTE_AT), 20, DreamWalk.COL_DREAM.lightened(0.45))
 	if not nodDream.is_out():
 		return
 	var bolHomeDown: bool = nodDream.home_body().bolDown
@@ -55,7 +59,22 @@ func _draw() -> void:
 	var vc2Bar: Vector2 = vc2At + Vector2(-FLT_BAR * 0.5, 21.0)
 	draw_rect(Rect2(vc2Bar, Vector2(FLT_BAR, 7.0)).grow(2.0), COL_BACK)
 	draw_rect(Rect2(vc2Bar, Vector2(FLT_BAR * nodDream.arrRest[nodDream.intIn], 7.0)), DreamWalk.COL_DREAM.lerp(COL_BAD, fltPush))
+	_draw_skill(vc2At + Vector2.UP * FLT_SKILL_UP)
 	_draw_home(bolHomeDown)
+
+
+## What the class of whoever you are in can do: ready, going on for so long, or not for so long.
+func _draw_skill(vc2At: Vector2) -> void:
+	var nodAbilities: ClassAbilities = nodDream.nodSquad.nodAbilities
+	var resClass: TeamClass = nodAbilities.class_of(nodDream.intIn)
+	var strHow: String = "ready"
+	var colHow: Color = resClass.colLook.lightened(0.2)
+	if nodAbilities.arrLeft[nodDream.intIn] > 0.0:
+		strHow = "%.0f s left" % ceilf(nodAbilities.arrLeft[nodDream.intIn])
+	elif nodAbilities.arrWait[nodDream.intIn] > 0.0:
+		strHow = "in %.0f s" % ceilf(nodAbilities.arrWait[nodDream.intIn])
+		colHow = Ui.COL_SOFT
+	_words("%s   %s  %s" % [GameSettings.prompt_text("drow_ability"), resClass.strAbility, strHow], vc2At, 18, colHow)
 
 
 ## Where your body is: a mark over it, at the edge of the screen if it is out of view.

@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="RifleSettings" format=3]
+
+[ext_resource type="Script" path="res://drow/combat/rifle_settings.gd" id="1_set"]
+
+[resource]
+script = ExtResource("1_set")
+strName = "Crossbow"
+strHint = "One bolt, hardly a sound, and nobody gets up from it. Slow to draw again."
+enmWeight = 0
+enmLook = 8
+strShot = "res://drow/sound/crossbow.wav"
+strReload = "res://drow/sound/crossbow_draw.wav"
+fltLoud = 0.04
+fltCarry = 1.08
+fltDraw = 0.4
+bolAutomatic = false
+fltRoundsPerMinute = 200.0
+intMagazine = 1
+bolLoadsItself = true
+fltDamage = 180.0
+fltRange = 120.0
+fltReloadSeconds = 1.7
+fltHip = 0.7
+fltAimed = 0.04
+fltMoving = 0.8
+fltPerShot = 0.0
+fltKickUp = 0.7
+fltKickSide = 0.1
+fltKickStays = 0.0
+fltShove = 0.03
+fltAimedView = 40.0
+fltAimedLook = 0.5
+fltTracerSpeed = 110.0
+colTracer = Color(0.3, 0.1, 0.5, 1)

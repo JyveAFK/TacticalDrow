@@ -12,8 +12,12 @@ var vc3Way: Vector3 = Vector3.FORWARD
 var fltDamage: float = 0.0
 ## The damage to a head is this many times more.
 var fltHeadTimes: float = 1.0
+## It can't do anything for this long, seconds (RifleSettings.fltStuns).
+var fltStuns: float = 0.0
 ## Which of the body's shapes it hit.
 var intShape: int = 0
+## What it hit.
+var objStruck: Object
 ## Who fired it, or null.
 var nodBy: HitBody
 var enmResult: Result = Result.NOTHING

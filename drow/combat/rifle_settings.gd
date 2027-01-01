@@ -5,7 +5,9 @@ extends Resource
 
 enum Weight { LIGHT, MEDIUM, HEAVY }
 ## How it is built and held (RifleModel).
-enum Look { RIFLE, PISTOL, SMG, SHOTGUN, MACHINE_GUN }
+enum Look { RIFLE, PISTOL, SMG, SHOTGUN, MACHINE_GUN, MINIGUN, LAUNCHER, BURST, CROSSBOW, COMPACT, ARC, GAS }
+## What comes out: bullets (a bolt too), a grenade that goes off where it lands, a can of tear gas, or a spark that jumps on.
+enum Fires { BULLET, GRENADE, GAS, ARC }
 
 @export_group("What it is")
 @export var strName: String = "Rifle"
@@ -23,13 +25,21 @@ enum Look { RIFLE, PISTOL, SMG, SHOTGUN, MACHINE_GUN }
 @export var fltDraw: float = 0.45
 
 @export_group("Firing")
+@export var enmFires: Fires = Fires.BULLET
 ## Fires on while you hold the trigger. Off: one shot each time you pull it.
 @export var bolAutomatic: bool = true
 ## How many leave the barrel at once, each with fltDamage, and how far apart they go, degrees.
 @export var intPellets: int = 1
 @export var fltPelletSpread: float = 0.0
 @export var fltRoundsPerMinute: float = 680.0
+## So many for each pull, and then this long until the next pull counts, seconds.
+@export var intBurst: int = 1
+@export var fltBurstRest: float = 0.0
+## The barrels have to turn for this long first, seconds. Aiming keeps them turning.
+@export var fltSpinUp: float = 0.0
 @export var intMagazine: int = 30
+## How many more you have with you for a mission, besides what is in it; less than 0: as many as you like.
+@export var intSpare: int = -1
 @export var fltDamage: float = 34.0
 ## The damage to a head is this many times more.
 @export var fltHeadTimes: float = 3.0
@@ -41,6 +51,21 @@ enum Look { RIFLE, PISTOL, SMG, SHOTGUN, MACHINE_GUN }
 @export var fltReloadSeconds: float = 1.9
 ## Loaded one at a time: fltReloadSeconds is for each, and firing breaks it off.
 @export var bolSingly: bool = false
+## Loads by itself once it is empty: a crossbow.
+@export var bolLoadsItself: bool = false
+
+@export_group("Special")
+## Whoever it hits can't do anything for this long, seconds.
+@export var fltStuns: float = 0.0
+## A spark jumps on to so many others within so many metres, with half of the damage.
+@export var intJumps: int = 0
+@export var fltJumpsFar: float = 0.0
+## Grenades and gas: how fast they leave the barrel, metres a second, and an explosion's damage and reach as a share of a thrown one's.
+@export var fltThrow: float = 30.0
+@export_range(0.0, 1.0) var fltPower: float = 1.0
+## Aiming it at one of the team close by heals them instead, this much a second, from this far off, metres; the other hand goes on shooting.
+@export var fltHeals: float = 0.0
+@export var fltHealsFar: float = 0.0
 
 @export_group("Spread")
 ## How far off the middle a shot can go, degrees: from the hip, aiming, added while running at full speed, and added by each shot.
