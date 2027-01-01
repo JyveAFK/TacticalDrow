@@ -8,7 +8,7 @@ extends Node3D
 ##
 ## The city is built round a skyscraper near vc3Start (DrowStreamer finds it) with the Tower on top (and for the raid also inside it), and you come in on the gunship, in the middle
 ## of a night that never ends; what happens there is TowerMission's. Keys: W A S D, mouse, Shift to run, Space to jump, C or Ctrl to crouch,
-## left mouse to fire, right to aim, R to reload, E for the computer or a manhole, 2 for the team, Tab for what is on the keys, Esc for the menu, F3 for the
+## left mouse to fire, right to aim, R to reload, E for the computer or a manhole, 1 for weapons, 2 for the team, 4 for grenades, Tab for what is on the keys, Esc for the menu, F3 for the
 ## frame rate, F4 for where bots can walk, F to fly over the city and back.
 
 const STR_TITLE_SCENE: String = "res://drow/title/drow_title.tscn"
@@ -38,6 +38,7 @@ var nodTrains: CityTrains
 var nodPlayer: DrowPlayer
 var nodCombat: Combat
 var nodFight: Fight
+var nodGrenades: Grenades
 var resMission: TowerMissionSettings
 var nodTower: Tower
 var nodMission: TowerMission
@@ -222,6 +223,11 @@ func _make_life() -> void:
 	nodSquad = Squad.new()
 	_add(nodSquad, "Squad")
 	nodSquad.setup(nodPlayer, nodNav, nodFight, nodOrigin)
+	nodGrenades = Grenades.new()
+	_add(nodGrenades, "Grenades")
+	nodGrenades.setup(nodCamera, nodPlayer.nodRifle, nodFight, nodSun)
+	nodOrigin.origin_shifted.connect(nodGrenades.shift)
+	nodGrenades.went_off.connect(nodSquad.on_grenade)
 	nodAir = AirTraffic.new()
 	_add(nodAir, "AirTraffic")
 	nodAir.setup(AirSettings.load_shared(), nodOrigin, nodCamera, nodStreamer, nodPlayer, nodTraffic, resCitySettings.intMasterSeed)
@@ -259,6 +265,10 @@ func _make_ui() -> void:
 	nodFrames.name = "Frames"
 	nodFrames.setup(nodOrigin, nodStreamer, nodCamera, resCitySettings.intMasterSeed)
 	nodLayer.add_child(nodFrames)
+	var nodGear: GearView = GearView.new()
+	nodGear.name = "Gear"
+	nodLayer.add_child(nodGear)
+	nodGear.setup(nodPlayer.nodRifle, nodGrenades)
 	nodLayer.add_child(nodDark)
 	nodPause = PauseMenu.new()
 	nodPause.name = "PauseMenu"
@@ -463,6 +473,8 @@ func _to_start() -> void:
 	nodMission.clear()
 	nodSquad.recall()
 	nodPlayer.nodBody.get_up(1.0)
+	nodPlayer.nodRifle.refill()
+	nodGrenades.refill()
 	nodPlayer.bolRooted = true
 	var bolFar: bool = nodCamera.global_position.distance_to(nodTower.global_position) > 400.0
 	_drop_tower()

@@ -22,6 +22,16 @@ var objBones: HumanBones
 var nodRifle: Node3D
 var nodMagazine: Node3D
 var enmSign: PersonAnimator.Sign = PersonAnimator.Sign.NONE
+## How the gun in them is held, and how far back its pump is now, metres (Rifle).
+var objHold: RifleModel.Hold = RifleModel.Hold.new()
+var fltPump: float = 0.0
+## Loading one at a time: how far the left hand has left the gun for that, and how far it is with this shell, 0 to 1.
+var fltLoads: float = 0.0
+var fltShell: float = 1.0
+## Throwing: the left arm is drawn back (0 to 1), and swings forward from there (0 to 1). What is in the hand, or null.
+var fltDrawn: float = 0.0
+var fltSwing: float = 0.0
+var nodInHand: Node3D
 ## Seconds into the signal, and how far the hand has gone from the rifle to it, 0 to 1.
 var fltSignFor: float = 0.0
 var fltSigning: float = 0.0
@@ -55,10 +65,7 @@ class Hand:
 ## nodNewRifle: made by RifleModel, somewhere under the same camera.
 func setup(nodNewRifle: Node3D) -> void:
 	name = "Arms"
-	nodRifle = nodNewRifle
-	nodMagazine = nodRifle.get_node_or_null("Magazine") as Node3D
-	if nodMagazine != null:
-		_trnMagazine = nodMagazine.transform
+	take_rifle(nodNewRifle)
 	for strId: String in [STR_ID, PersonModel.STR_TEAM_ID]:
 		var nodOwn: Node3D = ModelOverride.instantiate_override(strId)
 		if nodOwn == null:
@@ -74,6 +81,22 @@ func setup(nodNewRifle: Node3D) -> void:
 		var nodSkin: MeshInstance3D = nodFound as MeshInstance3D
 		if nodSkin == null or not _cut(nodSkin):
 			(nodFound as GeometryInstance3D).visible = false
+
+
+## Another gun from now on, made by RifleModel.
+func take_rifle(nodNewRifle: Node3D) -> void:
+	nodRifle = nodNewRifle
+	nodMagazine = nodRifle.get_node_or_null("Magazine") as Node3D
+	if nodMagazine != null:
+		_trnMagazine = nodMagazine.transform
+	fltLoads = 0.0
+	fltShell = 1.0
+
+
+## Before hold(): the left hand fetches a shell and puts it in, 0 to 1; below 0: it is done with that.
+func load_one(fltThrough: float, fltDelta: float) -> void:
+	fltLoads = move_toward(fltLoads, 1.0 if fltThrough >= 0.0 else 0.0, fltDelta * 7.0)
+	fltShell = fltThrough if fltThrough >= 0.0 else 1.0
 
 
 ## A hand signal of your own. Not while the hand is needed (Rifle knows).
@@ -100,24 +123,35 @@ func is_signing() -> bool:
 func hold(trnRifle: Transform3D, fltReload: float, fltDelta: float) -> void:
 	_ease(fltDelta)
 	_arm(1, _on_rifle(trnRifle, PersonAnimator.VC3_GRIP, Vector3(-0.1, -0.35, -0.9), Vector3(-1.0, 0.0, 0.0), Vector2(0.55, 0.85)))
-	var objLeft: Hand = _on_rifle(trnRifle, PersonAnimator.VC3_FORE, Vector3(0.45, 0.25, -0.85), Vector3(0.35, 0.9, 0.2), Vector2(0.55, 0.6))
+	var objFore: Hand = _on_rifle(trnRifle, objHold.vc3Fore + Vector3(0.0, 0.0, fltPump), objHold.vc3ForeAlong, objHold.vc3ForeFaces, Vector2(0.55, 0.6))
+	var objLeft: Hand = objFore
 	var fltAway: float = 0.0
 	if fltReload >= 0.0:
 		# In time with the sound: out at 0.1, in at 0.53, the bolt back and forth at 0.76 and 0.82.
 		fltAway = smoothstep(0.11, 0.27, fltReload) - smoothstep(0.35, 0.525, fltReload)
-		var objMagazine: Hand = _on_rifle(trnRifle, PersonAnimator.VC3_AT_MAGAZINE, Vector3(0.7, 0.4, -0.6), Vector3(0.6, 0.6, 0.5), Vector2(0.5, 0.6))
+		var objMagazine: Hand = _on_rifle(trnRifle, objHold.vc3AtMagazine, Vector3(0.7, 0.4, -0.6), Vector3(0.6, 0.6, 0.5), Vector2(0.5, 0.6))
 		objMagazine = objMagazine.toward(Hand.new(VC3_BELT, Vector3(0.2, -0.9, -0.2), Vector3(1.0, 0.0, 0.1), Vector2(0.5, 0.6)), fltAway)
 		var fltPull: float = smoothstep(0.7, 0.765, fltReload) - smoothstep(0.785, 0.825, fltReload)
 		var objBolt: Hand = _on_rifle(trnRifle, VC3_AT_BOLT + Vector3(0.0, 0.0, 0.06 * fltPull), Vector3(0.55, 0.2, -0.8), Vector3(0.8, -0.2, 0.5), Vector2(0.45, 0.8))
 		objLeft = objLeft.toward(objMagazine, smoothstep(0.0, 0.095, fltReload))
 		objLeft = objLeft.toward(objBolt, smoothstep(0.56, 0.7, fltReload))
-		objLeft = objLeft.toward(_on_rifle(trnRifle, PersonAnimator.VC3_FORE, Vector3(0.45, 0.25, -0.85), Vector3(0.35, 0.9, 0.2), Vector2(0.55, 0.6)), smoothstep(0.84, 0.98, fltReload))
+		objLeft = objLeft.toward(objFore, smoothstep(0.84, 0.98, fltReload))
+	elif fltLoads > 0.001:
+		fltAway = smoothstep(0.0, 0.42, fltShell) - smoothstep(0.5, 0.92, fltShell)
+		var objShell: Hand = _on_rifle(trnRifle, objHold.vc3AtMagazine, Vector3(0.5, 0.5, -0.7), Vector3(0.5, 0.8, 0.2), Vector2(0.4, 0.5))
+		objLeft = objLeft.toward(objShell.toward(Hand.new(VC3_BELT, Vector3(0.2, -0.9, -0.2), Vector3(1.0, 0.0, 0.1), Vector2(0.5, 0.6)), fltAway), smoothstep(0.0, 1.0, fltLoads))
+		if fltShell < 0.45: # Empty on its way down.
+			fltAway = 1.0 if fltAway > 0.02 else 0.0
 	elif fltSigning > 0.001:
 		_objShown = _signal_hand()
 		if _objBefore != null:
 			_objShown = _objBefore.toward(_objShown, smoothstep(0.0, 0.3, fltSignFor))
 		objLeft = objLeft.toward(_objShown, fltSigning)
+	if fltDrawn > 0.001:
+		objLeft = objLeft.toward(_throwing_hand(), smoothstep(0.0, 1.0, fltDrawn))
 	_arm(0, objLeft)
+	if nodInHand != null:
+		nodInHand.transform = Transform3D(_held_in(objLeft), objBones.at(HumanBones.Bone.L_HAND) + objLeft.vc3Point * 0.09 + objLeft.vc3Palm * 0.035)
 	_carry_magazine(trnRifle, fltAway)
 
 
@@ -128,7 +162,7 @@ func _carry_magazine(trnRifle: Transform3D, fltAway: float) -> void:
 	nodMagazine.visible = fltAway < 0.97
 	nodMagazine.transform = _trnMagazine
 	if fltAway > 0.001:
-		var vc3Mag: Vector3 = objBones.at(HumanBones.Bone.L_HAND) + trnRifle.basis * (_trnMagazine.origin - PersonAnimator.VC3_AT_MAGAZINE)
+		var vc3Mag: Vector3 = objBones.at(HumanBones.Bone.L_HAND) + trnRifle.basis * (_trnMagazine.origin - objHold.vc3AtMagazine)
 		nodMagazine.position = trnRifle.affine_inverse() * vc3Mag
 
 
@@ -169,6 +203,18 @@ func _signal_hand() -> Hand:
 					Hand.new(Vector3(-0.16, -0.11, -0.56), Vector3(0.05, 0.1, -1.0), Vector3(0.2, -1.0, 0.0), Vector2(0.0, 0.75)), fltTwice)
 		_: # Fall back: the hand forward, and back over the shoulder, twice.
 			return Hand.new(Vector3(-0.18, -0.1, -0.54), Vector3(0.0, 0.8, -0.6), Vector3(0.0, 0.6, 0.8)).toward(Hand.new(Vector3(-0.27, -0.08, -0.38), Vector3(-0.1, 0.75, 0.6), Vector3(0.0, -0.6, 0.75)), fltTwice)
+
+
+## Drawn back beside the head, and then out in front.
+func _throwing_hand() -> Hand:
+	var objBack: Hand = Hand.new(Vector3(-0.3, 0.0, -0.3), Vector3(0.1, 0.9, 0.45), Vector3(0.3, 0.1, -1.0), Vector2(0.45, 0.55))
+	var objOut: Hand = Hand.new(Vector3(-0.1, -0.02, -0.62), Vector3(0.1, 0.15, -1.0), Vector3(0.1, -1.0, -0.1), Vector2(0.05, 0.05))
+	return objBack.toward(objOut, smoothstep(0.0, 1.0, fltSwing))
+
+
+## How something lies in a hand.
+static func _held_in(objHand: Hand) -> Basis:
+	return Basis.looking_at(objHand.vc3Palm, objHand.vc3Point) if absf(objHand.vc3Palm.dot(objHand.vc3Point)) < 0.98 else Basis.IDENTITY
 
 
 ## A hand on the rifle: the wrist, fingers and palm in the rifle's own space.

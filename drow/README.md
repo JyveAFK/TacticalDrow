@@ -100,15 +100,22 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   about a third (`FLT_SLOW` in `keys/key_dial.gd`; it can be switched off). Tab stops the game and shows what is on the key: which order is the tap, which the press and hold, and the order of the rest; it is
   kept in `user://drow_keys.cfg`. 1 and 3 do nothing yet: they are for weapons and spells, which get the same dial. Run in Godot 4.8 in the cloud: a part of its own in the mission check, and
   looked at in pictures. Not tested: how it feels in a fight, a real gamepad.
+- **Milestones 5 and 6, weapons and grenades** (2027-01-01): five guns, and you carry two of them, on a dial on 1: the rifle, as it was, and a silenced pistol to begin with. Tab says which two, at any time for
+  now; the others are an SMG, a shotgun (loads shell by shell) and a machine gun, the only heavy one. Guards hear the silenced pistol only from close by, and your team goes on holding its fire. Explosive, smoke,
+  flashbang and tear gas on 4, two of each: a tap throws the first, press and hold shows where it will land, in slow motion. Smoke and gas are WebSDFCloud's: they spread round walls and through doors, block
+  sight for guards, cameras and your team, and drift off. Tear gas drives guards out coughing. An explosion hurts you too; your team takes nothing from any of yours. Dreamwalking into one mate is on Q's own dial now,
+  so 4 5 6 are free; in their body you have their rifle, and no grenades. Run in Godot 4.8 in the cloud: a part of its own in the mission check, and looked at in pictures. Not tested: how any of it feels or sounds,
+  what the clouds cost on a real machine, a real gamepad. The guns, grenades and sounds are placeholders. Later: calling in a sniper from another roof.
 - Next, after Jyve has tried the raid: a second building and a skybridge; then landing at the car park, and basements; then sites of up to four buildings that remember what you did.
 - Next: 5 more kinds of mission and the way in and out made richer, 6 a city that reacts, 7 breadth.
 - **The city's texture sheet** (2026-12-31): BubbleCity's update with one sheet for all buildings, and the same sheet on the Tower's floors, the lift and the gunship.
   Run in Godot 4.8 in the cloud with a made-up sheet: pictures with and without it, a whole mission both ways. Not tested: your real sheet, the real frame rate, how much longer loading takes.
 
 Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run, Space jump, C crouch (Ctrl while held), E (held) a lift's button, the computer, the cameras' switch; E a guard from behind, or a manhole,
-Q dreamwalk (into who you look at, or who is best; and home), 4 5 6 into this one,
+Q dreamwalk (into who you look at, or who is best; and home; hold and scroll for one of them),
+1 your main gun; hold 1 the other one. 4 throw an explosive grenade; hold 4 smoke; hold 4 and scroll: flashbang, tear gas. Right mouse calls a throw off.
 M the raid's map, H call the gunship or send it off, T subway train, Esc menu, F3 frame rate, F4 where bots can walk, F fly over the city and back.
-The team: 2 follow me; hold 2 move there; hold 2 and scroll: cover (by twos; how they start), stick close, hold where you look, attack where you look, fall back behind you. Tab: what is on the key.
+The team: 2 follow me; hold 2 move there; hold 2 and scroll: cover (by twos; how they start), stick close, hold where you look, attack where you look, fall back behind you. Tab: what is on the keys, and which two guns you carry.
 In the gunship: right mouse zooms at the gun, P the gun or the pilot's seat, G the other door, L land on the roof. Flying: W S A D, Q E sideways, Space up, C down, mouse to look, V view.
 Puddles and reflections: Esc, Options.
 
@@ -126,7 +133,7 @@ godot --headless --path . --fixed-fps 60 res://drow/test/check_mission.tscn
 ```
 
 It takes about two minutes and must end in "ALL GOOD". Run it before every pull request, with `tools/check_warnings.gd`, with `-- wide quick` (the wide building, two minutes; also takes `seed=`), with `-- raid` (the raid, two minutes; also takes `quick` and `seed=`), and with `drow/tools/check_overlaps.gd`
-and `drow/tools/check_rooms.gd` (`godot --headless --path . -s drow/tools/check_rooms.gd`) after changing the Tower, the wide building or a room. `-- seed=5` plays another tower, `-- dream quick` a mission jumping from body to body all the way, `-- quiet` only the quiet way in, `-- measure` how easily you are noticed on each floor (two minutes); the start of `drow/test/check_mission.gd` says what is checked. To watch it play, open the scene and
+and `drow/tools/check_rooms.gd` (`godot --headless --path . -s drow/tools/check_rooms.gd`) after changing the Tower, the wide building or a room. `-- seed=5` plays another tower, `-- dream quick` a mission jumping from body to body all the way, `-- quiet` only the quiet way in, `-- weapons` only the guns and grenades, `-- measure` how easily you are noticed on each floor (two minutes); the start of `drow/test/check_mission.gd` says what is checked. To watch it play, open the scene and
 press F6. A milestone that adds something to the mission adds its part to this check.
 
 The people's movements have a check of their own, half a minute: `godot --headless --path . --fixed-fps 60 res://drow/test/people.tscn -- --check`.
@@ -181,9 +188,13 @@ others: a whole character too, of whom only the arms are shown. Without a model,
 - `keys/key_dial.gd` (`KeyDial`): **a dial on a key**: tap, press and hold, scroll; slows time while you point. `keys/dial_list.gd` (`DialList`): what is on it, in your order, and saving that.
   `keys/dial_view.gd` (`DialView`): its menu beside the crosshair. `keys/keys_screen.gd` (`KeysScreen`): Tab. For another dial: a `DialList.shared()`, a `KeyDial` with it, and listen to `chosen`;
   the menu and the screen show it by themselves. The orders' is `Squad.orders_list()`.
-- `combat/rifle.tres` (`RifleSettings`, `rifle_settings.gd`): **every number of the rifle's feel**, for the Inspector.
-- `combat/rifle.gd` (`Rifle`): your rifle, on the camera: firing, spread, recoil, aiming, reloading, how it moves in your hands.
-  `combat/rifle_model.gd`: its boxes.
+- `combat/rifle.tres` and `combat/weapons/*.tres` (`RifleSettings`, `rifle_settings.gd`): **every number of each gun's feel**, for the Inspector.
+- `combat/rifle.gd` (`Rifle`): your guns, on the camera: which two you carry and their dial, firing, spread, recoil, aiming, reloading, how they move in your hands. Another gun: a `.tres` and a line in `DIC_GUNS`.
+  `combat/rifle_model.gd` (`RifleModel`): their boxes, and where the hands go on each (`hold_of()`).
+- `grenades/grenades.tres` (`GrenadeSettings`, `grenade_settings.gd`): **what the grenades do**: how many, fuses, damage, how long guards are blind, how long smoke stays.
+  `grenades/grenades.gd` (`Grenades`): their dial, throwing, the dots, and what each does to whom. `grenades/grenade.gd` (`Grenade`): one in the air. `grenades/blast.gd` (`Blast`): fire, sparks, flash and bang.
+  `grenades/gas_cloud.gd` (`GasCloud`): a box of the building that fills with smoke or gas, on top of `addons/web_gas`. What guards do about it is `Fighter._suffers()`; who sees through it, `Fight.can_see()`.
+- `ui/gear_view.gd` (`GearView`): the guns' and grenades' lines over the rounds, and the white of a flashbang.
 - `combat/combat.gd` (`Combat`): where bullets go: the ray, tracers, sparks, marks. Whoever can be shot is on `Combat.INT_LAYER` and has
   `take_hit(ShotHit)` (`combat/shot_hit.gd`).
 - `combat/hit_body.gd` (`HitBody`): what bullets hit of you, a mate or a guard, and their health; down and up again.
@@ -218,6 +229,7 @@ others: a whole character too, of whom only the arms are shown. Without a model,
   The model is a placeholder. The script is the same file as in JyveAFK/VehicleControllers: make any fix in both.
 - `test/range.tscn` (+ `range.gd`, `range_player.gd`): the test range. Open it and press F6; it loads at once, without the city.
 - `test/check_mission.tscn` (+ `check_mission.gd`): plays a whole mission by itself; see "Checking a change". `test/check_quiet.gd` (`CheckQuiet`): its part for the quiet way in.
+  `test/check_weapons.gd` (`CheckWeapons`): the guns and grenades.
   `test/check_wide.gd` (`CheckWide`): the wide building. `test/check_raid.gd` (`CheckRaid`): the raid. `test/check_lift.gd` (`CheckLift`): the lift and its button, for both.
 - `test/people.tscn` (+ `people.gd`): all the people do, side by side, and its check (your own arms too).
 - `looks/sheet_parts.gd` (`SheetParts`, + `sheet_parts.gdshader`): paints the Tower, the lift and the gunship from the city's texture sheet, with one material that shows the
@@ -248,4 +260,5 @@ After an update, look whether `game/world/world.gd` starts something new that be
   before the city's own scripts were loaded failed on a circle of scripts. Worth sending to BubbleCity.
 - `CLAUDE.md`, `README.md`: a part of ours at the top.
 - `addons/model_override/`: version 1.1 from JyveAFK/ModelOverride, with the Characters tab. BubbleCity has 1.0; once it has 1.1 too, this is no change of ours any more.
+- `addons/web_gas/`, `addons/web_shared/`: smoke and gas, copied from JyveAFK/WebSDFCloud (MIT; its licence is beside them). Only the paths in them differ: make fixes there.
 - `model_characters.cfg`: ours, but it has to be in the project's top folder.

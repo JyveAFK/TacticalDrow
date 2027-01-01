@@ -147,8 +147,8 @@ func setup(nodNewPlayer: DrowPlayer, nodNewNav: NavTiles, nodNewFight: Fight, no
 	nodFight = nodNewFight
 	nodOrigin = nodNewOrigin
 	nodOrigin.origin_shifted.connect(_on_origin_shifted)
-	nodFight.nodCombat.flew.connect(func(_vc3From: Vector3, _vc3To: Vector3, nodBy: HitBody) -> void:
-		if nodBy != null:
+	nodFight.nodCombat.flew.connect(func(_vc3From: Vector3, _vc3To: Vector3, nodBy: HitBody, fltLoud: float) -> void:
+		if nodBy != null and fltLoud > RifleSettings.FLT_QUIET:
 			bolLoose = true)
 	_make_marker()
 	nodDial.name = "OrdersDial"
@@ -157,6 +157,12 @@ func setup(nodNewPlayer: DrowPlayer, nodNewNav: NavTiles, nodNewFight: Fight, no
 	add_child(nodDial)
 	nodDream.setup(self)
 	add_child(nodDream)
+
+
+## A bang starts the shooting; smoke and tear gas don't.
+func on_grenade(enmKind: Grenades.Kind, _vc3At: Vector3) -> void:
+	if enmKind in [Grenades.Kind.EXPLOSIVE, Grenades.Kind.FLASH]:
+		bolLoose = true
 
 
 func _on_origin_shifted(vc3Offset: Vector3) -> void:

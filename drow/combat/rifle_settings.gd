@@ -1,15 +1,46 @@
 class_name RifleSettings
 extends Resource
-## Everything that makes a rifle feel the way it does. Edit drow/combat/rifle.tres in the Inspector and try it in drow/test/range.tscn (F6).
+## Everything that makes a gun feel the way it does, whichever gun it is. Edit drow/combat/rifle.tres and the files in drow/combat/weapons/ in the Inspector and
+## try them in drow/test/range.tscn (F6). What is set here is the rifle.
+
+enum Weight { LIGHT, MEDIUM, HEAVY }
+## How it is built and held (RifleModel).
+enum Look { RIFLE, PISTOL, SMG, SHOTGUN, MACHINE_GUN }
+
+@export_group("What it is")
+@export var strName: String = "Rifle"
+@export var strHint: String = "Good at everything, best at nothing."
+@export var enmWeight: Weight = Weight.MEDIUM
+@export var enmLook: Look = Look.RIFLE
+@export_file("*.wav") var strShot: String = "res://drow/sound/rifle.wav"
+@export_file("*.wav") var strReload: String = "res://drow/sound/reload.wav"
+@export var fltVolume: float = 0.0
+## How far its shots are heard, as a share of a rifle's. Under QUIET they don't start the shooting for your team either.
+@export var fltLoud: float = 1.0
+## Walking and running with it, as a share of the usual.
+@export var fltCarry: float = 1.0
+## Seconds to put the last one away and have this one up.
+@export var fltDraw: float = 0.45
 
 @export_group("Firing")
+## Fires on while you hold the trigger. Off: one shot each time you pull it.
+@export var bolAutomatic: bool = true
+## How many leave the barrel at once, each with fltDamage, and how far apart they go, degrees.
+@export var intPellets: int = 1
+@export var fltPelletSpread: float = 0.0
 @export var fltRoundsPerMinute: float = 680.0
 @export var intMagazine: int = 30
 @export var fltDamage: float = 34.0
 ## The damage to a head is this many times more.
 @export var fltHeadTimes: float = 3.0
 @export var fltRange: float = 400.0
+## All of the damage up to here, metres; from there it goes down to this share of it, at the second.
+@export var fltFullTo: float = 400.0
+@export var fltWeakFrom: float = 400.0
+@export_range(0.0, 1.0) var fltWeakShare: float = 1.0
 @export var fltReloadSeconds: float = 1.9
+## Loaded one at a time: fltReloadSeconds is for each, and firing breaks it off.
+@export var bolSingly: bool = false
 
 @export_group("Spread")
 ## How far off the middle a shot can go, degrees: from the hip, aiming, added while running at full speed, and added by each shot.
@@ -41,5 +72,18 @@ extends Resource
 @export var fltAimedWalk: float = 0.6
 
 @export_group("Tracer")
+@export var bolTracer: bool = true
 @export var fltTracerSpeed: float = 320.0
 @export var colTracer: Color = Color(0.75, 0.35, 1.0)
+
+## Quieter than this is a silenced gun.
+const FLT_QUIET: float = 0.3
+
+
+## What one bullet does after this many metres.
+func damage_at(fltFar: float) -> float:
+	return fltDamage * lerpf(1.0, fltWeakShare, clampf((fltFar - fltFullTo) / maxf(fltWeakFrom - fltFullTo, 0.01), 0.0, 1.0))
+
+
+func weight_name() -> String:
+	return ["light", "medium", "heavy"][enmWeight]

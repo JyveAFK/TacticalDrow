@@ -3,8 +3,8 @@ extends Node3D
 ## What bullets leave in the world: tracers, sparks and marks on the walls, and who they hurt. One in each world (DrowWorld, the test range).
 ## Everything is made at the start and used in turn, so nothing is made in the middle of a fight.
 
-## A bullet went from vc3From to vc3To. nodBy: the HitBody of whoever fired, or null.
-signal flew(vc3From: Vector3, vc3To: Vector3, nodBy: HitBody)
+## A bullet went from vc3From to vc3To. nodBy: the HitBody of whoever fired, or null. fltLoud: RifleSettings.fltLoud.
+signal flew(vc3From: Vector3, vc3To: Vector3, nodBy: HitBody, fltLoud: float)
 
 ## The physics layers of whoever can be shot: targets and enemies; you and your team. Bullets of either side pass through their own.
 const INT_LAYER: int = 1 << 4
@@ -43,6 +43,7 @@ var dicTracers: Dictionary[Color, StandardMaterial3D] = {}
 var arrFlashes: Array[Sprite3D] = []
 var arrFlashLeft: Array[float] = []
 var arrShots: Array[AudioStreamPlayer3D] = []
+var nodCough: AudioStreamPlayer3D
 var intFlash: int = 0
 var intShot: int = 0
 var intTracer: int = 0
@@ -70,6 +71,10 @@ func _ready() -> void:
 	_make_marks()
 	_make_sounds(arrSounds, INT_SOUNDS, "res://drow/sound/impact.wav", 6.0, 120.0)
 	_make_sounds(arrShots, INT_SHOTS, "res://drow/sound/rifle.wav", 14.0, 300.0)
+	var arrCoughs: Array[AudioStreamPlayer3D] = []
+	_make_sounds(arrCoughs, 1, "res://drow/sound/cough.wav", 5.0, 50.0)
+	nodCough = arrCoughs[0]
+	nodCough.max_polyphony = 3
 	var texGlow: Texture2D = Rifle.glow()
 	for intI: int in range(INT_FLASHES):
 		var nodFlash: Sprite3D = Sprite3D.new()
@@ -119,6 +124,15 @@ func thump(vc3At: Vector3) -> void:
 	nodSound.play()
 
 
+## Somebody in tear gas.
+func cough(vc3At: Vector3) -> void:
+	if nodCough.playing and randf() < 0.5: # A room full of them is enough.
+		return
+	nodCough.position = to_local(vc3At)
+	nodCough.pitch_scale = randf_range(0.8, 1.15)
+	nodCough.play()
+
+
 ## The floating origin moved everything by -vc3Offset.
 func shift(vc3Offset: Vector3) -> void:
 	for objTracer: Tracer in arrTracers:
@@ -134,20 +148,22 @@ func shift(vc3Offset: Vector3) -> void:
 		nodMarks.multimesh.set_instance_transform(intI, nodMarks.multimesh.get_instance_transform(intI).translated(-vc3Offset))
 
 
-## One bullet from vc3From along vc3Way. The tracer starts at vc3Muzzle. intMask: what can stop it. nodBy: who fires. Returns what it hit, or null.
-func shoot(vc3From: Vector3, vc3Way: Vector3, vc3Muzzle: Vector3, resRifle: RifleSettings, arrSkip: Array[RID], intMask: int = INT_SHOT_MASK, nodBy: HitBody = null) -> ShotHit:
+## One bullet from vc3From along vc3Way. The tracer starts at vc3Muzzle. intMask: what can stop it. nodBy: who fires. bolHushed: no sound where it hits (the other pellets
+## of a shotgun). Returns what it hit, or null.
+func shoot(vc3From: Vector3, vc3Way: Vector3, vc3Muzzle: Vector3, resRifle: RifleSettings, arrSkip: Array[RID], intMask: int = INT_SHOT_MASK, nodBy: HitBody = null, bolHushed: bool = false) -> ShotHit:
 	var prmRay: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(vc3From, vc3From + vc3Way * resRifle.fltRange, intMask, arrSkip)
 	var dicHit: Dictionary = get_world_3d().direct_space_state.intersect_ray(prmRay)
 	var vc3End: Vector3 = dicHit["position"] if not dicHit.is_empty() else prmRay.to
-	_trace(vc3Muzzle, vc3End, resRifle)
-	flew.emit(vc3From, vc3End, nodBy)
+	if resRifle.bolTracer:
+		_trace(vc3Muzzle, vc3End, resRifle)
+	flew.emit(vc3From, vc3End, nodBy, resRifle.fltLoud)
 	if dicHit.is_empty():
 		return null
 	var objHit: ShotHit = ShotHit.new()
 	objHit.vc3At = vc3End
 	objHit.vc3Normal = dicHit["normal"]
 	objHit.vc3Way = vc3Way
-	objHit.fltDamage = resRifle.fltDamage
+	objHit.fltDamage = resRifle.damage_at(vc3From.distance_to(vc3End))
 	objHit.fltHeadTimes = resRifle.fltHeadTimes
 	objHit.intShape = int(dicHit["shape"])
 	objHit.nodBy = nodBy
@@ -156,7 +172,7 @@ func shoot(vc3From: Vector3, vc3Way: Vector3, vc3Muzzle: Vector3, resRifle: Rifl
 		objStruck.call("take_hit", objHit)
 	elif objStruck is StaticBody3D and not objStruck is AnimatableBody3D:
 		_mark(objHit)
-	_spark(objHit)
+	_spark(objHit, bolHushed)
 	return objHit
 
 
@@ -206,7 +222,7 @@ func _place(objTracer: Tracer) -> void:
 		objTracer.vc3From + objTracer.vc3Way * (fltHead + fltTail) * 0.5)
 
 
-func _spark(objHit: ShotHit) -> void:
+func _spark(objHit: ShotHit, bolHushed: bool) -> void:
 	var nodSpark: GPUParticles3D = arrSparks[intSpark]
 	intSpark = (intSpark + 1) % arrSparks.size()
 	# Mostly off the wall, partly the way it would bounce. Up (y) is the way they fly.
@@ -215,6 +231,8 @@ func _spark(objHit: ShotHit) -> void:
 		to_local(objHit.vc3At + objHit.vc3Normal * 0.02))
 	nodSpark.restart()
 	nodSpark.emitting = true
+	if bolHushed:
+		return
 	var nodSound: AudioStreamPlayer3D = arrSounds[intSound]
 	intSound = (intSound + 1) % arrSounds.size()
 	nodSound.position = nodSpark.position

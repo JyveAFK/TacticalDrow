@@ -10,6 +10,8 @@ const FLT_CLOSE_BY: float = 1.6
 ## Shots are heard this much less far from another floor.
 const FLT_OTHER_FLOOR: float = 0.4
 const FLT_FLOOR: float = 2.5
+## Somebody is lost to sight when less than this share of them comes through the gas.
+const FLT_THROUGH_GAS: float = 0.15
 ## What hides people from each other: the city and the traffic.
 const INT_SIGHT_MASK: int = 1 | 4
 ## Spots looked at when somebody wants cover.
@@ -35,6 +37,8 @@ var nodNav: NavTiles
 var nodTraffic: CityTraffic
 var nodOrigin: CityOrigin
 var nodCombat: Combat
+## Smoke and tear gas hide people too. Null: there is none here.
+var nodGrenades: Grenades
 var arrBodies: Array[HitBody] = []
 var arrBots: Array[Fighter] = []
 ## What a side knows: by side, then by who.
@@ -143,13 +147,24 @@ func is_clear(vc3From: Vector3, vc3To: Vector3) -> bool:
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(vc3From, vc3To, INT_SIGHT_MASK)).is_empty()
 
 
-## Whether somebody can be seen from a spot: their chest or their head.
+## Whether somebody can be seen from a spot: their chest or their head, and not through smoke.
 func can_see(vc3Eye: Vector3, nodWho: HitBody) -> bool:
-	return is_clear(vc3Eye, nodWho.chest()) or is_clear(vc3Eye, nodWho.eye())
+	if not is_clear(vc3Eye, nodWho.chest()) and not is_clear(vc3Eye, nodWho.eye()):
+		return false
+	return nodGrenades == null or nodGrenades.seen_through(vc3Eye, nodWho.chest()) > FLT_THROUGH_GAS
 
 
-## Shots: heard by the other side, and too close for comfort for whoever they pass.
-func _on_flew(vc3From: Vector3, vc3To: Vector3, nodBy: HitBody) -> void:
+## Something loud of nodBy's at vc3At that is no shot: the guards within fltFar metres go for it.
+func noise(nodBy: HitBody, vc3At: Vector3, fltFar: float) -> void:
+	for nodBot: Fighter in arrBots:
+		if nodBot.nodBody.enmSide == nodBy.enmSide or nodBot.nodBody.bolDown:
+			continue
+		if vc3At.distance_to(nodBot.global_position) < fltFar * (1.0 if absf(vc3At.y - nodBot.global_position.y) < FLT_FLOOR else FLT_OTHER_FLOOR):
+			nodBot.hear(nodBy, vc3At + Vector3.UP * 1.5)
+
+
+## Shots: heard by the other side, a silenced gun from close by only, and too close for comfort for whoever they pass.
+func _on_flew(vc3From: Vector3, vc3To: Vector3, nodBy: HitBody, fltLoud: float) -> void:
 	if nodBy == null:
 		return
 	for nodBot: Fighter in arrBots:
@@ -158,7 +173,7 @@ func _on_flew(vc3From: Vector3, vc3To: Vector3, nodBy: HitBody) -> void:
 		var vc3Head: Vector3 = nodBot.nodBody.chest()
 		if Geometry3D.get_closest_point_to_segment(vc3Head, vc3From, vc3To).distance_to(vc3Head) < FLT_CLOSE_BY:
 			nodBot.keep_down(0.22)
-		var fltHears: float = nodBot.resFighter.fltHears * (1.0 if absf(vc3From.y - vc3Head.y) < FLT_FLOOR else FLT_OTHER_FLOOR)
+		var fltHears: float = nodBot.resFighter.fltHears * fltLoud * (1.0 if absf(vc3From.y - vc3Head.y) < FLT_FLOOR else FLT_OTHER_FLOOR)
 		if vc3From.distance_to(vc3Head) < fltHears:
 			nodBot.hear(nodBy, vc3From)
 

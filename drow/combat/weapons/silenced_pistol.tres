@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="RifleSettings" format=3]
+
+[ext_resource type="Script" path="res://drow/combat/rifle_settings.gd" id="1_set"]
+
+[resource]
+script = ExtResource("1_set")
+strName = "Silenced pistol"
+strHint = "Heard only from close by. One to the head is enough."
+enmWeight = 0
+enmLook = 1
+strShot = "res://drow/sound/pistol.wav"
+strReload = "res://drow/sound/reload_short.wav"
+fltLoud = 0.13
+fltDraw = 0.3
+bolAutomatic = false
+fltRoundsPerMinute = 420.0
+intMagazine = 12
+fltFullTo = 25.0
+fltWeakFrom = 60.0
+fltWeakShare = 0.6
+fltRange = 150.0
+fltReloadSeconds = 1.35
+fltHip = 0.8
+fltAimed = 0.08
+fltMoving = 0.9
+fltPerShot = 0.45
+fltMostBloom = 1.6
+fltSettles = 4.0
+fltKickUp = 0.95
+fltKickSide = 0.25
+fltKickStays = 0.15
+fltKickBack = 10.0
+fltShove = 0.035
+fltAimSeconds = 0.12
+fltAimedView = 56.0
+fltAimedLook = 0.7
+fltAimedWalk = 0.75
+bolTracer = false

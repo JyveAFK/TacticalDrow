@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="RifleSettings" format=3]
+
+[ext_resource type="Script" path="res://drow/combat/rifle_settings.gd" id="1_set"]
+
+[resource]
+script = ExtResource("1_set")
+strName = "Machine gun"
+strHint = "A hundred rounds to keep a whole room down. Slow to carry, aim and load."
+enmWeight = 2
+enmLook = 4
+strShot = "res://drow/sound/machine_gun.wav"
+strReload = "res://drow/sound/reload_long.wav"
+fltLoud = 1.3
+fltCarry = 0.78
+fltDraw = 0.9
+fltRoundsPerMinute = 720.0
+intMagazine = 100
+fltDamage = 32.0
+fltHeadTimes = 2.5
+fltReloadSeconds = 4.4
+fltHip = 2.4
+fltAimed = 0.35
+fltMoving = 3.0
+fltPerShot = 0.12
+fltMostBloom = 1.3
+fltSettles = 3.0
+fltKickUp = 0.5
+fltKickSide = 0.4
+fltKickStays = 0.3
+fltShove = 0.05
+fltAimSeconds = 0.34
+fltAimedView = 54.0
+fltAimedLook = 0.55
+fltAimedWalk = 0.45

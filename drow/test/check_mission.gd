@@ -4,13 +4,14 @@ extends Node
 ## It must end in "ALL GOOD" (exit code 0). On a fresh copy of the project run godot --headless --path . --import once first.
 ## After "--": seed=5 for other rooms and guards; quick for storming the roof alone, without the parts after it; dream to
 ## play it jumping from body to body all the way; quiet for the quiet way in alone (check_quiet.gd); measure to see how easily you are noticed there.
+## weapons tries the guns and grenades alone (check_weapons.gd).
 ## wide plays the wide building instead (WidePlan): storming it and then the quiet way in, with its lift, long stairs, sliding doors and cameras (check_wide.gd).
 ## To watch it play, open the scene in the editor and press F6 (in real time then).
 ##
 ## raid plays the raid (DungeonPlan): with its floors coming and going, key cards, finds and map (check_raid.gd).
 ##
 ## The parts: the city is made gently once you play; the door gun's zoom and heat; the gunship turns softly all the way; the gunship lands; roof, every floor, the data, the lift, the gunship home; another go, with the floating origin
-## moved in the air; the team's orders, from their dial, and the setup screen; whoever is down stays where they fell when you run over them; dreamwalking: into each mate and home, pushed out, whoever you are in going down, your own body going down; everybody down is lost; starting over in the air; nobody is put in the lift shaft; the quiet way in. Any error Godot reports on the way counts too.
+## moved in the air; the team's orders, from their dial, and the setup screen; whoever is down stays where they fell when you run over them; dreamwalking: into each mate and home, pushed out, whoever you are in going down, your own body going down; everybody down is lost; starting over in the air; nobody is put in the lift shaft; the quiet way in; the guns and grenades. Any error Godot reports on the way counts too.
 ## You can't go down here, so a run says nothing about how hard the mission is; it does print what you would have lost. Street and air traffic,
 ## trains, rain and the city's sound stand still, to be quicker.
 
@@ -50,7 +51,7 @@ class Ears:
 		var strHeard: String = "%s (%s:%d)" % [strWhy if strWhy != "" else strCode, strFile, intLine]
 		mtxHeard.lock()
 		dicHeard[strHeard] = int(dicHeard.get(strHeard, 0)) + 1
-		bolBroken = bolBroken or strFile.ends_with("check_mission.gd") or strFile.ends_with("check_quiet.gd") or strFile.ends_with("check_wide.gd") or strFile.ends_with("check_raid.gd") or strFile.ends_with("check_lift.gd")
+		bolBroken = bolBroken or strFile.ends_with("check_mission.gd") or strFile.ends_with("check_quiet.gd") or strFile.ends_with("check_wide.gd") or strFile.ends_with("check_raid.gd") or strFile.ends_with("check_lift.gd") or strFile.ends_with("check_weapons.gd")
 		mtxHeard.unlock()
 
 
@@ -61,6 +62,7 @@ var intSeed: int = 1
 var bolQuick: bool = false
 var bolDreams: bool = false
 var bolQuietOnly: bool = false
+var bolWeaponsOnly: bool = false
 var bolWide: bool = false
 var bolRaid: bool = false
 var bolMeasures: bool = false
@@ -106,6 +108,8 @@ func _ready() -> void:
 			bolDreams = true
 		elif strArg == "quiet":
 			bolQuietOnly = true
+		elif strArg == "weapons":
+			bolWeaponsOnly = true
 		elif strArg == "wide":
 			bolWide = true
 		elif strArg == "raid":
@@ -125,7 +129,7 @@ func _process(_fltDelta: float) -> void:
 		_finish()
 
 
-func _physics_process(_fltDelta: float) -> void:
+func _physics_process(fltDelta: float) -> void:
 	intTicks += 1
 	if nodWorld == null or nodWorld.nodPlayer == null or nodWorld.nodPlayer.nodBody == null:
 		return
@@ -137,19 +141,20 @@ func _physics_process(_fltDelta: float) -> void:
 	fltHealthWas = nodBody.fltHealth
 	# Not all the time: this check's small city ends close by, and a district missing close by is made fast.
 	bolGentle = bolGentle or (nodWorld.nodStreamer.bolPlaying and nodWorld.nodStreamer.intMaxTasks == DrowStreamer.INT_PLAY_BUILDERS)
-	_watch_turns()
+	_watch_turns(fltDelta)
 
 
-func _watch_turns() -> void:
+## fltDelta: shorter than usual while a dial slows time.
+func _watch_turns(fltDelta: float) -> void:
 	var nodShip: HelicopterController = nodWorld.nodMission.nodRide.nodShip if nodWorld.nodMission != null else null
 	if nodShip == null or nodShip.is_landed() or nodShip.is_down() or nodShip.is_by_hand() or nodShip.get_instance_id() != intShip or bolSlowed:
 		intShip = nodShip.get_instance_id() if nodShip != null else 0
 		fltHeadingWas = NAN
 		fltTurnWas = NAN
 		return
-	var fltTurn: float = angle_difference(fltHeadingWas, nodShip.fltYaw) * 60.0
+	var fltTurn: float = angle_difference(fltHeadingWas, nodShip.fltYaw) / fltDelta
 	if not is_nan(fltTurn) and not is_nan(fltTurnWas):
-		fltSharpest = maxf(fltSharpest, absf(fltTurn - fltTurnWas) * 60.0)
+		fltSharpest = maxf(fltSharpest, absf(fltTurn - fltTurnWas) / fltDelta)
 	fltHeadingWas = nodShip.fltYaw
 	fltTurnWas = fltTurn
 
@@ -222,6 +227,10 @@ func _run() -> void:
 		await objQuiet.run()
 		_finish()
 		return
+	if bolWeaponsOnly:
+		await CheckWeapons.new(self, nodWorld).run()
+		_finish()
+		return
 	if bolRaid:
 		await CheckRaid.new(self, nodWorld).run(bolQuick)
 		_finish()
@@ -237,6 +246,7 @@ func _run() -> void:
 		await _check_again()
 		_check_spots()
 		await objQuiet.run()
+		await CheckWeapons.new(self, nodWorld).run()
 	_expect(bolGentle, "The rest of the city is made gently")
 	_expect(fltSharpest > 0.0 and fltSharpest < deg_to_rad(60.0), "The gunship turns softly: its turning changes by at most %.0f degrees a second, each second" % rad_to_deg(fltSharpest))
 	_finish()
@@ -599,7 +609,7 @@ func _check_dream() -> void:
 		nodPlayer.nodBody.fltSinceHurt = 0.0
 		var vc3Mate: Vector3 = nodMate.global_position
 		var vc3You: Vector3 = nodPlayer.nodWalker.global_position
-		_tap(DreamWalk.ARR_KEYS[intI])
+		nodDream._pick(intI)
 		await _seconds(0.1)
 		var bolThere: bool = nodPlayer.nodWalker.global_position.distance_to(vc3Mate) < 0.6 and nodMate.global_position.distance_to(vc3You) < 0.6
 		_expect(nodDream.intIn == intI and bolThere and is_equal_approx(nodPlayer.nodBody.fltHealth, 41.0 + float(intI)) and is_equal_approx(nodDream.home_body().fltHealth, 77.0),
@@ -613,15 +623,15 @@ func _check_dream() -> void:
 		_expect(not nodDream.is_out() and is_equal_approx(nodPlayer.nodBody.fltHealth, 77.0) and not nodMate.nodPerson.nodMask.visible, "Home again, all as it was")
 	# Too soon again; pushed out in the end; your body shoots meanwhile.
 	nodDream.arrRest[0] = nodDream.resSettings.fltLeast * 0.5
-	_tap(DreamWalk.ARR_KEYS[0])
+	nodDream._pick(0)
 	await _seconds(0.1)
 	_expect(not nodDream.is_out(), "Nobody lets you in who hasn't rested")
 	nodDream.arrRest[1] = 1.0
-	_tap(DreamWalk.ARR_KEYS[1])
+	nodDream._pick(1)
 	await _seconds(0.5)
 	var arrFoes: Array[CorpGuard] = nodWorld.nodMission._put(0, 1, nodDream.home_body().global_position, 6.0, 20.0)
 	var arrShots: Array[int] = [0]
-	var cbCount: Callable = func(_vc3From: Vector3, _vc3To: Vector3, nodBy: HitBody) -> void:
+	var cbCount: Callable = func(_vc3From: Vector3, _vc3To: Vector3, nodBy: HitBody, _fltLoud: float) -> void:
 		arrShots[0] += int(nodBy == nodDream.home_body())
 	nodWorld.nodCombat.flew.connect(cbCount)
 	nodSquad.order(Squad.Order.ATTACK, nodDream.home_body().global_position)
@@ -643,7 +653,7 @@ func _check_dream() -> void:
 	await _seconds(5.0)
 	# Whoever you are in goes down.
 	nodDream.arrRest.fill(1.0)
-	_tap(DreamWalk.ARR_KEYS[2])
+	nodDream._pick(2)
 	await _seconds(0.5)
 	_put_down(nodPlayer.nodBody)
 	await _seconds(0.1)
@@ -652,13 +662,13 @@ func _check_dream() -> void:
 	# Your own body goes down: you stay out, are handed on, and can go home once it is up.
 	await _seconds(1.5)
 	nodDream.arrRest.fill(1.0)
-	_tap(DreamWalk.ARR_KEYS[0])
+	nodDream._pick(0)
 	await _seconds(0.5)
 	for nodMate: TeamMate in nodSquad.arrMates:
 		nodMate.process_mode = Node.PROCESS_MODE_DISABLED # Nobody helps yet.
 	nodPlayer.nodWalker.teleport(Transform3D(Basis.IDENTITY, nodWorld.nodNav.nearest(nodDream.home_body().global_position + Vector3(4.0, 0.0, 0.0))))
 	_put_down(nodDream.home_body())
-	_tap("drow_mate_1")
+	nodDream._pick(0)
 	await _seconds(0.1)
 	_expect(nodDream.intIn == 0, "Your body is down: no way home")
 	nodDream.arrRest[0] = 0.0
@@ -677,7 +687,7 @@ func _check_dream() -> void:
 	_expect(not nodDream.is_out() and not nodPlayer.nodBody.bolDown, "And you can go home")
 	# Out of your own body when it is down already.
 	_put_down(nodPlayer.nodBody)
-	_tap(DreamWalk.ARR_KEYS[1])
+	nodDream._pick(1)
 	await _seconds(0.1)
 	_expect(nodDream.intIn == 1 and not nodPlayer.nodBody.bolDown and nodDream.home_body().bolDown, "Down, you can still leave your body")
 	nodSquad.order(Squad.Order.COVER)

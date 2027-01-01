@@ -66,7 +66,8 @@ func _fill() -> void:
 func _block(objList: DialList) -> PanelContainer:
 	var nodRows: VBoxContainer = VBoxContainer.new()
 	nodRows.add_theme_constant_override("separation", 6)
-	nodRows.add_child(Ui.text("%s   %s" % [GameSettings.prompt_text(objList.strAction), objList.strTitle], 24))
+	var strCarry: String = "   (you carry the first %s)" % ("two" if objList.intOnKey == 2 else str(objList.intOnKey)) if objList.intOnKey > 0 else ""
+	nodRows.add_child(Ui.text("%s   %s%s" % [GameSettings.prompt_text(objList.strAction), objList.strTitle, strCarry], 24))
 	for intI: int in range(objList.arrChoices.size()):
 		nodRows.add_child(_row(objList, intI))
 	return Ui.block(nodRows)
@@ -74,10 +75,12 @@ func _block(objList: DialList) -> PanelContainer:
 
 func _row(objList: DialList, intI: int) -> HBoxContainer:
 	var objChoice: DialList.Choice = objList.arrChoices[intI]
+	var bolLeft: bool = objList.intOnKey > 0 and intI >= objList.intOnKey
 	var nodRow: HBoxContainer = HBoxContainer.new()
 	nodRow.add_theme_constant_override("separation", 8)
 	var nodName: Label = Ui.text(objChoice.strName, 20)
-	nodName.custom_minimum_size.x = 130.0
+	nodName.custom_minimum_size.x = 150.0
+	nodName.modulate.a = 0.55 if bolLeft else 1.0
 	nodRow.add_child(nodName)
 	var nodHint: Label = Ui.soft(objChoice.strHint, 16)
 	nodHint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -89,6 +92,8 @@ func _row(objList: DialList, intI: int) -> HBoxContainer:
 		nodPick.set_pressed_no_signal(intI == intTo)
 		_small(nodPick, 76.0)
 		nodRow.add_child(nodPick)
+	if objList.intOnKey > 0: # What stays behind is in no order.
+		return nodRow
 	for intBy: int in [-1, 1] as Array[int]:
 		var nodMove: Button = Ui.side_button("Up" if intBy < 0 else "Down", _move.bind(objList, intI, intI + intBy), 36.0, 6.0)
 		nodMove.disabled = intI + intBy < 0 or intI + intBy >= objList.arrChoices.size()

@@ -1,8 +1,8 @@
 class_name KeyDial
 extends Node
 ## A dial on a key: tap it for the first of its list, press and hold for the second, and scroll while you hold for any other; letting go picks it, aiming
-## calls it off. On a pad the left shoulder goes on to the next, so the right stick stays free for pointing. While what is picked is about a spot you look at,
-## time slows a little. DialView shows it. For another one (weapons, spells): make a DialList, add a KeyDial with it, and listen to chosen.
+## calls it off. On a pad the left shoulder goes on to the next and the right one back, so the right stick stays free for pointing. While what is picked is about a spot you look at,
+## time slows a little. DialView shows it. For another one (spells): make a DialList, add a KeyDial with it, and listen to chosen.
 
 signal chosen(objChoice: DialList.Choice)
 
@@ -42,7 +42,7 @@ func _exit_tree() -> void:
 
 
 func picked() -> DialList.Choice:
-	return objList.arrChoices[intAt]
+	return objList.on_key()[intAt]
 
 
 ## You are looking for a spot for what is picked.
@@ -87,7 +87,7 @@ func _input(evInput: InputEvent) -> void:
 
 
 func _turn(intBy: int) -> void:
-	intAt = posmod(intAt + intBy, objList.arrChoices.size())
+	intAt = posmod(intAt + intBy, objList.on_key().size())
 
 
 func _process(fltDelta: float) -> void:
@@ -98,7 +98,7 @@ func _process(fltDelta: float) -> void:
 		fltHeld += fltReal
 		if nodHeld == self and not bolOpen and fltHeld >= FLT_HOLD:
 			bolOpen = true
-			intAt = mini(1, objList.arrChoices.size() - 1)
+			intAt = mini(1, objList.on_key().size() - 1)
 	_slow(fltReal)
 
 

@@ -326,8 +326,8 @@ func _draw_ship_health(fltShare: float) -> void:
 	draw_rect(Rect2(vc2Bar, Vector2(FLT_BAR * fltShare, 12.0)), COL_GOOD if fltShare > 0.35 else COL_BAD)
 
 
-## You, or your own body while you are out of it, at the bottom; over it the team, each with the key to jump into them and, under their health, how
-## rested they are for that. Whoever you are in is lit.
+## You, or your own body while you are out of it, at the bottom; over it the team, each with, under their health, how rested they are for you to jump into
+## them. Whoever you are in is lit.
 func _draw_team() -> void:
 	var nodDream: DreamWalk = nodSquad.nodDream
 	var fltY: float = size.y - FLT_MARGIN - 14.0
@@ -341,8 +341,6 @@ func _draw_team() -> void:
 		if intI == nodDream.intIn:
 			draw_rect(Rect2(FLT_MARGIN + 4.0, fltRow - 9.0, FLT_BAR + 20.0, 18.0), Color(DreamWalk.COL_DREAM, 0.35))
 		var strMate: String = nodSquad.arrMates[intI].name
-		if nodDream.resSettings.bolOn:
-			draw_string(resFont, Vector2(FLT_MARGIN + 8.0, fltRow + 5.0), str(intI + 4), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12, Ui.COL_TEXT if nodDream.can_enter(intI) else Ui.COL_SOFT)
 		draw_string(resFont, Vector2(FLT_MARGIN + 20.0, fltRow + 5.0), strMate, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 14, colMate)
 		if nodBody.bolDown:
 			draw_string(resFont, Vector2(FLT_MARGIN + 90.0, fltRow + 5.0), "down", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 14, COL_BAD)
