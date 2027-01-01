@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="MusicSettings" format=3]
+
+[ext_resource type="Script" path="res://drow/music/music_settings.gd" id="1_set"]
+[ext_resource type="Script" path="res://drow/music/music_track.gd" id="2_trk"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/darkwave.tres" id="darkwave"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/cyberpunk.tres" id="cyberpunk"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/black_ice.tres" id="black_ice"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/darksynth.tres" id="darksynth"]
+
+[sub_resource type="Resource" id="Title"]
+script = ExtResource("2_trk")
+resStyle = ExtResource("darkwave")
+fltDb = -2.0
+
+[sub_resource type="Resource" id="Flight"]
+script = ExtResource("2_trk")
+resStyle = ExtResource("cyberpunk")
+fltDb = -4.0
+
+[sub_resource type="Resource" id="Fight"]
+script = ExtResource("2_trk")
+resStyle = ExtResource("cyberpunk")
+fltDb = -4.0
+
+[sub_resource type="Resource" id="Sneak"]
+script = ExtResource("2_trk")
+resStyle = ExtResource("black_ice")
+fltDb = -8.0
+
+[sub_resource type="Resource" id="Evac"]
+script = ExtResource("2_trk")
+resStyle = ExtResource("darksynth")
+fltDb = -4.0
+
+[resource]
+script = ExtResource("1_set")
+resTitle = SubResource("Title")
+resFlight = SubResource("Flight")
+resFight = SubResource("Fight")
+resSneak = SubResource("Sneak")
+resEvac = SubResource("Evac")

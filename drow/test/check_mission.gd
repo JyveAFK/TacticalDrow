@@ -5,13 +5,14 @@ extends Node
 ## After "--": seed=5 for other rooms and guards; quick for storming the roof alone, without the parts after it; dream to
 ## play it jumping from body to body all the way; quiet for the quiet way in alone (check_quiet.gd); measure to see how easily you are noticed there.
 ## weapons tries the guns and grenades alone (check_weapons.gd); pace how you move (check_pace.gd).
+## music tries the sound of the music alone, in real time, so without --fixed-fps (check_music.gd).
 ## wide plays the wide building instead (WidePlan): storming it and then the quiet way in, with its lift, long stairs, sliding doors and cameras (check_wide.gd).
 ## To watch it play, open the scene in the editor and press F6 (in real time then).
 ##
 ## raid plays the raid (DungeonPlan): with its floors coming and going, key cards, finds and map (check_raid.gd).
 ##
 ## The parts: the city is made gently once you play; the door gun's zoom and heat; the gunship turns softly all the way; the gunship lands; roof, every floor, the data, the lift, the gunship home; another go, with the floating origin
-## moved in the air; the team's orders, from their dial, and the setup screen; whoever is down stays where they fell when you run over them; dreamwalking: into each mate and home, pushed out, whoever you are in going down, your own body going down; everybody down is lost; starting over in the air; nobody is put in the lift shaft; the quiet way in; the guns and grenades; how you move. Any error Godot reports on the way counts too.
+## moved in the air; the team's orders, from their dial, and the setup screen; whoever is down stays where they fell when you run over them; dreamwalking: into each mate and home, pushed out, whoever you are in going down, your own body going down; everybody down is lost; starting over in the air; nobody is put in the lift shaft; the quiet way in; the guns and grenades; how you move; the music of each moment. Any error Godot reports on the way counts too.
 ## You can't go down here, so a run says nothing about how hard the mission is; it does print what you would have lost. Street and air traffic,
 ## trains, rain and the city's sound stand still, to be quicker.
 
@@ -51,7 +52,7 @@ class Ears:
 		var strHeard: String = "%s (%s:%d)" % [strWhy if strWhy != "" else strCode, strFile, intLine]
 		mtxHeard.lock()
 		dicHeard[strHeard] = int(dicHeard.get(strHeard, 0)) + 1
-		bolBroken = bolBroken or strFile.ends_with("check_mission.gd") or strFile.ends_with("check_quiet.gd") or strFile.ends_with("check_wide.gd") or strFile.ends_with("check_raid.gd") or strFile.ends_with("check_lift.gd") or strFile.ends_with("check_weapons.gd") or strFile.ends_with("check_pace.gd")
+		bolBroken = bolBroken or strFile.ends_with("check_mission.gd") or strFile.ends_with("check_quiet.gd") or strFile.ends_with("check_wide.gd") or strFile.ends_with("check_raid.gd") or strFile.ends_with("check_lift.gd") or strFile.ends_with("check_weapons.gd") or strFile.ends_with("check_pace.gd") or strFile.ends_with("check_music.gd")
 		mtxHeard.unlock()
 
 
@@ -64,6 +65,8 @@ var bolDreams: bool = false
 var bolQuietOnly: bool = false
 var bolWeaponsOnly: bool = false
 var bolPaceOnly: bool = false
+var bolMusicOnly: bool = false
+var nodMusicCheck: CheckMusic
 var bolWide: bool = false
 var bolRaid: bool = false
 var bolMeasures: bool = false
@@ -116,6 +119,8 @@ func _ready() -> void:
 			bolWeaponsOnly = true
 		elif strArg == "pace":
 			bolPaceOnly = true
+		elif strArg == "music":
+			bolMusicOnly = true
 		elif strArg == "wide":
 			bolWide = true
 		elif strArg == "raid":
@@ -208,6 +213,10 @@ func _run() -> void:
 	TowerMissionSettings.enmBuilding = TowerMissionSettings.Building.RAID if bolRaid else (TowerMissionSettings.Building.WIDE if bolWide else TowerMissionSettings.Building.TOWER)
 	TowerMissionSettings.chosen().intSeed = intSeed
 	TowerMissionSettings.enmAsked = TowerMissionSettings.Way.LOUD
+	nodMusicCheck = CheckMusic.new(self)
+	add_child(nodMusicCheck)
+	if bolMusicOnly:
+		await nodMusicCheck.title()
 	nodWorld = (load(STR_WORLD) as PackedScene).instantiate() as DrowWorld
 	nodWorld.resCitySettings = nodWorld.resCitySettings.duplicate() as CitySettings
 	nodWorld.resCitySettings.fltRingRadius = 420.0
@@ -227,6 +236,10 @@ func _run() -> void:
 	var objQuiet: CheckQuiet = CheckQuiet.new(self, nodWorld)
 	if bolMeasures:
 		await objQuiet.measure(2)
+		_finish()
+		return
+	if bolMusicOnly:
+		await nodMusicCheck.run(nodWorld)
 		_finish()
 		return
 	if bolQuietOnly:
@@ -258,6 +271,7 @@ func _run() -> void:
 		await objQuiet.run()
 		await CheckWeapons.new(self, nodWorld).run()
 		await CheckPace.new(self, nodWorld).run()
+	nodMusicCheck.judge(not bolQuick)
 	_expect(bolGentle, "The rest of the city is made gently")
 	_expect(fltSharpest > 0.0 and fltSharpest < deg_to_rad(60.0), "The gunship turns softly: its turning changes by at most %.0f degrees a second, each second" % rad_to_deg(fltSharpest))
 	_finish()
