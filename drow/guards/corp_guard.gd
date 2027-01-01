@@ -352,8 +352,8 @@ func _on_downed(objHit: ShotHit) -> void:
 
 ## One or two who have nobody in sight come over.
 func _call_others() -> void:
-	bolCalled = true
 	if fltGungHo >= FLT_ALONE:
+		bolCalled = true
 		return
 	var arrFree: Array[CorpGuard] = []
 	for nodBot: Fighter in nodFight.arrBots:
@@ -363,6 +363,7 @@ func _call_others() -> void:
 		var fltFar: float = nodOther.global_position.distance_to(global_position)
 		if not nodOther.bolSees and not nodOther.bolComes and not nodOther.bolHunts and not nodOther.bolFellBack and fltFar > VC2_CALLS.x and fltFar < VC2_CALLS.y:
 			arrFree.append(nodOther)
+	bolCalled = not arrFree.is_empty() # Nobody free: it goes on trying.
 	arrFree.sort_custom(func(nodA: CorpGuard, nodB: CorpGuard) -> bool:
 		return nodA.global_position.distance_squared_to(global_position) < nodB.global_position.distance_squared_to(global_position))
 	for nodOther: CorpGuard in arrFree.slice(0, INT_CALLS):

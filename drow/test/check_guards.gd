@@ -136,7 +136,7 @@ func _check_help() -> void:
 	var bolCame: Array[bool] = [false]
 	await _until(func() -> bool:
 		bolCame[0] = bolCame[0] or nodOther.bolComes
-		return bolCame[0], 4.0)
+		return bolCame[0], 12.0)
 	_expect(bolCame[0], "Security that sees you calls another over")
 	await _until(func() -> bool: return not nodOther.bolComes, 15.0)
 	_expect(nodOther.global_position.distance_to(arrAt[1]) < 14.0 and not nodOther.bolComes, "Who comes, from %.0f m to %.0f m off" % [vc3Far.distance_to(arrAt[1]), nodOther.global_position.distance_to(arrAt[1])])
