@@ -222,7 +222,7 @@ func _check_flash() -> void:
 	nodGuard.hear(nodYou, nodYou.eye())
 	await _until(func() -> bool: return nodGuard.bolSees, 3.0)
 	_expect(nodGuard.bolSees, "A guard has you in sight")
-	_lay(Grenades.Kind.FLASH, arrAt[1].lerp(arrAt[0], 0.3))
+	_lay(Grenades.Kind.FLASH, arrAt[1].lerp(arrAt[0], 0.3) + Vector3.UP * 1.2) # Over the tables, that would hide it.
 	await _until(func() -> bool: return nodGuard.fltBlind > 0.0, 1.0)
 	_expect(nodGuard.fltBlind > 2.0 and nodGrenades.fltWhite > 0.4, "The flash blinds it for %.1f s, and your screen is white as you looked" % nodGuard.fltBlind)
 	var intShots: Array[int] = [0]

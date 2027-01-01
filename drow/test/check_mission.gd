@@ -129,7 +129,7 @@ func _process(_fltDelta: float) -> void:
 		_finish()
 
 
-func _physics_process(fltDelta: float) -> void:
+func _physics_process(_fltDelta: float) -> void:
 	intTicks += 1
 	if nodWorld == null or nodWorld.nodPlayer == null or nodWorld.nodPlayer.nodBody == null:
 		return
@@ -141,20 +141,20 @@ func _physics_process(fltDelta: float) -> void:
 	fltHealthWas = nodBody.fltHealth
 	# Not all the time: this check's small city ends close by, and a district missing close by is made fast.
 	bolGentle = bolGentle or (nodWorld.nodStreamer.bolPlaying and nodWorld.nodStreamer.intMaxTasks == DrowStreamer.INT_PLAY_BUILDERS)
-	_watch_turns(fltDelta)
+	_watch_turns()
 
 
-## fltDelta: shorter than usual while a dial slows time.
-func _watch_turns(fltDelta: float) -> void:
+## Not while a dial slows time.
+func _watch_turns() -> void:
 	var nodShip: HelicopterController = nodWorld.nodMission.nodRide.nodShip if nodWorld.nodMission != null else null
-	if nodShip == null or nodShip.is_landed() or nodShip.is_down() or nodShip.is_by_hand() or nodShip.get_instance_id() != intShip or bolSlowed:
+	if nodShip == null or nodShip.is_landed() or nodShip.is_down() or nodShip.is_by_hand() or nodShip.get_instance_id() != intShip or bolSlowed or Engine.time_scale < 1.0:
 		intShip = nodShip.get_instance_id() if nodShip != null else 0
 		fltHeadingWas = NAN
 		fltTurnWas = NAN
 		return
-	var fltTurn: float = angle_difference(fltHeadingWas, nodShip.fltYaw) / fltDelta
+	var fltTurn: float = angle_difference(fltHeadingWas, nodShip.fltYaw) * 60.0
 	if not is_nan(fltTurn) and not is_nan(fltTurnWas):
-		fltSharpest = maxf(fltSharpest, absf(fltTurn - fltTurnWas) / fltDelta)
+		fltSharpest = maxf(fltSharpest, absf(fltTurn - fltTurnWas) * 60.0)
 	fltHeadingWas = nodShip.fltYaw
 	fltTurnWas = fltTurn
 

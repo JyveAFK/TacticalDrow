@@ -5,9 +5,13 @@ extends Control
 
 signal closed
 
+## The heading, the switch and the buttons, with their margins.
+const FLT_REST: float = 300.0
+
 var nodLists: VBoxContainer
 var nodSlow: CheckBox
 var nodClose: Button
+var nodScroll: ScrollContainer
 
 
 func _ready() -> void:
@@ -25,7 +29,12 @@ func _ready() -> void:
 	nodColumn.add_child(Ui.soft("Tap a key for the first on its list. Press and hold for the second. Keep holding and scroll for the others, in this order."))
 	nodLists = VBoxContainer.new()
 	nodLists.add_theme_constant_override("separation", 12)
-	nodColumn.add_child(nodLists)
+	nodLists.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nodScroll = ScrollContainer.new()
+	nodScroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	nodScroll.follow_focus = true
+	nodScroll.add_child(nodLists)
+	nodColumn.add_child(nodScroll)
 	nodSlow = Ui.check("Slow time a little while I point at a spot", DialList.bolSlow, func(bolOn: bool) -> void:
 		DialList.bolSlow = bolOn
 		DialList.save_all())
@@ -43,7 +52,14 @@ func open() -> void:
 	nodSlow.set_pressed_no_signal(DialList.bolSlow)
 	_fill()
 	show()
+	nodScroll.scroll_vertical = 0
 	nodClose.grab_focus()
+
+
+## The lists get what height the rest leaves, and scroll in it.
+func _process(_fltDelta: float) -> void:
+	if visible:
+		nodScroll.custom_minimum_size.y = clampf(size.y - FLT_REST, 120.0, nodLists.get_combined_minimum_size().y)
 
 
 func _reset() -> void:
@@ -59,8 +75,10 @@ func _fill() -> void:
 	for nodOld: Node in nodLists.get_children():
 		nodLists.remove_child(nodOld)
 		nodOld.queue_free()
-	for strId: String in DialList.dicAll:
-		nodLists.add_child(_block(DialList.dicAll[strId]))
+	var arrAll: Array[DialList] = DialList.dicAll.values()
+	arrAll.sort_custom(func(objA: DialList, objB: DialList) -> bool: return GameSettings.prompt_text(objA.strAction) < GameSettings.prompt_text(objB.strAction)) # By key.
+	for objList: DialList in arrAll:
+		nodLists.add_child(_block(objList))
 
 
 func _block(objList: DialList) -> PanelContainer:

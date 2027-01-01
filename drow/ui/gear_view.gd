@@ -1,6 +1,6 @@
 class_name GearView
 extends Control
-## What is on your weapons' and grenades' keys, over the rounds at the bottom right: the tap, what press and hold gives, and how many grenades are left. Under
+## What is on your weapons' and grenades' keys, over the rounds at the bottom right: the tap, what press and hold gives, and how many grenades are left. Over
 ## the crosshair which grenade you are about to throw. And the white of a flashbang, over everything.
 
 const FLT_MARGIN: float = 24.0
@@ -94,7 +94,7 @@ func _draw_aim() -> void:
 	if strText == "":
 		return
 	var fltWide: float = resFont.get_string_size(strText, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 17).x
-	var vc2At: Vector2 = Vector2(size.x * 0.5 - fltWide * 0.5, size.y * 0.5 + 56.0)
+	var vc2At: Vector2 = Vector2(size.x * 0.5 - fltWide * 0.5, size.y * 0.5 - 58.0)
 	draw_rect(Rect2(vc2At.x - 12.0, vc2At.y - 19.0, fltWide + 24.0, 27.0), COL_BACK)
 	draw_string(resFont, vc2At, strText, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 17, colText)
 
