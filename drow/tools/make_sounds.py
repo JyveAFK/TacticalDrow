@@ -188,6 +188,25 @@ def learn():
     save("learn", sum(np.sin(2 * np.pi * (f * t - 40 * t ** 2)) for f in (415, 587, 880)) * np.exp(-t / 0.14) * np.minimum(1, t * 200), 0.45)
 
 
+def copying():
+    """A screen at work while you hold the key: quick quiet blips over a low hum, a second long, so that it can go round."""
+    n = int(1.0 * RATE)
+    t = np.arange(n) / RATE
+    out = np.sin(2 * np.pi * 110 * t) * 0.12
+    for i in range(12):
+        s = t - i / 12
+        out += np.where(s > 0, np.sin(2 * np.pi * (880, 1175, 988, 1319, 784)[i * 7 % 5] * s) * np.exp(-s.clip(0) / 0.02), 0.0) * 0.5
+    save("copying", out, 0.25)
+
+
+def power_down():
+    """A screen goes off for good: a crackle, and a tone that sinks away."""
+    n = int(0.9 * RATE)
+    t = np.arange(n) / RATE
+    crackle = np.random.default_rng(3).standard_normal(n) * (np.floor(t / 0.07) % 2 == 0) * (t < 0.45) * 0.25
+    save("power_down", crackle + np.sin(2 * np.pi * (520 * t - 260 * t ** 2)) * np.exp(-t / 0.3) * np.minimum(1, t * 60), 0.4)
+
+
 def rotor():
     """The gunship: 12 beats of its blades and the engine's whine, as long as the whole turns, so that it loops."""
     beats, every = 12, 0.0875
@@ -224,3 +243,5 @@ button()
 guns()
 loading()
 grenades()
+copying()
+power_down()

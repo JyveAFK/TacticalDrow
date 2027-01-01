@@ -13,7 +13,7 @@ extends Node
 ## raid plays the raid (DungeonPlan): with its floors coming and going, key cards, finds and map (check_raid.gd).
 ##
 ## The parts: the city is made gently once you play; the door gun's zoom and heat; the gunship turns softly all the way; the gunship lands; roof, every floor, the data, the lift, the gunship home; another go, with the floating origin
-## moved in the air; the team's orders, from their dial, and the setup screen; whoever is down stays where they fell when you run over them; dreamwalking: into each mate and home, pushed out, whoever you are in going down, your own body going down; everybody down is lost; starting over in the air; nobody is put in the lift shaft; the quiet way in; the guns and grenades; how you move; how gung-ho the guards are; the music of each moment. Any error Godot reports on the way counts too.
+## moved in the air; the team's orders, from their dial, and the setup screen; whoever is down stays where they fell when you run over them; dreamwalking: into each mate and home, pushed out, whoever you are in going down, your own body going down; everybody down is lost; starting over in the air; nobody is put in the lift shaft; the quiet way in; the guns and grenades; how you move; how gung-ho the guards are; the music of each moment; nothing of the streets is made high up (check_streets.gd). Any error Godot reports on the way counts too.
 ## You can't go down here, so a run says nothing about how hard the mission is; it does print what you would have lost. Street and air traffic,
 ## trains, rain and the city's sound stand still, to be quicker.
 
@@ -53,7 +53,7 @@ class Ears:
 		var strHeard: String = "%s (%s:%d)" % [strWhy if strWhy != "" else strCode, strFile, intLine]
 		mtxHeard.lock()
 		dicHeard[strHeard] = int(dicHeard.get(strHeard, 0)) + 1
-		bolBroken = bolBroken or strFile.ends_with("check_mission.gd") or strFile.ends_with("check_quiet.gd") or strFile.ends_with("check_wide.gd") or strFile.ends_with("check_raid.gd") or strFile.ends_with("check_lift.gd") or strFile.ends_with("check_weapons.gd") or strFile.ends_with("check_pace.gd") or strFile.ends_with("check_music.gd") or strFile.ends_with("check_guards.gd")
+		bolBroken = bolBroken or strFile.ends_with("check_mission.gd") or strFile.ends_with("check_quiet.gd") or strFile.ends_with("check_wide.gd") or strFile.ends_with("check_raid.gd") or strFile.ends_with("check_lift.gd") or strFile.ends_with("check_weapons.gd") or strFile.ends_with("check_pace.gd") or strFile.ends_with("check_music.gd") or strFile.ends_with("check_streets.gd") or strFile.ends_with("check_guards.gd")
 		mtxHeard.unlock()
 
 
@@ -69,6 +69,7 @@ var bolPaceOnly: bool = false
 var bolGuardsOnly: bool = false
 var bolMusicOnly: bool = false
 var nodMusicCheck: CheckMusic
+var objStreets: CheckStreets
 var bolWide: bool = false
 var bolRaid: bool = false
 var bolMeasures: bool = false
@@ -198,6 +199,8 @@ func _finish() -> void:
 		return
 	bolDone = true
 	_let_go()
+	if objStreets != null:
+		objStreets.judge()
 	objEars.mtxHeard.lock()
 	for strHeard: String in objEars.dicHeard:
 		arrWrong.append("Error, %d times: %s" % [objEars.dicHeard[strHeard], strHeard])
@@ -237,6 +240,7 @@ func _run() -> void:
 		_finish()
 		return
 	_expect(nodWorld.nodStreamer.bolAhead, "The districts near are there")
+	objStreets = CheckStreets.new(self, nodWorld)
 	var objQuiet: CheckQuiet = CheckQuiet.new(self, nodWorld)
 	if bolMeasures:
 		await objQuiet.measure(2)
@@ -425,9 +429,11 @@ func _play() -> void:
 ## Another go: moved in the air, landed, all down, lost; and again, started over in the air.
 func _check_again() -> void:
 	await _seconds(2.0)
+	_expect(nodWorld.nodMission.nodVault.is_done() and nodWorld.nodCombat.marks() > 0, "The vault's screen says the data is taken, and there are bullet holes: %d" % nodWorld.nodCombat.marks())
 	await _fire_once()
 	if not _expect(await _wait_for(TowerMission.Stage.ARRIVING, 15.0), "Fire starts another go"):
 		return
+	_expect(nodWorld.nodMission.nodVault.enmLook == UseScreen.Look.READY and nodWorld.nodCombat.marks() == 0, "All is as at the start: the vault is ready, and no bullet holes are left")
 	await _seconds(4.0)
 	var nodTower: Tower = nodWorld.nodTower
 	var vc3Before: Vector3 = nodTower.to_local(nodWorld.nodMission.nodRide.nodShip.global_position)

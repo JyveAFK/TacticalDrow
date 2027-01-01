@@ -119,8 +119,17 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   (the late ones on the roof, the chase) come all the way. Veterans (0.5) push from cover to cover by twos, one shooting while the other goes; zealots (0.9) rush you. Neither is in a mission yet: `fltVeterans` and
   `fltZealots` in `mission/raid.tres` (or `wide.tres`, `mission.tres`) say how many of the guards are, as a share; they look like the others. Guards also look for cover less often, which costs time.
   Run in Godot 4.8 in the cloud: a part of its own in the check, and missions in the first tower, the wide building and the raid. Not tested: how hard it is now and how it feels to a person.
+- **Nothing of the streets for missions high up** (2027-01-01): `bolStreets` in a mission's settings (off in all three so far) says whether it gets down to street level. Off: no cars, no walkable map of the
+  streets until you are within 40 m of the ground, no glow of the signs by the road, and buildings are solid within 500 m instead of 900. What flies, the rain and the sounds are as they were. Road reflections are drawn
+  outside only. The mission's own building has no fire escapes any more: they hung in mid-air beside the raid's floors. The walkable map was also why the raid went down to 25 frames a second once you had the data:
+  guards looking for cover searched the streets below too. In Godot 4.8 in the cloud, with 14 ms added to each frame in place of drawing: that chase
+  went from about 10 frames a second to 30. Whole missions played in all three buildings. Not tested: the frame rate on a real machine.
 - **The clans' music** (2027-01-01): flying in and storming the building is now Ilvaren's own, your clan: trip-hop, and when the guards know where you are it breaks into hybrid trap on the next beat. The way out is
   Xyrathil's, until that clan is in the game: an elven choir, and a drop with talking basses. Darkwave on the title and Black Ice for sneaking are as they were. Run in Godot 4.8 in the cloud. Not tested: how it sounds.
+- **What Jyve found in the raid** (2027-01-01): the long stairs had no outer wall for the two floors they pass, in every raid; they have windows now, and `check_rooms.gd` looks in towers, wide buildings and raids
+  for any way out as wide as a person (there was no other). Whoever gets outside all the same is put back where they last stood. Going again leaves no bullet holes, sparks or explosion smoke of the last go. What you use shows it: the cameras'
+  switch and the data vault have a screen (ready, how far you are, done, then dark), with sounds; switched off, the cameras hang their heads; a lift's button is amber while it goes and dark after; the light over a locked door turns green
+  once it is open. Run in Godot 4.8 in the cloud: parts of their own in the checks, and looked at in pictures. Not tested: how the two new sounds sound.
 - Next, after Jyve has tried the raid: a second building and a skybridge; then landing at the car park, and basements; then sites of up to four buildings that remember what you did.
 - Next: 5 more kinds of mission and the way in and out made richer, 6 a city that reacts, 7 breadth.
 - **Bodies of their own** (2027-01-01): a model with blend shapes gives everybody another body, within limits set in the Characters tab: for all, and for a class
@@ -186,7 +195,7 @@ others: a whole character too, of whom only the arms are shown. Without a model,
 - `world/drow_streamer.gd` (`DrowStreamer`): BubbleCity's streamer, which also picks a skyscraper with a fitting roof (or makes one the right height) and makes it lower by as much as the
   Tower stands on it. Also how many districts are made at once: many behind the cover, one while you play.
 - `mission/mission.tres` (`TowerMissionSettings`; `mission/wide.tres` for the wide building, `mission/raid.tres` for the raid): **how hard the mission is**: floors, guards on each, how long you may be down.
-  `bolQuiet` picks the quiet way in when you open the world itself (F6); from the title your choice there counts.
+  `bolStreets`: the mission gets down to street level; off, cars and the streets' walkable map are left out. `bolQuiet` picks the quiet way in when you open the world itself (F6); from the title your choice there counts.
   `mission/tower_mission.gd` (`TowerMission`): the mission: puts the guards there, says what to do next, won or lost.
   `mission/gunship_ride.gd` (`GunshipRide`): the gunship in the mission: ways and circles with nothing in them, the seats and your view from them, when it
   lands, waits, comes and goes. `gunship/door_gun.tres`: what the door gun's bullets do.
@@ -202,6 +211,8 @@ others: a whole character too, of whom only the arms are shown. Without a model,
   from the NoiseTunes demo always that one. `music/drow_music.gd` (`DrowMusic`): plays it, from the title on, and watches the mission.
 - `use/hold_button.gd` (`HoldButton`): **a button you hold E for**. Put one on a wall (front is +z), set `strWhat`, and listen to `pressed`; with `fltTakes` seconds of waiting, listen to `finished`.
   The mission works whichever you look at (`TowerMission._use_buttons()`); the screen shows it by itself.
+- `use/use_screen.gd` (`UseScreen`): **the screen on something you use once**: the cameras' switch, the data vault. Where they are is in the plan (`TowerPlan.Display`, `_display()`); `TowerMission._make_screens()` puts them up.
+  For another one: a `DisplayKind` with its words in `UseScreen.setup()`, then `wake()`, `work()` and `done()`. `TowerMission.note()` puts a short message on your screen.
 - `raid/raid_explore.gd` (`RaidExplore`, `TowerMission.nodExplore`): key cards, bars, what lies about, what to look for next. `raid/raid_known.gd` (`RaidKnown`): what you know of the building, and
   the briefing's words; what the team's hackers or seers find out goes in with `tell()`. `raid/raid_map.gd` (`RaidMap`): draws it, a floor or the building from the side.
   `raid/briefing.gd` (`Briefing`): the briefing on the title. `raid/raid_overlay.gd` (`RaidOverlay`): the map in the mission.
@@ -237,7 +248,7 @@ others: a whole character too, of whom only the arms are shown. Without a model,
   `quiet/quiet_way.gd` (`QuietWay`, `TowerMission.nodQuiet`): what the mission does differently then: the alarm, the switch, taking guards down.
   `quiet/security_camera.gd` (`SecurityCamera`): a camera. How a guard notices you is in `guards/corp_guard.gd`; where cameras and switches are in `tower/tower_plan.gd`.
 - `nav/nav_tiles.gd` (`NavTiles`): the walkable map: 40 m tiles within 100 m of you, baked from the districts' own collision. `path()`, `walk()`,
-  `nearest()`, `has_tile()`. It knows nothing of moving cars. `add_place()`: somewhere with a map of its own (the Tower).
+  `nearest()`, `has_tile()`. All of these look at the whole map, so what is in it makes each of them slower; `bolStreets` off: no tiles while you are high up. It knows nothing of moving cars. `add_place()`: somewhere with a map of its own (the Tower).
 - `squad/squad.gd` (`Squad`): the team: the orders, what is on their dial (`orders_list()`), and hand signals (`DIC_SIGNS`), where each should be, who has to be fetched, who gets whom up.
   Following, you lead: they keep behind or beside you and out of your line of fire, and one at a time goes round the side of a group.
   The numbers are at the top of `squad.gd` and `team_mate.gd`.
@@ -255,6 +266,7 @@ others: a whole character too, of whom only the arms are shown. Without a model,
 - `test/range.tscn` (+ `range.gd`, `range_player.gd`): the test range. Open it and press F6; it loads at once, without the city. Tab has the movement sliders here too.
 - `test/check_mission.tscn` (+ `check_mission.gd`): plays a whole mission by itself; see "Checking a change". `test/check_quiet.gd` (`CheckQuiet`): its part for the quiet way in.
   `test/check_weapons.gd` (`CheckWeapons`): the guns and grenades. `test/check_pace.gd` (`CheckPace`): how you move. `test/check_guards.gd` (`CheckGuards`): how gung-ho the guards are.
+  `test/check_streets.gd` (`CheckStreets`): watches, in every run, that nothing of the streets is made high up.
   `test/check_wide.gd` (`CheckWide`): the wide building. `test/check_raid.gd` (`CheckRaid`): the raid. `test/check_lift.gd` (`CheckLift`): the lift and its button, for both.
 - `test/people.tscn` (+ `people.gd`): all the people do, side by side, and its check (your own arms too).
 - `looks/sheet_parts.gd` (`SheetParts`, + `sheet_parts.gdshader`): paints the Tower, the lift and the gunship from the city's texture sheet, with one material that shows the
@@ -262,7 +274,7 @@ others: a whole character too, of whom only the arms are shown. Without a model,
 - `sound/`: placeholder sounds, made by `tools/make_sounds.py`.
 - `tools/check_overlaps.gd`: finds faces of the Tower's boxes in the same place, which flicker. Run it after changing `tower_plan.gd`; the first lines of the
   file say how.
-- `tools/check_rooms.gd`: every drawn room, and wide buildings and raids: right size, all of it can be reached, no way round a locked door. `-- show=5` draws a building's floors in letters, `-- raid=5` a raid's.
+- `tools/check_rooms.gd`: every drawn room, and wide buildings and raids: right size, all of it can be reached, no way round a locked door, no way to fall out. `-- show=5` draws a building's floors in letters, `-- raid=5` a raid's.
 - `ui/mission_view.gd` (`MissionView`): the mission on your screen: what to do, the way, health, orders, hits, the door gun's heat, the end.
 - `ui/crosshair.gd` (as wide as the spread, and the hit mark), `ui/ammo_label.gd`, `ui/frame_label.gd` (F3), `ui/drow_cover.gd` (the loading cover without the pizza).
 

@@ -128,6 +128,7 @@ func _check_floors() -> void:
 			if objFind.enmWhat != TowerPlan.FindKind.CARD:
 				await _check_find(intLevel, objFind)
 	_expect(intGate > 0 and intBar > 0, "A locked door and a barred one were there to try")
+	await _check_falls()
 	# Back up two floors: they are made again, and all there are as they were.
 	var intBack: int = objPlan.intFloors - 2
 	await _seconds(2.0)
@@ -149,6 +150,21 @@ func _check_floors() -> void:
 	await _wait_for(TowerMission.Stage.ARRIVING, 20.0)
 	_expect(is_equal_approx(nodWorld.nodPlayer.nodBody.fltMost, 100.0), "Armour is for one mission: %.0f, then %.0f" % [fltMost, nodWorld.nodPlayer.nodBody.fltMost])
 	_expect(nodExplore != mission().nodExplore and mission().nodExplore.arrTaken.is_empty(), "All there is to find lies there again")
+
+
+## Out of the building, or falling through it, you are put back where you stood. That there is no way out is for check_rooms.gd.
+func _check_falls() -> void:
+	var nodTower: Tower = nodWorld.nodTower
+	var objPlan: DungeonPlan = nodTower.objPlan as DungeonPlan
+	var intLevel: int = mission().intHere
+	var vc3Stood: Vector3 = objPlan.stairs_foot(intLevel - 1)
+	for intI: int in range(2):
+		_place_you(vc3Stood)
+		await _seconds(0.5)
+		_place_you(Vector3(objPlan.size_of(intLevel).x * 0.5 + 1.5, vc3Stood.y, 0.0) if intI == 0 else Vector3(vc3Stood.x, vc3Stood.y - 12.0, vc3Stood.z))
+		await _seconds(1.5)
+		var fltOff: float = nodTower.to_local(nodWorld.nodPlayer.nodWalker.global_position).distance_to(vc3Stood)
+		_expect(fltOff < 0.5 and mission().fltNote > 0.0, "%s, you are back where you stood (%.1f m off)" % ["Outside the building" if intI == 0 else "Falling through it", fltOff])
 
 
 func _walks(vc3From: Vector3, vc3To: Vector3) -> bool:
