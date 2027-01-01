@@ -32,7 +32,7 @@ var bolKneels: bool = false
 func setup_mate(nodNewSquad: Squad, nodNewFight: Fight, nodNewNav: NavTiles, colLine: Color) -> void:
 	nodSquad = nodNewSquad
 	var resMate: FighterSettings = load("res://drow/squad/mate.tres") as FighterSettings
-	setup_fighter(nodNewFight, nodNewNav, resMate, HitBody.Party.TEAM, PersonModel.drow(colLine) if resMate.bolBoxes else PersonModel.animated(false, colLine))
+	setup_fighter(nodNewFight, nodNewNav, resMate, HitBody.Party.TEAM, PersonModel.drow(colLine) if resMate.bolBoxes else PersonModel.animated(false, colLine, name))
 
 
 ## Somebody else is here from now on: you, who left your body with the mask on (bolMasked), or the mate again (DreamWalk).

@@ -45,7 +45,7 @@ func _ready() -> void:
 	_stage()
 	for intRow: int in range(2):
 		for intI: int in range(ARR_DOES.size()):
-			var nodNew: PersonAnimator = PersonModel.animated(intRow == 1, Squad.ARR_LINES[intI % 3])
+			var nodNew: PersonAnimator = PersonModel.animated(intRow == 1, Squad.ARR_LINES[intI % 3], Squad.ARR_NAMES[intI % 3] if intRow == 0 else "")
 			nodNew.bolAlways = true
 			var vc3At: Vector3 = Vector3((float(intI % 12) - 5.5) * FLT_APART, 0.0, -float(intRow * 2 + (1 if intI >= 12 else 0)) * 3.0)
 			add_child(nodNew)

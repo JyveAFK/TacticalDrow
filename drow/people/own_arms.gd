@@ -7,6 +7,8 @@ extends Node3D
 
 ## Your own model for this, for ModelOverride; without it the team's is taken.
 const STR_ID: String = "people/you"
+## Your name in model_characters.cfg, for the class and the body set in the Characters tab.
+const STR_YOU: String = "You"
 ## Where the shoulders are, from the eyes. They come along when a hand has to be further off than the arm is long.
 const ARR_SHOULDERS: Array[Vector3] = [Vector3(-0.17, -0.3, 0.02), Vector3(0.2, -0.27, 0.06)]
 const FLT_STRETCH: float = 0.955
@@ -70,6 +72,8 @@ func setup(nodNewRifle: Node3D) -> void:
 		var nodOwn: Node3D = ModelOverride.instantiate_override(strId)
 		if nodOwn == null:
 			continue
+		if nodOwn is CharacterModel:
+			(nodOwn as CharacterModel).be(STR_YOU)
 		objBones = HumanBones.fit(self, nodOwn)
 		if objBones != null:
 			break
@@ -245,12 +249,13 @@ func _cut(nodSkin: MeshInstance3D) -> bool:
 	var mshOut: ArrayMesh = ArrayMesh.new()
 	for intI: int in range(nodSkin.mesh.get_surface_count()):
 		var arrAll: Array = nodSkin.mesh.surface_get_arrays(intI)
+		_shape(nodSkin, intI, arrAll)
 		var bolTriangles: bool = not nodSkin.mesh is ArrayMesh or (nodSkin.mesh as ArrayMesh).surface_get_primitive_type(intI) == Mesh.PRIMITIVE_TRIANGLES
 		if not bolTriangles or arrAll[Mesh.ARRAY_BONES] == null or not _keep_arms(arrAll, pckBinds):
 			continue
 		@warning_ignore("integer_division") # So many weights for each vertex: 4 or 8.
 		var intEach: int = (arrAll[Mesh.ARRAY_WEIGHTS] as PackedFloat32Array).size() / (arrAll[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
-		mshOut.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrAll, [], {}, Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS if intEach == 8 else 0)
+		mshOut.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrAll, [], {}, (Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS if intEach == 8 else 0) | _custom_kinds(nodSkin.mesh, intI))
 		mshOut.surface_set_material(mshOut.get_surface_count() - 1, nodSkin.get_active_material(intI))
 	if mshOut.get_surface_count() == 0:
 		return false
@@ -261,6 +266,40 @@ func _cut(nodSkin: MeshInstance3D) -> bool:
 	nodSkin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	nodSkin.custom_aabb = AABB(Vector3.ONE * -1e4, Vector3.ONE * 2e4) # Always in view, wherever the bones are.
 	return true
+
+
+## Puts the blend shapes, as they are set now, into the mesh for good: the arms never change theirs, and the new mesh has none.
+static func _shape(nodSkin: MeshInstance3D, intSurface: int, arrAll: Array) -> void:
+	var mshFrom: ArrayMesh = nodSkin.mesh as ArrayMesh
+	if mshFrom == null or nodSkin.get_blend_shape_count() == 0:
+		return
+	var arrShapes: Array[Array] = mshFrom.surface_get_blend_shape_arrays(intSurface)
+	# Normalized: a shape says where everything goes to; relative: by how much it moves.
+	var bolWhereTo: bool = mshFrom.blend_shape_mode == Mesh.BLEND_SHAPE_MODE_NORMALIZED
+	for intKind: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL]:
+		if not arrAll[intKind] is PackedVector3Array:
+			continue
+		var pckFrom: PackedVector3Array = arrAll[intKind]
+		var pckNow: PackedVector3Array = pckFrom.duplicate()
+		for intShape: int in range(arrShapes.size()):
+			var fltMuch: float = nodSkin.get_blend_shape_value(intShape)
+			if absf(fltMuch) < 0.001 or not arrShapes[intShape][intKind] is PackedVector3Array:
+				continue
+			var pckTo: PackedVector3Array = arrShapes[intShape][intKind]
+			for intI: int in range(pckNow.size()):
+				pckNow[intI] += (pckTo[intI] - pckFrom[intI] if bolWhereTo else pckTo[intI]) * fltMuch
+		if intKind == Mesh.ARRAY_NORMAL:
+			for intI: int in range(pckNow.size()):
+				pckNow[intI] = pckNow[intI].normalized()
+		arrAll[intKind] = pckNow
+
+
+## What is in a mesh's extra channels (a third map of texture places ends up there), which add_surface_from_arrays() has to be told.
+static func _custom_kinds(mshFrom: Mesh, intSurface: int) -> int:
+	if not mshFrom is ArrayMesh:
+		return 0
+	var intAll: int = (1 << (Mesh.ARRAY_FORMAT_CUSTOM_BITS * 4)) - 1
+	return (mshFrom as ArrayMesh).surface_get_format(intSurface) & (intAll << Mesh.ARRAY_FORMAT_CUSTOM_BASE)
 
 
 ## For each of the skin's binds: 1 if it is a bone of an arm, from the shoulder joint down.

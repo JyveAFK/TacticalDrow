@@ -112,6 +112,10 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   Run in Godot 4.8 in the cloud: a part of its own in the check, and missions in the first tower, the wide building and the raid. Not tested: how it feels to a person, a gamepad.
 - Next, after Jyve has tried the raid: a second building and a skybridge; then landing at the car park, and basements; then sites of up to four buildings that remember what you did.
 - Next: 5 more kinds of mission and the way in and out made richer, 6 a city that reacts, 7 breadth.
+- **Bodies of their own** (2027-01-01): a model with blend shapes gives everybody another body, within limits set in the Characters tab: for all, and for a class
+  (Heavy, Scout, Healer, Suppression, or your own). Each of the team, and you, has a class there and keeps the same body; guards get a new one each time. The game has no other use
+  for the classes yet. Your first-person arms have your body too, and no longer lose parts with a third map of texture places. Run in Godot 4.8 in the cloud with a character of 22 parts from
+  Blender. Not tested: the frame rate on a real machine with such a model for everybody.
 - **The city's texture sheet** (2026-12-31): BubbleCity's update with one sheet for all buildings, and the same sheet on the Tower's floors, the lift and the gunship.
   Run in Godot 4.8 in the cloud with a made-up sheet: pictures with and without it, a whole mission both ways. Not tested: your real sheet, the real frame rate, how much longer loading takes.
 
@@ -157,6 +161,7 @@ others: a whole character too, of whom only the arms are shown. Without a model,
 - Any size, facing either way, in a T or an A pose. One that is far from 1.8 m tall is made that tall. No more than 4 bones for each vertex; `.glb` rather than `.fbx`.
 - They hold the game's rifle, so a rifle that is part of the model has to go. Where the hands go on it are the `VC3_` numbers at the top of `people/person_animator.gd`.
 - An arm that still touches a bulky vest: the tab's "Arms out" slider keeps the elbows further from the body.
+- Blend shapes: "Body shapes" in the tab. Who has a class there is `members` in `model_characters.cfg`; the game asks for them by name (`PersonModel.animated`, `OwnArms.STR_YOU`).
 - To compare with the first placeholders: `bolBoxes` in `squad/mate.tres` and `guards/guard.tres`.
 
 ## What is where

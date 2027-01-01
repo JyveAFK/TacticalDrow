@@ -20,8 +20,9 @@ const STR_GUARD_ID: String = "people/guard"
 static var _bolWarned: bool = false
 
 
-## colLine: what glows on the mannequin's armour, for one of the team.
-static func animated(bolGuard: bool, colLine: Color = Color.WHITE) -> PersonAnimator:
+## colLine: what glows on the mannequin's armour, for one of the team. strWho: one of the names in model_characters.cfg, who always has the same body; anybody
+## else gets one of their own each time, within the limits set in the Characters tab.
+static func animated(bolGuard: bool, colLine: Color = Color.WHITE, strWho: String = "") -> PersonAnimator:
 	var strId: String = STR_GUARD_ID if bolGuard else STR_TEAM_ID
 	var nodOut: PersonAnimator = PersonAnimator.new()
 	nodOut.name = "Person"
@@ -29,6 +30,8 @@ static func animated(bolGuard: bool, colLine: Color = Color.WHITE) -> PersonAnim
 	nodOut.colLine = colLine
 	var nodOwn: Node3D = ModelOverride.instantiate_override(strId)
 	if nodOwn != null:
+		if nodOwn is CharacterModel and strWho != "":
+			(nodOwn as CharacterModel).be(strWho)
 		if nodOut.setup(nodOwn, RifleModel.make(1)):
 			return nodOut
 		nodOwn.free()
