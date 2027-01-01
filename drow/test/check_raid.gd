@@ -129,6 +129,7 @@ func _check_floors() -> void:
 				await _check_find(intLevel, objFind)
 	_expect(intGate > 0 and intBar > 0, "A locked door and a barred one were there to try")
 	await _check_falls()
+	_place_you(objPlan.vc3Goal) # Away from the stairs: near them the floor over the one they come from stays.
 	# Back up two floors: they are made again, and all there are as they were.
 	var intBack: int = objPlan.intFloors - 2
 	await _seconds(2.0)
