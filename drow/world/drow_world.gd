@@ -8,7 +8,7 @@ extends Node3D
 ##
 ## The city is built round a skyscraper near vc3Start (DrowStreamer finds it) with the Tower on top (and for the raid also inside it), and you come in on the gunship, in the middle
 ## of a night that never ends; what happens there is TowerMission's. Keys: W A S D, mouse, Shift to run, Space to jump, C or Ctrl to crouch,
-## left mouse to fire, right to aim, R to reload, E for the computer or a manhole, 1 2 3 for the team, Esc for the menu, F3 for the
+## left mouse to fire, right to aim, R to reload, E for the computer or a manhole, 2 for the team, Tab for what is on the keys, Esc for the menu, F3 for the
 ## frame rate, F4 for where bots can walk, F to fly over the city and back.
 
 const STR_TITLE_SCENE: String = "res://drow/title/drow_title.tscn"
@@ -52,6 +52,7 @@ var nodThings: StreetThings
 var nodLoading: CityLoading
 var nodCover: DrowCover
 var nodPause: PauseMenu
+var nodKeys: KeysScreen
 var nodFrames: FrameLabel
 var nodHeadlamp: OmniLight3D
 var fltHaze: float = 1.0
@@ -270,6 +271,12 @@ func _make_ui() -> void:
 		get_tree().paused = false
 		GameSettings.save_settings()
 		get_tree().change_scene_to_file(STR_TITLE_SCENE))
+	nodKeys = KeysScreen.new()
+	nodKeys.name = "KeysScreen"
+	nodLayer.add_child(nodKeys)
+	nodKeys.closed.connect(func() -> void:
+		nodKeys.hide()
+		_resume())
 	var nodCoverLayer: CanvasLayer = CanvasLayer.new()
 	nodCoverLayer.layer = 10
 	_add(nodCoverLayer, "CoverLayer")
@@ -406,6 +413,10 @@ func _unhandled_input(evInput: InputEvent) -> void:
 	if evInput.is_action_pressed("city_pause"):
 		get_viewport().set_input_as_handled()
 		_pause()
+	elif evInput.is_action_pressed("drow_setup"):
+		get_viewport().set_input_as_handled()
+		_stop()
+		nodKeys.open()
 	elif evInput.is_action_pressed("city_hud"):
 		nodFrames.visible = not nodFrames.visible
 	elif evInput.is_action_pressed("drow_nav"):
@@ -417,10 +428,14 @@ func _unhandled_input(evInput: InputEvent) -> void:
 
 
 func _pause() -> void:
+	_stop()
+	nodPause.show()
+
+
+func _stop() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	nodCamera.bolLooking = false
 	get_tree().paused = true
-	nodPause.show()
 
 
 func _resume() -> void:

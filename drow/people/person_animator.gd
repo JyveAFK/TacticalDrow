@@ -8,11 +8,11 @@ extends Node3D
 ## happens; call fire(), hurt() and signal_with(). The feet stay on their spots (PersonSteps), whatever way the parent goes.
 
 ## The hand signals.
-enum Sign { NONE, FOLLOW, COVER, CLOSE, HOLD, ATTACK, FALL_BACK }
+enum Sign { NONE, FOLLOW, COVER, CLOSE, HOLD, ATTACK, FALL_BACK, MOVE }
 
 const META_ARMS_OUT: StringName = &"arms_out"
 ## How long each takes, seconds.
-const ARR_SIGN_SECONDS: Array[float] = [0.0, 1.7, 2.0, 1.7, 1.8, 1.4, 1.8]
+const ARR_SIGN_SECONDS: Array[float] = [0.0, 1.7, 2.0, 1.7, 1.8, 1.4, 1.8, 1.7]
 const FLT_FALL_SECONDS: float = 1.0
 const FLT_RISE_SECONDS: float = 1.1
 ## Further off than these they are moved less often: metres, and every so many frames.
@@ -574,6 +574,12 @@ func _sign(objPose: PersonPose, _trnNow: Transform3D) -> void:
 			vc3Hand = Vector3(-0.2, 0.25, -0.62).slerp(Vector3(-0.3, 0.45, 0.12), fltBack)
 			vc3Point = Vector3(0.0, 0.8, -0.6).normalized().slerp(Vector3(0.0, 0.5, 0.85).normalized(), fltBack)
 			vc3Palm = Vector3(0.0, 0.6, 0.8).normalized().slerp(Vector3(0.0, -0.85, 0.5).normalized(), fltBack)
+		Sign.MOVE: # A finger pointing there, pushed forward twice.
+			var fltPush: float = 0.5 - 0.5 * cos(maxf(fltT - 0.25, 0.0) * TAU / 0.65)
+			vc3Hand = Vector3(-0.2, 0.2, -0.62).lerp(Vector3(-0.1, 0.12, -0.94), fltPush)
+			vc3Point = Vector3(0.0, 0.25, -1.0).lerp(Vector3(0.0, -0.05, -1.0), fltPush)
+			vc3Palm = Vector3(0.0, -1.0, 0.0)
+			vc2Curl = Vector2(0.0, 0.75)
 	var qtnYaw: Quaternion = Quaternion(Vector3.UP, qtnChest.get_euler().y)
 	objOut.pckHand[0] = qtnYaw * vc3Hand
 	objOut.pckPoint[0] = qtnYaw * vc3Point.normalized()

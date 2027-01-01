@@ -191,7 +191,8 @@ func _follow(fltDelta: float) -> void:
 	if bolInputEnabled:
 		var vc2Stick: Vector2 = Input.get_vector("look_left", "look_right", "look_up", "look_down")
 		if vc2Stick != Vector2.ZERO:
-			_look(-vc2Stick.x * FLT_STICK_TURN * fltDelta, -vc2Stick.y * FLT_STICK_TURN * 0.7 * fltDelta)
+			var fltTurn: float = FLT_STICK_TURN * fltDelta / maxf(Engine.time_scale, 0.01) # As fast as ever while time is slowed (KeyDial).
+			_look(-vc2Stick.x * fltTurn, -vc2Stick.y * fltTurn * 0.7)
 	var vc3Eye: Vector3 = nodWalker.feet_drawn() + Vector3.UP * (lerpf(lerpf(FLT_EYE, FLT_EYE_LOW, smoothstep(0.0, 1.0, fltLow)), FLT_EYE_DOWN, smoothstep(0.0, 1.0, fltFallen)) + _sway(fltDelta))
 	if nodWalker.bolSwimming and not nodWalker.bolClimbing:
 		vc3Eye.y = nodWalker.fltWaterY + FLT_CAM_OVER_WATER

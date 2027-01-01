@@ -95,6 +95,11 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   and until then there is no dreamwalking. Held, the button also calls in those who fight or were told to hold. A ring round the crosshair shows how long you have held E, at the computer and the cameras' switch too.
   The button is a part of its own (`use/hold_button.gd`) for blast doors and lifts you have to call and wait for; nothing in the game uses that waiting yet.
   Run in Godot 4.8 in the cloud: the raid and the wide building played through, and a part of its own in the check. Not tested: how it feels to a person, a gamepad, how the button sounds.
+- **Orders on a dial, and the action keys' screen** (2027-01-01): all orders are on 2 now. A tap is "follow me"; press and hold is the new "move there"; keep holding and scroll for the others. Let go to
+  pick, aim to call it off. Move there: a ring shows where (red: they can't get there), they run to it past a fight and keep it until you come, then go on as before. While you point at a spot time goes at
+  about a third (`FLT_SLOW` in `keys/key_dial.gd`; it can be switched off). Tab stops the game and shows what is on the key: which order is the tap, which the press and hold, and the order of the rest; it is
+  kept in `user://drow_keys.cfg`. 1 and 3 do nothing yet: they are for weapons and spells, which get the same dial. Run in Godot 4.8 in the cloud: a part of its own in the mission check, and
+  looked at in pictures. Not tested: how it feels in a fight, a real gamepad.
 - Next, after Jyve has tried the raid: a second building and a skybridge; then landing at the car park, and basements; then sites of up to four buildings that remember what you did.
 - Next: 5 more kinds of mission and the way in and out made richer, 6 a city that reacts, 7 breadth.
 - **The city's texture sheet** (2026-12-31): BubbleCity's update with one sheet for all buildings, and the same sheet on the Tower's floors, the lift and the gunship.
@@ -103,7 +108,7 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
 Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run, Space jump, C crouch (Ctrl while held), E (held) a lift's button, the computer, the cameras' switch; E a guard from behind, or a manhole,
 Q dreamwalk (into who you look at, or who is best; and home), 4 5 6 into this one,
 M the raid's map, H call the gunship or send it off, T subway train, Esc menu, F3 frame rate, F4 where bots can walk, F fly over the city and back.
-The team, press again for the second: 1 follow / cover (by twos; how they start), 2 stick close / hold where you look, 3 attack where you look / fall back behind you.
+The team: 2 follow me; hold 2 move there; hold 2 and scroll: cover (by twos; how they start), stick close, hold where you look, attack where you look, fall back behind you. Tab: what is on the key.
 In the gunship: right mouse zooms at the gun, P the gun or the pilot's seat, G the other door, L land on the roof. Flying: W S A D, Q E sideways, Space up, C down, mouse to look, V view.
 Puddles and reflections: Esc, Options.
 
@@ -173,6 +178,9 @@ others: a whole character too, of whom only the arms are shown. Without a model,
   `raid/briefing.gd` (`Briefing`): the briefing on the title. `raid/raid_overlay.gd` (`RaidOverlay`): the map in the mission.
 - `player/drow_player.gd` (`DrowPlayer`): you. A `CityPlayer` on foot with the view at the eyes; walking itself is `game/player/walk_controller.gd`.
 - `player/drow_controls.gd` (`DrowControls`): the shooter's keys and pad buttons. The triggers fire and aim here instead of driving.
+- `keys/key_dial.gd` (`KeyDial`): **a dial on a key**: tap, press and hold, scroll; slows time while you point. `keys/dial_list.gd` (`DialList`): what is on it, in your order, and saving that.
+  `keys/dial_view.gd` (`DialView`): its menu beside the crosshair. `keys/keys_screen.gd` (`KeysScreen`): Tab. For another dial: a `DialList.shared()`, a `KeyDial` with it, and listen to `chosen`;
+  the menu and the screen show it by themselves. The orders' is `Squad.orders_list()`.
 - `combat/rifle.tres` (`RifleSettings`, `rifle_settings.gd`): **every number of the rifle's feel**, for the Inspector.
 - `combat/rifle.gd` (`Rifle`): your rifle, on the camera: firing, spread, recoil, aiming, reloading, how it moves in your hands.
   `combat/rifle_model.gd`: its boxes.
@@ -194,7 +202,7 @@ others: a whole character too, of whom only the arms are shown. Without a model,
   `quiet/security_camera.gd` (`SecurityCamera`): a camera. How a guard notices you is in `guards/corp_guard.gd`; where cameras and switches are in `tower/tower_plan.gd`.
 - `nav/nav_tiles.gd` (`NavTiles`): the walkable map: 40 m tiles within 100 m of you, baked from the districts' own collision. `path()`, `walk()`,
   `nearest()`, `has_tile()`. It knows nothing of moving cars. `add_place()`: somewhere with a map of its own (the Tower).
-- `squad/squad.gd` (`Squad`): the team: the orders, their keys (`DIC_KEYS`) and hand signals (`DIC_SIGNS`), where each should be, who has to be fetched, who gets whom up.
+- `squad/squad.gd` (`Squad`): the team: the orders, what is on their dial (`orders_list()`), and hand signals (`DIC_SIGNS`), where each should be, who has to be fetched, who gets whom up.
   Following, you lead: they keep behind or beside you and out of your line of fire, and one at a time goes round the side of a group.
   The numbers are at the top of `squad.gd` and `team_mate.gd`.
   `squad/team_mate.gd` (`TeamMate`): one of them, a `Fighter`.

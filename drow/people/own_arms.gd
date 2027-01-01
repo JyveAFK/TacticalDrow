@@ -164,6 +164,9 @@ func _signal_hand() -> Hand:
 			return Hand.new(Vector3(-0.42, -0.1, -0.5), Vector3(-0.5, 0.8, -0.1), Vector3(0.6, 0.2, 0.8)).toward(Hand.new(Vector3(-0.2, -0.12, -0.42), Vector3(0.6, 0.75, 0.1), Vector3(0.3, -0.3, 0.9)), fltTwice)
 		PersonAnimator.Sign.ATTACK: # The flat hand chops forward.
 			return Hand.new(Vector3(-0.22, -0.02, -0.4), Vector3(0.0, 1.0, 0.1), Vector3.RIGHT).toward(Hand.new(Vector3(-0.17, -0.12, -0.56), Vector3(0.1, 0.1, -1.0), Vector3.RIGHT), smoothstep(0.35, 0.6, fltT))
+		PersonAnimator.Sign.MOVE: # A finger pointing there, pushed forward twice.
+			return Hand.new(Vector3(-0.2, -0.1, -0.44), Vector3(0.05, 0.3, -1.0), Vector3(0.2, -1.0, -0.2), Vector2(0.0, 0.75)).toward(
+					Hand.new(Vector3(-0.16, -0.11, -0.56), Vector3(0.05, 0.1, -1.0), Vector3(0.2, -1.0, 0.0), Vector2(0.0, 0.75)), fltTwice)
 		_: # Fall back: the hand forward, and back over the shoulder, twice.
 			return Hand.new(Vector3(-0.18, -0.1, -0.54), Vector3(0.0, 0.8, -0.6), Vector3(0.0, 0.6, 0.8)).toward(Hand.new(Vector3(-0.27, -0.08, -0.38), Vector3(-0.1, 0.75, 0.6), Vector3(0.0, -0.6, 0.75)), fltTwice)
 
