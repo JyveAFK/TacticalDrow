@@ -164,8 +164,8 @@ Puddles and reflections: Esc, Options.
 ## Your texture sheet
 
 The city's one texture sheet (docs/OWN_MODELS.md, "One sheet for everything") also paints the Tower's floors, its lift and the gunship. Copy `user_models/shared_sheet/`
-from your BubbleCity folder to the same place here: git ignores it, so it never goes to GitHub. Without it, or with Esc, Options, "Building textures" off, all is
-plain as before (off, or on again, counts from the next time the city loads). Which part gets which area of the sheet is in `looks/sheet_looks.tres`, with how much of each part's own colour and
+from your BubbleCity folder to the same place here: git ignores it, so it never goes to GitHub. The plain look is the default: pick the sheet in
+Options, Picture, "Building textures" (off, or on again, counts from the next time the city loads). Without the files that choice isn't there. Which part gets which area of the sheet is in `looks/sheet_looks.tres`, with how much of each part's own colour and
 of the sheet's metal is kept. The people, the rifles, glass, plants and whatever glows keep their own looks.
 
 ## Checking a change
@@ -315,6 +315,7 @@ After an update, look whether `game/world/world.gd` starts something new that be
 - `game/player/city_player.gd`: the handling files are loaded with `load`, not `preload`. With `preload`, opening any script that uses `DrowPlayer`
   before the city's own scripts were loaded failed on a circle of scripts. Worth sending to BubbleCity.
 - `CLAUDE.md`, `README.md`: a part of ours at the top.
+- `game/settings/game_settings.gd`: "Building textures" is off by default (`intSheet`), and saved as `sheet_picked`, so what older versions saved by themselves doesn't count.
 - `addons/model_override/`: version 1.1 from JyveAFK/ModelOverride, with the Characters tab. BubbleCity has 1.0; once it has 1.1 too, this is no change of ours any more.
 - `addons/web_gas/`, `addons/web_shared/`: smoke and gas, copied from JyveAFK/WebSDFCloud (MIT; its licence is beside them). Only the paths in them differ: make fixes there.
 - `addons/noise_tunes/`: the music, copied as it is from JyveAFK/NoiseTunes (pull requests 17 and 18). Make changes there, and copy the folder again.

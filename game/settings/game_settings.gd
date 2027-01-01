@@ -80,7 +80,8 @@ static var bolFullscreen: bool = false
 ## Puddles on the roads (CityChunk.set_puddles); the options card turns them off.
 static var bolPuddles: bool = true
 static var intReflections: int = Reflections.LOW
-static var intSheet: int = Sheet.CLEAN
+## Plain unless picked (Jyve, 2027-01-01). Saved as "sheet_picked": the older "sheet" was saved as CLEAN without anyone picking it.
+static var intSheet: int = Sheet.OFF
 ## The nearest searchlights throw shadows (AirSearch). Not on phones and the web, whatever this says.
 static var bolSearchShadows: bool = false
 ## The minimap, switched on the phone's map.
@@ -232,7 +233,7 @@ static func save_settings() -> void:
 	objConfig.set_value("view", "puddles", bolPuddles)
 	objConfig.set_value("view", "search_shadows", bolSearchShadows)
 	objConfig.set_value("view", "reflections", intReflections)
-	objConfig.set_value("view", "sheet", intSheet)
+	objConfig.set_value("view", "sheet_picked", intSheet)
 	objConfig.set_value("view", "traffic", intTraffic)
 	objConfig.set_value("view", "vehicle_era", intVehicleEra)
 	objConfig.set_value("view", "traffic_picked", bolTrafficPicked)
@@ -274,7 +275,7 @@ static func load_settings() -> void:
 	bolPuddles = bool(objConfig.get_value("view", "puddles", bolPuddles))
 	bolSearchShadows = bool(objConfig.get_value("view", "search_shadows", bolSearchShadows))
 	intReflections = clampi(int(objConfig.get_value("view", "reflections", intReflections)), 0, STR_REFLECTION_NAMES.size() - 1)
-	intSheet = clampi(int(objConfig.get_value("view", "sheet", intSheet)), 0, STR_SHEET_NAMES.size() - 1)
+	intSheet = clampi(int(objConfig.get_value("view", "sheet_picked", intSheet)), 0, STR_SHEET_NAMES.size() - 1)
 	intTraffic = clampi(int(objConfig.get_value("view", "traffic", intTraffic)), 0, STR_TRAFFIC_NAMES.size() - 1)
 	intVehicleEra = clampi(int(objConfig.get_value("view", "vehicle_era", intVehicleEra)), 0, STR_VEHICLE_ERA_NAMES.size() - 1)
 	# Older versions did not save these: anything but the usual was picked.
