@@ -4,7 +4,8 @@ extends RefCounted
 ##   Left mouse / right trigger  fire        Right mouse / left trigger  aim        R / X on the pad  reload
 ##   T                           board or leave a subway train (R in BubbleCity)
 ##   C / B on the pad            crouch, until pressed again or you run      Ctrl   crouch while held
-##   1, 2, 3 / D-pad left, right, up   the team: follow, stick close, attack; again: cover (by twos), hold where I look, fall back
+##   2 / D-pad up                the team's orders, on a dial (KeyDial): tap, press and hold, or hold and scroll (left shoulder). 1 and 3 are kept for weapons and spells
+##   Tab / right stick pressed   what is on those keys (KeysScreen)
 ##   Q / left shoulder           dreamwalk: into a team mate, and home again        4, 5, 6   into this one
 ##   H / D-pad down              call the gunship, or send it off again
 ##   The gunship's own keys are in HelicopterController (P seat, G door, L land, V view, and flying it)
@@ -27,9 +28,10 @@ static func ensure() -> void:
 	_add_keys("drow_nav", KEY_F4)
 	_add_keys("drow_crouch", KEY_C, JOY_BUTTON_B)
 	_add_keys("drow_duck", KEY_CTRL)
-	_add_keys("drow_follow", KEY_1, JOY_BUTTON_DPAD_LEFT)
-	_add_keys("drow_close", KEY_2, JOY_BUTTON_DPAD_RIGHT)
-	_add_keys("drow_attack", KEY_3, JOY_BUTTON_DPAD_UP)
+	_add_keys("drow_orders", KEY_2, JOY_BUTTON_DPAD_UP)
+	_add_keys("drow_setup", KEY_TAB, JOY_BUTTON_RIGHT_STICK)
+	_add_wheel("drow_dial_up", MOUSE_BUTTON_WHEEL_UP, JOY_BUTTON_LEFT_SHOULDER)
+	_add_wheel("drow_dial_down", MOUSE_BUTTON_WHEEL_DOWN)
 	_add_keys("drow_dream", KEY_Q, JOY_BUTTON_LEFT_SHOULDER)
 	_add_keys("drow_mate_1", KEY_4)
 	_add_keys("drow_mate_2", KEY_5)
@@ -37,11 +39,19 @@ static func ensure() -> void:
 	_add_keys("drow_call", KEY_H, JOY_BUTTON_DPAD_DOWN)
 
 
+static func _add_wheel(strAction: String, intWheel: MouseButton, intButton: JoyButton = JOY_BUTTON_INVALID) -> void:
+	_add_keys(strAction, KEY_NONE, intButton)
+	var evWheel: InputEventMouseButton = InputEventMouseButton.new()
+	evWheel.button_index = intWheel
+	InputMap.action_add_event(strAction, evWheel)
+
+
 static func _add_keys(strAction: String, intKey: Key, intButton: JoyButton = JOY_BUTTON_INVALID) -> void:
 	InputMap.add_action(strAction)
-	var evKey: InputEventKey = InputEventKey.new()
-	evKey.physical_keycode = intKey
-	InputMap.action_add_event(strAction, evKey)
+	if intKey != KEY_NONE:
+		var evKey: InputEventKey = InputEventKey.new()
+		evKey.physical_keycode = intKey
+		InputMap.action_add_event(strAction, evKey)
 	if intButton != JOY_BUTTON_INVALID:
 		var evPad: InputEventJoypadButton = InputEventJoypadButton.new()
 		evPad.button_index = intButton

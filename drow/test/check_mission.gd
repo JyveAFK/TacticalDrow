@@ -10,7 +10,7 @@ extends Node
 ## raid plays the raid (DungeonPlan): with its floors coming and going, key cards, finds and map (check_raid.gd).
 ##
 ## The parts: the city is made gently once you play; the door gun's zoom and heat; the gunship turns softly all the way; the gunship lands; roof, every floor, the data, the lift, the gunship home; another go, with the floating origin
-## moved in the air; the team's orders; whoever is down stays where they fell when you run over them; dreamwalking: into each mate and home, pushed out, whoever you are in going down, your own body going down; everybody down is lost; starting over in the air; nobody is put in the lift shaft; the quiet way in. Any error Godot reports on the way counts too.
+## moved in the air; the team's orders, from their dial, and the setup screen; whoever is down stays where they fell when you run over them; dreamwalking: into each mate and home, pushed out, whoever you are in going down, your own body going down; everybody down is lost; starting over in the air; nobody is put in the lift shaft; the quiet way in. Any error Godot reports on the way counts too.
 ## You can't go down here, so a run says nothing about how hard the mission is; it does print what you would have lost. Street and air traffic,
 ## trains, rain and the city's sound stand still, to be quicker.
 
@@ -80,6 +80,8 @@ var fltHeadingWas: float = NAN
 var fltTurnWas: float = NAN
 var fltSharpest: float = 0.0
 var intShip: int = 0
+## Time is slowed or stopped for a part of the check: a tick is no sixtieth of a second then.
+var bolSlowed: bool = false
 # What the one who plays is at.
 var nodFoe: HitBody
 var intNotice: int = 0
@@ -140,7 +142,7 @@ func _physics_process(_fltDelta: float) -> void:
 
 func _watch_turns() -> void:
 	var nodShip: HelicopterController = nodWorld.nodMission.nodRide.nodShip if nodWorld.nodMission != null else null
-	if nodShip == null or nodShip.is_landed() or nodShip.is_down() or nodShip.is_by_hand() or nodShip.get_instance_id() != intShip:
+	if nodShip == null or nodShip.is_landed() or nodShip.is_down() or nodShip.is_by_hand() or nodShip.get_instance_id() != intShip or bolSlowed:
 		intShip = nodShip.get_instance_id() if nodShip != null else 0
 		fltHeadingWas = NAN
 		fltTurnWas = NAN
@@ -255,11 +257,32 @@ func _wait_for(enmStage: TowerMission.Stage, fltMost: float) -> bool:
 
 
 func _tap(strKey: String) -> void:
-	for bolPressed: bool in [true, false]:
-		var evKey: InputEventAction = InputEventAction.new()
-		evKey.action = strKey
-		evKey.pressed = bolPressed
-		Input.parse_input_event(evKey)
+	_press(strKey, true)
+	_press(strKey, false)
+
+
+func _press(strKey: String, bolPressed: bool) -> void:
+	var evKey: InputEventAction = InputEventAction.new()
+	evKey.action = strKey
+	evKey.pressed = bolPressed
+	Input.parse_input_event(evKey)
+
+
+## Picks the choice at this place on the orders' dial: the first with a tap, the others by holding the key and turning the mouse wheel.
+func _dial(intTo: int) -> void:
+	if intTo == 0:
+		_tap("drow_orders")
+		return
+	_press("drow_orders", true)
+	await _seconds(0.4)
+	for intI: int in range(intTo - 1):
+		for bolPressed: bool in [true, false] as Array[bool]:
+			var evWheel: InputEventMouseButton = InputEventMouseButton.new()
+			evWheel.button_index = MOUSE_BUTTON_WHEEL_UP
+			evWheel.pressed = bolPressed
+			Input.parse_input_event(evWheel)
+	await _seconds(0.1)
+	_press("drow_orders", false)
 
 
 func _let_go() -> void:
@@ -393,37 +416,131 @@ func _check_again() -> void:
 			"All as at the start: %d guards, %d mates" % [nodMission.left_on(0), nodWorld.nodSquad.arrMates.size()])
 
 
-## The order keys, once and again, with guards about: which order is on, and where the team goes.
+## The orders on their dial, each tapped, held or scrolled to, with guards about: which order is on, and where the team goes.
 func _check_orders() -> void:
 	var nodSquad: Squad = nodWorld.nodSquad
+	var objList: DialList = nodSquad.nodDial.objList
+	objList.reset() # Not as you have put them yourself.
 	for nodMate: TeamMate in nodSquad.arrMates:
 		nodMate.nodBody.fltLeast = 1.0
 	_expect(nodSquad.enmOrder == Squad.Order.COVER, "The team starts by twos")
 	var vc3You: Vector3 = nodWorld.nodPlayer.nodWalker.global_position
-	for strKey: String in Squad.DIC_KEYS:
-		for enmWant: Squad.Order in Squad.DIC_KEYS[strKey]:
-			_tap(strKey)
-			await _seconds(0.1)
-			var strOrder: String = (Squad.Order.keys()[enmWant] as String).capitalize()
-			if not _expect(nodSquad.enmOrder == enmWant, "%s: %s" % [strKey, strOrder]):
-				continue
-			_expect(nodSquad.arrMates.any(func(nodMate: TeamMate) -> bool: return nodMate.nodPerson != null and nodMate.nodPerson.enmSign == Squad.DIC_SIGNS[enmWant]),
-				"One of them gives the hand signal for it")
-			_expect(nodWorld.nodPlayer.nodRifle.nodArms.enmSign == Squad.DIC_SIGNS[enmWant], "So does your own hand")
-			await _seconds(6.0 if enmWant in [Squad.Order.CLOSE, Squad.Order.FALL_BACK] else 1.0)
-			vc3You = nodWorld.nodPlayer.nodWalker.global_position
-			var fltFar: float = 0.0
-			for nodMate: TeamMate in nodSquad.arrMates:
-				fltFar = maxf(fltFar, nodMate.global_position.distance_to(vc3You))
-			if enmWant == Squad.Order.CLOSE:
-				_expect(fltFar < Squad.FLT_PULL_CLOSE + 1.0, "They are close: the furthest %.1f m off" % fltFar)
-			elif enmWant == Squad.Order.FALL_BACK:
-				# Under fire they walk backwards, shooting: from far ahead that takes a while.
-				var fltTook: float = 6.0
-				while _least_behind() <= 0.0 and fltTook < FLT_FALL_BACK:
-					await _seconds(0.5)
-					fltTook += 0.5
-				_expect(_least_behind() > 0.0, "They are behind you, by %.1f m at least, after %.1f s" % [_least_behind(), fltTook])
+	for intI: int in range(objList.arrChoices.size()):
+		var enmWant: Squad.Order = objList.arrChoices[intI].intWhich as Squad.Order
+		if enmWant == Squad.Order.MOVE:
+			continue # _check_move()
+		await _dial(intI)
+		await _seconds(0.1)
+		var strOrder: String = objList.arrChoices[intI].strName
+		if not _expect(nodSquad.enmOrder == enmWant, "%s: %s" % ["A tap" if intI == 0 else "Scrolled up by %d" % (intI - 1), strOrder]):
+			continue
+		_expect(nodSquad.arrMates.any(func(nodMate: TeamMate) -> bool: return nodMate.nodPerson != null and nodMate.nodPerson.enmSign == Squad.DIC_SIGNS[enmWant]),
+			"One of them gives the hand signal for it")
+		_expect(nodWorld.nodPlayer.nodRifle.nodArms.enmSign == Squad.DIC_SIGNS[enmWant], "So does your own hand")
+		await _seconds(6.0 if enmWant in [Squad.Order.CLOSE, Squad.Order.FALL_BACK] else 1.0)
+		vc3You = nodWorld.nodPlayer.nodWalker.global_position
+		var fltFar: float = 0.0
+		for nodMate: TeamMate in nodSquad.arrMates:
+			fltFar = maxf(fltFar, nodMate.global_position.distance_to(vc3You))
+		if enmWant == Squad.Order.CLOSE:
+			_expect(fltFar < Squad.FLT_PULL_CLOSE + 1.0, "They are close: the furthest %.1f m off" % fltFar)
+		elif enmWant == Squad.Order.FALL_BACK:
+			# Under fire they walk backwards, shooting: from far ahead that takes a while.
+			var fltTook: float = 6.0
+			while _least_behind() <= 0.0 and fltTook < FLT_FALL_BACK:
+				await _seconds(0.5)
+				fltTook += 0.5
+			_expect(_least_behind() > 0.0, "They are behind you, by %.1f m at least, after %.1f s" % [_least_behind(), fltTook])
+	nodSquad.order(Squad.Order.COVER)
+	bolSlowed = true
+	await _check_move()
+	await _check_dial()
+	bolSlowed = false
+
+
+## Sent to a spot by pressing and holding: time slows meanwhile, they go there and wait, and are with you again once you come.
+func _check_move() -> void:
+	var nodSquad: Squad = nodWorld.nodSquad
+	var nodPlayer: DrowPlayer = nodWorld.nodPlayer
+	var vc3You: Vector3 = nodPlayer.nodWalker.global_position
+	var vc3There: Vector3 = Vector3.INF
+	_press("drow_orders", true)
+	for intI: int in range(16):
+		nodPlayer.fltCamYaw = wrapf(float(intI) * TAU / 16.0, -PI, PI)
+		nodPlayer.fltCamPitch = -0.17 # The floor some 9 m off.
+		await _seconds(0.3)
+		if nodSquad.vc3Aim != Vector3.INF and nodSquad.vc3Aim.distance_to(vc3You) > 7.0 and nodSquad.vc3Aim.distance_to(vc3You) < 14.0:
+			vc3There = nodSquad.vc3Aim
+			break
+	if not _expect(vc3There != Vector3.INF, "Held, the orders' key points at a spot they can go to"):
+		_press("drow_orders", false)
+		return
+	await _seconds(0.3)
+	_expect(is_equal_approx(Engine.time_scale, KeyDial.FLT_SLOW) and nodSquad.nodMarker.visible, "Time is slowed while you point: %.2f" % Engine.time_scale)
+	_press("drow_orders", false)
+	await _seconds(0.3)
+	_expect(nodSquad.enmOrder == Squad.Order.MOVE and nodSquad.vc3Point.distance_to(vc3There) < 1.0, "Let go, they are sent there")
+	_expect(is_equal_approx(Engine.time_scale, 1.0), "Time goes on as before")
+	var fltTook: float = 0.0
+	while not nodSquad.bolThere and fltTook < 20.0:
+		await _seconds(0.5)
+		fltTook += 0.5
+	_expect(nodSquad.bolThere, "They are there after %.1f s" % fltTook)
+	await _seconds(3.0)
+	_expect(nodSquad.enmOrder == Squad.Order.MOVE and nodSquad.bolThere and nodSquad.arrMates.all(func(nodMate: TeamMate) -> bool: return nodMate.global_position.distance_to(nodSquad.vc3Point) < Squad.FLT_PULL_MOVE + 1.5), "They keep near it: the furthest %.1f m off" % nodSquad.arrMates.reduce(func(fltMost: float, nodMate: TeamMate) -> float: return maxf(fltMost, nodMate.global_position.distance_to(nodSquad.vc3Point)), 0.0))
+	nodPlayer.nodWalker.teleport(Transform3D(Basis.IDENTITY, nodSquad.vc3Point + Vector3.UP * 0.1))
+	await _seconds(0.5)
+	_expect(nodSquad.enmOrder == Squad.Order.COVER, "Once you come, they are with you as before")
+	nodPlayer.nodWalker.teleport(Transform3D(Basis.IDENTITY, vc3You + Vector3.UP * 0.1))
+	await _seconds(1.0)
+
+
+## The dial itself: calling it off, another order of the list, and the setup screen.
+func _check_dial() -> void:
+	var nodSquad: Squad = nodWorld.nodSquad
+	var objList: DialList = nodSquad.nodDial.objList
+	_press("drow_orders", true)
+	await _seconds(0.3)
+	var bolWasOpen: bool = nodSquad.nodDial.bolOpen
+	_tap("drow_aim")
+	await _seconds(0.3)
+	_expect(bolWasOpen and KeyDial.nodHeld == null, "Aiming calls it off")
+	_press("drow_orders", false)
+	await _seconds(0.3)
+	_expect(nodSquad.enmOrder == Squad.Order.COVER and is_equal_approx(Engine.time_scale, 1.0), "And then nothing changes")
+	_press("drow_orders", true)
+	await _seconds(0.3)
+	for bolPressed: bool in [true, false] as Array[bool]:
+		var evPad: InputEventJoypadButton = InputEventJoypadButton.new()
+		evPad.button_index = JOY_BUTTON_LEFT_SHOULDER
+		evPad.pressed = bolPressed
+		Input.parse_input_event(evPad)
+	await _seconds(0.3)
+	_expect(nodSquad.nodDial.intAt == 2 and not nodSquad.nodDream.is_out(), "The pad's left shoulder goes on to the next, and doesn't dreamwalk")
+	_tap("drow_aim")
+	_press("drow_orders", false)
+	await _seconds(0.3)
+	_press("drow_orders", true)
+	await _seconds(0.3)
+	_tap("drow_setup")
+	for intI: int in range(5):
+		await get_tree().process_frame
+	_expect(get_tree().paused and nodWorld.nodKeys.visible and KeyDial.nodHeld == null and is_equal_approx(Engine.time_scale, 1.0), "Tab stops the game and shows the keys, and lets go of the dial")
+	_press("drow_orders", false)
+	_tap("drow_setup")
+	for intI: int in range(5):
+		await get_tree().process_frame
+	_expect(not get_tree().paused and not nodWorld.nodKeys.visible, "Tab again, and it goes on")
+	_expect(nodSquad.enmOrder == Squad.Order.COVER, "No order came of it")
+	objList.arrange(PackedStringArray(["close", "gone_from_the_game", "follow"]))
+	_expect(objList.arrChoices.size() == objList.arrUsual.size() and objList.arrChoices[2].strKey == "move", "A saved order with something unknown in it still holds every choice")
+	await _dial(0)
+	await _seconds(0.1)
+	_expect(nodSquad.enmOrder == Squad.Order.CLOSE, "What you put first is the tap")
+	await _dial(1)
+	await _seconds(0.1)
+	_expect(nodSquad.enmOrder == Squad.Order.FOLLOW, "And what you put second the press and hold")
+	objList.reset()
 	nodSquad.order(Squad.Order.COVER)
 
 

@@ -18,9 +18,8 @@ const VC2_HEAT: Vector2 = Vector2(170.0, 9.0)
 const FLT_RING: float = 34.0
 ## A hit shows for this long, seconds.
 const FLT_HIT: float = 1.4
-## For each of Squad.Order: what the team does, and the name on its key. The order to cover says what the pairs do.
-const ARR_ORDERS: Array[String] = ["Following", "Cover", "Sticking close", "Holding here", "Attacking", "Falling back"]
-const ARR_ON_KEYS: Array[String] = ["Follow", "Cover", "Close", "Hold", "Attack", "Fall back"]
+## For each of Squad.Order: what the team does. The order to cover says what the pairs do.
+const ARR_ORDERS: Array[String] = ["Following", "Cover", "Sticking close", "Holding here", "Attacking", "Falling back", "Moving there"]
 
 
 class Hit:
@@ -57,6 +56,7 @@ func setup(nodNewMission: TowerMission) -> void:
 	nodDream.name = "Dream"
 	add_child(nodDream)
 	nodDream.setup(nodMission)
+	add_child(DialView.new())
 	if nodMission.nodExplore != null:
 		var nodMap: RaidOverlay = RaidOverlay.new()
 		add_child(nodMap)
@@ -98,6 +98,7 @@ func _draw() -> void:
 	if nodMission.nodExplore != null:
 		_draw_explore(nodMission.nodExplore)
 	_draw_busy()
+	_draw_aim()
 	_draw_team()
 	_draw_ride()
 
@@ -256,6 +257,15 @@ func _draw_coming() -> void:
 			_draw_mark(nodButton.global_position, COL_WAY, "%s in %d s" % [nodButton.strTakes, ceili(nodButton.fltLeft)])
 
 
+## Under the crosshair, while you point with the orders' key: how far off the spot is, or that they can't get there.
+func _draw_aim() -> void:
+	var vc2At: Vector2 = Vector2(size.x * 0.5, size.y * 0.5 + 52.0)
+	if nodSquad.fltNoWay > 0.0 or (nodSquad.bolAims and nodSquad.vc3Aim == Vector3.INF):
+		_words("They can't get there", vc2At, 17, COL_BAD)
+	elif nodSquad.bolAims:
+		_words("%d m" % roundi(nodSquad.vc3Aim.distance_to(nodPlayer.nodWalker.global_position)), vc2At, 17, COL_GOOD)
+
+
 ## In the gunship: the keys, and how hot the gun is (_draw_heat) or how much the gunship can still take. Outside: how to call it, or get in.
 func _draw_ride() -> void:
 	var nodRide: GunshipRide = nodMission.nodRide
@@ -343,6 +353,8 @@ func _draw_team() -> void:
 	if nodDream.resSettings.bolOn:
 		_draw_jump(nodDream, Vector2(FLT_MARGIN + 14.0, fltY - 121.0))
 	var strOrder: String = ARR_ORDERS[nodSquad.enmOrder]
+	if nodSquad.enmOrder == Squad.Order.MOVE and nodSquad.bolThere:
+		strOrder = "There, waiting for you"
 	if nodSquad.enmOrder == Squad.Order.COVER:
 		strOrder = nodSquad.objPairs.text(nodPlayer.nodWalker.global_position)
 		if strOrder != strPairs:
@@ -363,20 +375,20 @@ func _draw_jump(nodDream: DreamWalk, vc2At: Vector2) -> void:
 	draw_string(resFont, vc2At, "%s  %s" % [GameSettings.prompt_text("drow_dream"), strTo], HORIZONTAL_ALIGNMENT_LEFT, -1.0, 13, DreamWalk.COL_DREAM.lightened(0.35) if intTo != -2 else Ui.COL_SOFT)
 
 
-## The three order keys: the one in use is lit and says which of its two orders is on, the others what pressing them gives.
+## The orders' key: what a tap gives, and what press and hold; the one that is on is lit.
 func _draw_keys(vc2At: Vector2) -> void:
-	var intKey: int = 0
-	for strAction: String in Squad.DIC_KEYS:
-		var arrTwo: Array = Squad.DIC_KEYS[strAction]
-		var bolOn: bool = nodSquad.enmOrder in arrTwo
-		var enmShown: Squad.Order = nodSquad.enmOrder if bolOn else arrTwo[0]
-		var vc2Key: Vector2 = vc2At + Vector2(float(intKey) * 63.0, 0.0)
-		var strKey: String = "%d %s" % [intKey + 1, ARR_ON_KEYS[enmShown]]
-		if bolOn:
-			var fltWide: float = resFont.get_string_size(strKey, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12).x
-			draw_rect(Rect2(vc2Key + Vector2(-4.0, -12.0), Vector2(fltWide + 8.0, 17.0)), Color(COL_WAY, 0.22))
-		draw_string(resFont, vc2Key, strKey, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12, COL_WAY if bolOn else Ui.COL_SOFT)
-		intKey += 1
+	var objList: DialList = nodSquad.nodDial.objList
+	var fltX: float = vc2At.x
+	for intI: int in range(2):
+		var objChoice: DialList.Choice = objList.arrChoices[intI]
+		var strText: String = "%s  %s" % [_first_key(objList.strAction) if intI == 0 else "hold", objChoice.strName]
+		draw_string(resFont, Vector2(fltX, vc2At.y), strText, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12, COL_WAY if objChoice.intWhich == nodSquad.enmOrder else Ui.COL_SOFT)
+		fltX += resFont.get_string_size(strText, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12).x + 16.0
+
+
+## Without the pad's: there is no room for it here.
+static func _first_key(strAction: String) -> String:
+	return GameSettings.prompt_text(strAction).get_slice(",", 0)
 
 
 func _bar(vc2At: Vector2, fltHigh: float, nodBody: HitBody, colBar: Color, fltLong: float = FLT_BAR) -> void:

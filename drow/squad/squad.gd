@@ -2,26 +2,20 @@ class_name Squad
 extends Node3D
 ## Your team: three team mates, their orders, and what they do between fights. Following, they keep a loose wedge behind you, stand looking outwards
 ## when you stop, and are fetched when they can't keep up: to a spot behind your back, where you don't see them arrive. They get each other up, and
-## you. How each one fights is TeamMate's and Fighter's. Each order key has two orders: the second comes with pressing it again.
+## you. How each one fights is TeamMate's and Fighter's. The orders are on a dial on one key (KeyDial).
 
 signal ordered(enmNew: Order)
 
 ## FOLLOW: all with you. COVER: with you by twos, taking turns (SquadPairs). CLOSE: right behind you. HOLD: at a spot you point at, and round it.
 ## ATTACK: goes for whoever is on this floor, then goes on as before. FALL_BACK: leaves the fight for a spot behind you, shooting on the way, and
-## keeps behind you.
-enum Order { FOLLOW, COVER, CLOSE, HOLD, ATTACK, FALL_BACK }
-
-## What each order key gives, first and when pressed again.
-const DIC_KEYS: Dictionary[String, Array] = {
-	"drow_follow": [Order.FOLLOW, Order.COVER],
-	"drow_close": [Order.CLOSE, Order.HOLD],
-	"drow_attack": [Order.ATTACK, Order.FALL_BACK],
-}
+## keeps behind you. MOVE: to a spot you point at, leaving a fight for it; they keep it until you come there, then go on as before.
+enum Order { FOLLOW, COVER, CLOSE, HOLD, ATTACK, FALL_BACK, MOVE }
 
 ## The hand signal for each: you give it, if your hand is free, and one of them passes it on this much later, seconds.
 const DIC_SIGNS: Dictionary[Order, PersonAnimator.Sign] = {
 	Order.FOLLOW: PersonAnimator.Sign.FOLLOW, Order.COVER: PersonAnimator.Sign.COVER, Order.CLOSE: PersonAnimator.Sign.CLOSE,
 	Order.HOLD: PersonAnimator.Sign.HOLD, Order.ATTACK: PersonAnimator.Sign.ATTACK, Order.FALL_BACK: PersonAnimator.Sign.FALL_BACK,
+	Order.MOVE: PersonAnimator.Sign.MOVE,
 }
 const FLT_ANSWERS: float = 0.6
 
@@ -64,8 +58,18 @@ const FLT_PULLED_BACK: float = 2.5
 const ARR_BACK: Array[float] = [8.0, 6.0, 4.0, 2.5]
 const FLT_BACK_AGAIN: float = 3.0
 const FLT_FLOOR: float = 2.5
+## Sent to a spot, they run on past a fight while further from it than the first, until as near as the second; and it is done once you are this near, metres.
+const FLT_PULL_MOVE: float = 6.0
+const FLT_PULLED_MOVE: float = 2.6
+const FLT_MOVE_DONE: float = 3.5
+## The ring where you point is looked for anew this often, seconds; its size, and as the mark of an order, metres.
+const FLT_AIM_EVERY: float = 0.05
+const FLT_RING: float = 1.7
+const FLT_RING_MARK: float = 0.5
+const COL_RING: Color = Color(0.3, 1.6, 1.9)
+const COL_RING_BAD: Color = Color(1.9, 0.25, 0.2)
 ## How far they look for cover from where they are to be, for each order.
-const ARR_ROAM: Array[float] = [6.5, 6.5, 3.5, 6.0, 10.0, 4.0]
+const ARR_ROAM: Array[float] = [6.5, 6.5, 3.5, 6.0, 10.0, 4.0, 4.0]
 ## The same for the one going round the side and for the second pair, from their own spots.
 const FLT_ROAM_APART: float = 5.0
 ## Nobody has been seen for this long: they hold their fire again until somebody opens it, seconds.
@@ -111,6 +115,8 @@ var enmOrder: Order = Order.COVER
 var enmBefore: Order = Order.COVER
 ## Where HOLD and ATTACK were pointed.
 var vc3Point: Vector3 = Vector3.ZERO
+## Sent to a spot, all of them who can walk have got there.
+var bolThere: bool = false
 ## Where FALL_BACK is to, and where you were when that was chosen.
 var vc3Back: Vector3 = Vector3.ZERO
 var vc3BackBy: Vector3 = Vector3.INF
@@ -121,6 +127,15 @@ var bolSneaks: bool = false
 ## The lift they are to get into, or null (TowerMission).
 var nodBoards: TowerLift
 var nodMarker: MeshInstance3D
+var mshRing: TorusMesh = TorusMesh.new()
+var matRing: StandardMaterial3D = StandardMaterial3D.new()
+## The key with the orders. While you point with it: where (INF: they can't get there), and how long until that is looked at again.
+var nodDial: KeyDial = KeyDial.new()
+var vc3Aim: Vector3 = Vector3.INF
+var bolAims: bool = false
+var fltAimWait: float = 0.0
+## You sent them where they can't go: shown for this long, seconds.
+var fltNoWay: float = 0.0
 var objPairs: SquadPairs = SquadPairs.new(self)
 ## You, going from one body to another.
 var nodDream: DreamWalk = DreamWalk.new()
@@ -136,6 +151,10 @@ func setup(nodNewPlayer: DrowPlayer, nodNewNav: NavTiles, nodNewFight: Fight, no
 		if nodBy != null:
 			bolLoose = true)
 	_make_marker()
+	nodDial.name = "OrdersDial"
+	nodDial.setup(orders_list(), is_ready)
+	nodDial.chosen.connect(func(objChoice: DialList.Choice) -> void: give(objChoice.intWhich as Order))
+	add_child(nodDial)
 	nodDream.setup(self)
 	add_child(nodDream)
 
@@ -171,6 +190,7 @@ func recall() -> void:
 ## vc3At: the spot it is about, for HOLD and ATTACK.
 func order(enmNew: Order, vc3At: Vector3 = Vector3.INF) -> void:
 	enmOrder = enmNew
+	bolThere = false
 	if enmOrder in [Order.FOLLOW, Order.COVER, Order.CLOSE]:
 		enmBefore = enmOrder
 	nodFlanker = null
@@ -181,29 +201,107 @@ func order(enmNew: Order, vc3At: Vector3 = Vector3.INF) -> void:
 		bolLoose = true
 	if enmOrder == Order.FALL_BACK:
 		_pick_back(nodPlayer.nodWalker.global_position)
-	nodMarker.visible = enmOrder == Order.HOLD
-	nodMarker.global_position = vc3Point + Vector3.UP * 0.06
+	_mark_order()
 	for nodMate: TeamMate in arrMates:
 		nodMate.vc3PlacedBy = Vector3.INF
 		nodMate.fltStay = 0.0
-		if enmOrder in [Order.CLOSE, Order.FALL_BACK]:
+		if enmOrder in [Order.CLOSE, Order.FALL_BACK, Order.MOVE]:
 			nodMate.drop_cover()
 			nodMate.bolPulled = true
 		nodMate.alarm()
 	ordered.emit(enmOrder)
 
 
+## What is on the key, as the game comes: a tap, press and hold, and then scrolling.
+static func orders_list() -> DialList:
+	var arrAll: Array[DialList.Choice] = [
+		DialList.Choice.new(Order.FOLLOW, "follow", "Follow me", "All of them with you."),
+		DialList.Choice.new(Order.MOVE, "move", "Move there", "To the spot you look at, past a fight. They keep it until you come.", true),
+		DialList.Choice.new(Order.COVER, "cover", "Cover", "By twos: two cover while you move up with the other."),
+		DialList.Choice.new(Order.CLOSE, "close", "Stick close", "Right behind you."),
+		DialList.Choice.new(Order.HOLD, "hold", "Hold", "They stay round the spot you look at until you say otherwise.", true),
+		DialList.Choice.new(Order.ATTACK, "attack", "Attack", "They go for whoever is there, where you look.", true),
+		DialList.Choice.new(Order.FALL_BACK, "fall_back", "Fall back", "Out of the fight, to behind you."),
+	]
+	return DialList.shared("orders", "Orders", "drow_orders", arrAll)
+
+
+## An order from you: with the spot you look at, if it is about one, and a hand signal.
+func give(enmNew: Order) -> void:
+	var vc3At: Vector3 = Vector3.INF
+	if enmNew == Order.MOVE:
+		vc3At = find_point()
+		if vc3At == Vector3.INF:
+			fltNoWay = 1.5
+			return
+	elif enmNew in [Order.HOLD, Order.ATTACK]:
+		vc3At = pointed_at()
+	order(enmNew, vc3At)
+	if nodPlayer.nodRifle != null:
+		nodPlayer.nodRifle.signal_with(DIC_SIGNS[enmNew])
+	answer(enmNew)
+
+
 ## The spot you look at, or where you stand if that is nowhere to walk to.
 func pointed_at() -> Vector3:
+	var vc3On: Vector3 = find_point()
+	return vc3On if vc3On != Vector3.INF else nodPlayer.nodWalker.global_position
+
+
+## The spot you look at, or INF if that is nowhere to walk to.
+func find_point() -> Vector3:
 	var vc3You: Vector3 = nodPlayer.nodWalker.global_position
-	var vc3From: Vector3 = nodPlayer.nodCamera.global_position
-	var vc3To: Vector3 = vc3From - nodPlayer.nodCamera.global_basis.z * 60.0
-	var dicHit: Dictionary = get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(vc3From, vc3To, 1))
+	var dicHit: Dictionary = _look_at()
 	if not dicHit.is_empty():
 		var vc3On: Vector3 = nodNav.nearest((dicHit["position"] as Vector3) + (dicHit["normal"] as Vector3) * 0.4)
 		if nodNav.walk(vc3You, vc3On, 90.0) < INF:
 			return vc3On
-	return vc3You
+	return Vector3.INF
+
+
+## What you look at, within 60 m.
+func _look_at() -> Dictionary:
+	var vc3From: Vector3 = nodPlayer.nodCamera.global_position
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(vc3From, vc3From - nodPlayer.nodCamera.global_basis.z * 60.0, 1))
+
+
+## While you point: the ring where they would go, red where they can't.
+func _process(fltDelta: float) -> void:
+	var fltReal: float = fltDelta / maxf(Engine.time_scale, 0.01)
+	fltNoWay = maxf(fltNoWay - fltReal, 0.0)
+	if not nodDial.is_pointing():
+		if bolAims:
+			bolAims = false
+			_mark_order()
+		return
+	fltAimWait -= fltReal
+	if bolAims and fltAimWait > 0.0:
+		return
+	bolAims = true
+	fltAimWait = FLT_AIM_EVERY
+	vc3Aim = find_point()
+	if vc3Aim != Vector3.INF:
+		_ring(vc3Aim, FLT_RING, COL_RING)
+		return
+	var dicHit: Dictionary = _look_at()
+	nodMarker.visible = not dicHit.is_empty()
+	if nodMarker.visible:
+		_ring(dicHit["position"] as Vector3, FLT_RING, COL_RING_BAD)
+
+
+## The mark of the order that is on, if it has one.
+func _mark_order() -> void:
+	_ring(vc3Point, FLT_RING if enmOrder == Order.MOVE else FLT_RING_MARK, COL_RING)
+	nodMarker.visible = enmOrder in [Order.HOLD, Order.MOVE]
+
+
+func _ring(vc3At: Vector3, fltBig: float, colRing: Color) -> void:
+	nodMarker.visible = true
+	nodMarker.global_position = vc3At + Vector3.UP * 0.06
+	matRing.albedo_color = colRing
+	if mshRing.outer_radius != fltBig: # Setting it makes the mesh anew.
+		mshRing.inner_radius = fltBig - 0.08
+		mshRing.outer_radius = fltBig
 
 
 ## Whether they keep low now, because you do.
@@ -214,19 +312,6 @@ func is_sneaking() -> bool:
 ## Whether you can give orders now.
 func is_ready() -> bool:
 	return bolOut and not bolSeated and nodPlayer.can_shoot()
-
-
-func _unhandled_input(evInput: InputEvent) -> void:
-	if get_tree().paused or not is_ready():
-		return
-	for strAction: String in DIC_KEYS:
-		if evInput.is_action_pressed(strAction):
-			var enmNew: Order = DIC_KEYS[strAction][1 if enmOrder == DIC_KEYS[strAction][0] else 0]
-			order(enmNew, pointed_at() if enmNew in [Order.HOLD, Order.ATTACK] else Vector3.INF)
-			if nodPlayer.nodRifle != null:
-				nodPlayer.nodRifle.signal_with(DIC_SIGNS[enmNew])
-			answer(enmNew)
-			return
 
 
 ## One of them passes your order on with a hand signal: whoever you see best, rather one who isn't shooting.
@@ -250,13 +335,13 @@ func answer(enmNew: Order) -> TeamMate:
 
 ## Whether the order keeps them with you, wherever you go.
 func is_with_you() -> bool:
-	return enmOrder != Order.HOLD and enmOrder != Order.ATTACK
+	return not (enmOrder in [Order.HOLD, Order.ATTACK, Order.MOVE])
 
 
 ## Where a mate looks for cover, and how far round it.
 func round_for(nodMate: TeamMate) -> Vector3:
 	match enmOrder:
-		Order.HOLD:
+		Order.HOLD, Order.MOVE:
 			return vc3Point
 		Order.ATTACK:
 			return nodMate.global_position.lerp(nodFight.last_seen(HitBody.Party.TEAM, nodMate.nodFoe), 0.4) if nodMate.nodFoe != null else nodMate.global_position
@@ -287,8 +372,8 @@ func roam_for(nodMate: TeamMate) -> float:
 func place_for(nodMate: TeamMate) -> Vector3:
 	var intI: int = arrMates.find(nodMate)
 	match enmOrder:
-		Order.HOLD, Order.FALL_BACK:
-			var vc3Middle: Vector3 = vc3Point if enmOrder == Order.HOLD else vc3Back
+		Order.HOLD, Order.FALL_BACK, Order.MOVE:
+			var vc3Middle: Vector3 = vc3Back if enmOrder == Order.FALL_BACK else vc3Point
 			var vc3Want: Vector3 = vc3Middle + Vector3(1.6, 0.0, 0.0).rotated(Vector3.UP, TAU * float(intI) / float(INT_MATES))
 			var vc3On: Vector3 = nodNav.nearest(vc3Want)
 			return vc3On if vc3On.distance_to(vc3Want) < 1.0 else vc3Middle
@@ -356,6 +441,10 @@ func _physics_process(fltDelta: float) -> void:
 		objPairs.tick(vc3You, FLT_EVERY)
 	if enmOrder == Order.ATTACK and _next_foe(arrMates[intNext].global_position) == null and arrMates[intNext].global_position.distance_to(vc3Point) < 4.0:
 		order(enmBefore)
+	if enmOrder == Order.MOVE:
+		bolThere = bolThere or arrMates.all(func(nodMate: TeamMate) -> bool: return nodMate.nodBody.bolDown or not nodMate.bolPulled)
+		if bolThere and vc3You.distance_to(vc3Point) < FLT_MOVE_DONE:
+			order(enmBefore)
 	intNext = (intNext + 1) % arrMates.size()
 	_think(arrMates[intNext], vc3You)
 
@@ -384,6 +473,8 @@ func _think(nodMate: TeamMate, vc3You: Vector3) -> void:
 	var bolAway: bool = absf(vc3Off.y) > FLT_FLOOR
 	var fltFar: float = nodMate.global_position.distance_to(vc3Back) if enmOrder == Order.FALL_BACK else vc3Off.length()
 	nodMate.bolPulled = is_with_you() and nodMate != nodFlanker and (bolAway or fltFar > _pull(nodMate.bolPulled))
+	if enmOrder == Order.MOVE:
+		nodMate.bolPulled = nodMate.global_position.distance_to(vc3Point) > (FLT_PULLED_MOVE if nodMate.bolPulled else FLT_PULL_MOVE)
 	var bolSecond: bool = objPairs.is_second(nodMate)
 	if bolSecond: # They have their own distance to keep, and leave a fight only to come up.
 		nodMate.bolPulled = objPairs.is_coming(nodMate)
@@ -641,13 +732,9 @@ func _fetch(intI: int, vc3You: Vector3) -> void:
 
 
 func _make_marker() -> void:
-	var mshRing: TorusMesh = TorusMesh.new()
-	mshRing.inner_radius = 0.42
-	mshRing.outer_radius = 0.5
-	var matGlow: StandardMaterial3D = StandardMaterial3D.new()
-	matGlow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	matGlow.albedo_color = Color(0.3, 1.6, 1.9)
-	mshRing.material = matGlow
+	matRing.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	matRing.albedo_color = COL_RING
+	mshRing.material = matRing
 	nodMarker = MeshInstance3D.new()
 	nodMarker.mesh = mshRing
 	nodMarker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

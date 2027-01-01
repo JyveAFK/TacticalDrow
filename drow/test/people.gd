@@ -9,7 +9,7 @@ extends Node3D
 
 ## What each one does: its name, and the seconds it is shown for.
 const ARR_DOES: Array[String] = ["stand", "ready", "aim", "walk", "run", "back", "left", "right", "turn", "crouch", "creep", "fire", "reload", "hurt", "fall", "lie and get up", "help", "sit",
-	"FOLLOW", "COVER", "CLOSE", "HOLD", "ATTACK", "FALL_BACK", "change signals"]
+	"FOLLOW", "COVER", "CLOSE", "HOLD", "ATTACK", "FALL_BACK", "MOVE", "change signals"]
 const FLT_APART: float = 1.7
 const FLT_ROUND: float = 6.0
 ## The most a hand may be off the rifle, a planted foot slide and a joint move in 1/60 s, metres.
@@ -274,7 +274,7 @@ func _check_own() -> void:
 		if intI >= 180 and intI % 120 == 60:
 			nodArms.signal_with(mini(floori(fltAt / 2.0), PersonAnimator.Sign.size() - 1) as PersonAnimator.Sign)
 		if intI > 60 * 16 and intI % 35 == 0: # Each before the last is over.
-			nodArms.signal_with((1 + intI % 6) as PersonAnimator.Sign)
+			nodArms.signal_with((1 + intI % (PersonAnimator.Sign.size() - 1)) as PersonAnimator.Sign)
 		nodArms.hold(trnRifle, fltReload if fltReload >= 0.0 and fltReload < 1.0 else -1.0, 1.0 / 60.0)
 		var arrNow: Array[Vector3] = [nodArms.objBones.at(HumanBones.Bone.L_HAND), nodArms.objBones.at(HumanBones.Bone.R_HAND), nodArms.objBones.at(HumanBones.Bone.L_FOREARM), nodArms.objBones.at(HumanBones.Bone.R_FOREARM)]
 		_worst("hand of your own, right", "own arms", arrNow[1].distance_to(trnRifle * PersonAnimator.VC3_GRIP), FLT_HAND_OFF)
