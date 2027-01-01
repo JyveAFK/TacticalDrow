@@ -31,6 +31,8 @@ const FLT_AIMS: float = 1.5
 const INT_NOTICES: int = 18
 ## Told to dreamwalk (dream), it presses the key every so many ticks.
 const INT_DREAMS_EVERY: int = 300
+## The team has this long to get into the lift, ticks.
+const INT_LIFT_PATIENCE: int = 60 * 30
 
 
 ## Hears every error, also those from other threads.
@@ -48,7 +50,7 @@ class Ears:
 		var strHeard: String = "%s (%s:%d)" % [strWhy if strWhy != "" else strCode, strFile, intLine]
 		mtxHeard.lock()
 		dicHeard[strHeard] = int(dicHeard.get(strHeard, 0)) + 1
-		bolBroken = bolBroken or strFile.ends_with("check_mission.gd") or strFile.ends_with("check_quiet.gd") or strFile.ends_with("check_wide.gd") or strFile.ends_with("check_raid.gd")
+		bolBroken = bolBroken or strFile.ends_with("check_mission.gd") or strFile.ends_with("check_quiet.gd") or strFile.ends_with("check_wide.gd") or strFile.ends_with("check_raid.gd") or strFile.ends_with("check_lift.gd")
 		mtxHeard.unlock()
 
 
@@ -87,6 +89,8 @@ var intWay: int = 0
 var fltNearest: float = INF
 var vc3Goes: Vector3 = Vector3.INF
 var fltStuck: float = 0.0
+## How long it has been in a lift, ticks.
+var intInLift: int = 0
 
 
 func _ready() -> void:
@@ -617,6 +621,8 @@ func _play_tick(nodMission: TowerMission) -> void:
 		return
 	for strKey: String in ["drow_fire", "drow_aim"]:
 		Input.action_release(strKey)
+	if _use_lift(nodMission):
+		return
 	var vc3To: Vector3 = _wants(nodMission)
 	var vc3Here: Vector3 = nodPlayer.nodWalker.global_position
 	if nodMission.is_at_goal() and (bolWide or bolRaid or nodMission.left_on(nodMission.intHere) == 0) and vc3Here.distance_to(vc3To) < 1.2:
@@ -626,6 +632,38 @@ func _play_tick(nodMission: TowerMission) -> void:
 		return
 	Input.action_release("move_use")
 	_walk(nodPlayer, vc3To, nodMission.enmStage == TowerMission.Stage.LIFT)
+
+
+## In a lift: holds its button, once, and waits for the team; after a while it goes without them. False: in none.
+func _use_lift(nodMission: TowerMission) -> bool:
+	var nodLift: TowerLift = nodMission.lift_here()
+	if nodLift == null or not nodLift.bolYouIn:
+		intInLift = 0
+		return false
+	_let_go_of_walking_but_use()
+	intInLift += 1
+	fltStuck = 0.0
+	look_at(nodLift.objFrom.nodButton.global_position)
+	if nodLift.enmPhase == TowerLift.Phase.OPEN or intInLift > INT_LIFT_PATIENCE:
+		if intInLift == INT_LIFT_PATIENCE + 1:
+			_wrong("The team didn't get into the lift: %s" % nodMission.lift_text())
+		if nodMission.nodButton != null:
+			Input.action_press("move_use")
+	else:
+		Input.action_release("move_use")
+	return true
+
+
+func look_at(vc3At: Vector3) -> void:
+	var nodPlayer: DrowPlayer = nodWorld.nodPlayer
+	var vc3Way: Vector3 = vc3At - nodPlayer.nodBody.eye()
+	nodPlayer.fltCamYaw = atan2(-vc3Way.x, -vc3Way.z)
+	nodPlayer.fltCamPitch = atan2(vc3Way.y, Vector2(vc3Way.x, vc3Way.z).length())
+
+
+func _let_go_of_walking_but_use() -> void:
+	for strKey: String in ["move_forward", "move_left", "move_right"]:
+		Input.action_release(strKey)
 
 
 ## Turns to whoever it sees first and fires in bursts. False: nobody.

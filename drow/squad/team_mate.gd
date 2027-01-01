@@ -23,6 +23,8 @@ var vc3PlacedBy: Vector3 = Vector3.INF
 var bolPulled: bool = false
 ## Whom it is getting up, or null.
 var nodHelps: HitBody
+## The lift went without it: it is on its way, and turns up behind you (Squad).
+var bolLeftBehind: bool = false
 ## It goes down on a knee where it covers from (SquadPairs).
 var bolKneels: bool = false
 

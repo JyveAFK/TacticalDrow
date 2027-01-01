@@ -90,12 +90,17 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   Run in Godot 4.8 in the cloud: whole raids won by the scripted player in five buildings, 5 to 6 minutes each; cards, bars, finds and floors coming back each by themselves; 40 raids checked for
   walkability; a place found in 12 cities out of 12, where 3 had none before. A floor takes 40 to 150 ms on another thread, and under 2 ms of any one frame. Looked at in pictures: 830 to 1250 draw calls.
   Not tested: whether it feels like exploring, how hard it is, the frame rate on a real machine, a gamepad.
+- **Lifts wait for the team, and go from a button** (2027-01-01): once you are in a lift your team walks in after you; nobody is put there any more. It goes when you hold E at the button beside
+  its doors, and waits, doors open, until all who can walk are in. Hold it again and it goes without them: whoever is left behind turns up behind you a few seconds later, on their feet again if they were down,
+  and until then there is no dreamwalking. Held, the button also calls in those who fight or were told to hold. A ring round the crosshair shows how long you have held E, at the computer and the cameras' switch too.
+  The button is a part of its own (`use/hold_button.gd`) for blast doors and lifts you have to call and wait for; nothing in the game uses that waiting yet.
+  Run in Godot 4.8 in the cloud: the raid and the wide building played through, and a part of its own in the check. Not tested: how it feels to a person, a gamepad, how the button sounds.
 - Next, after Jyve has tried the raid: a second building and a skybridge; then landing at the car park, and basements; then sites of up to four buildings that remember what you did.
 - Next: 5 more kinds of mission and the way in and out made richer, 6 a city that reacts, 7 breadth.
 - **The city's texture sheet** (2026-12-31): BubbleCity's update with one sheet for all buildings, and the same sheet on the Tower's floors, the lift and the gunship.
   Run in Godot 4.8 in the cloud with a made-up sheet: pictures with and without it, a whole mission both ways. Not tested: your real sheet, the real frame rate, how much longer loading takes.
 
-Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run, Space jump, C crouch (Ctrl while held), E the computer, the cameras' switch, a guard from behind, or a manhole,
+Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run, Space jump, C crouch (Ctrl while held), E (held) a lift's button, the computer, the cameras' switch; E a guard from behind, or a manhole,
 Q dreamwalk (into who you look at, or who is best; and home), 4 5 6 into this one,
 M the raid's map, H call the gunship or send it off, T subway train, Esc menu, F3 frame rate, F4 where bots can walk, F fly over the city and back.
 The team, press again for the second: 1 follow / cover (by twos; how they start), 2 stick close / hold where you look, 3 attack where you look / fall back behind you.
@@ -154,13 +159,15 @@ others: a whole character too, of whom only the arms are shown. Without a model,
   `mission/gunship_ride.gd` (`GunshipRide`): the gunship in the mission: ways and circles with nothing in them, the seats and your view from them, when it
   lands, waits, comes and goes. `gunship/door_gun.tres`: what the door gun's bullets do.
 - `tower/tower_plan.gd` (`TowerPlan`): what each floor is made of, from a number; plain boxes. `tower/tower.gd` (`Tower`): those boxes built, lit, solid and
-  walkable. `tower/tower_lift.gd` (`TowerLift`). BubbleCity's buildings are empty shells, so the floors are ours.
+  walkable. `tower/tower_lift.gd` (`TowerLift`): a lift, its button and who it waits for; the team gets in with `Squad._board()`. BubbleCity's buildings are empty shells, so the floors are ours.
 - `tower/tower_rooms.gd` (`TowerRooms`): **the hand-made rooms**, drawn in letters, one letter a square metre. To add one, copy one and change its letters (what each means is at the
   top of the file), then run `check_rooms.gd`. `tower/wide_plan.gd` (`WidePlan`, a `TowerPlan`): the wide building from them: which floors, which rooms, corridors, doors, ways down.
   `tower/wide_map.gd` (`WideMap`): its walkable map, floor by floor. `tower/tower_doors.gd` (`TowerDoors`): the sliding doors.
 - `tower/dungeon_plan.gd` (`DungeonPlan`, a `WidePlan`): **the raid's building**, all of it from a number: what is sealed, blocked and locked, where the card lies, and that all of it can be
   reached. How often each happens is at its top. It knows nothing of where it stands, so more buildings can join it later.
   `tower/tower_floors.gd` (`TowerFloors`, `Tower.nodFloors`): makes its floors as you come near, and takes them away behind you.
+- `use/hold_button.gd` (`HoldButton`): **a button you hold E for**. Put one on a wall (front is +z), set `strWhat`, and listen to `pressed`; with `fltTakes` seconds of waiting, listen to `finished`.
+  The mission works whichever you look at (`TowerMission._use_buttons()`); the screen shows it by itself.
 - `raid/raid_explore.gd` (`RaidExplore`, `TowerMission.nodExplore`): key cards, bars, what lies about, what to look for next. `raid/raid_known.gd` (`RaidKnown`): what you know of the building, and
   the briefing's words; what the team's hackers or seers find out goes in with `tell()`. `raid/raid_map.gd` (`RaidMap`): draws it, a floor or the building from the side.
   `raid/briefing.gd` (`Briefing`): the briefing on the title. `raid/raid_overlay.gd` (`RaidOverlay`): the map in the mission.
@@ -203,7 +210,7 @@ others: a whole character too, of whom only the arms are shown. Without a model,
   The model is a placeholder. The script is the same file as in JyveAFK/VehicleControllers: make any fix in both.
 - `test/range.tscn` (+ `range.gd`, `range_player.gd`): the test range. Open it and press F6; it loads at once, without the city.
 - `test/check_mission.tscn` (+ `check_mission.gd`): plays a whole mission by itself; see "Checking a change". `test/check_quiet.gd` (`CheckQuiet`): its part for the quiet way in.
-  `test/check_wide.gd` (`CheckWide`): the wide building. `test/check_raid.gd` (`CheckRaid`): the raid.
+  `test/check_wide.gd` (`CheckWide`): the wide building. `test/check_raid.gd` (`CheckRaid`): the raid. `test/check_lift.gd` (`CheckLift`): the lift and its button, for both.
 - `test/people.tscn` (+ `people.gd`): all the people do, side by side, and its check (your own arms too).
 - `looks/sheet_parts.gd` (`SheetParts`, + `sheet_parts.gdshader`): paints the Tower, the lift and the gunship from the city's texture sheet, with one material that shows the
   buildings' own pictures. `looks/sheet_looks.gd` (`SheetLooks`), `sheet_looks.tres`: **which area goes where**.

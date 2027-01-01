@@ -99,9 +99,9 @@ func push() -> float:
 
 # ---------------------------------------------------------------- where to
 
-## Whether you can leave the body you are in: out in the world with the team, in no seat. Also when it is down.
+## Whether you can leave the body you are in: out in the world with the team (all of it: nobody left behind by a lift), in no seat. Also when it is down.
 func is_ready() -> bool:
-	return resSettings.bolOn and not bolBarred and nodSquad.bolOut and not nodSquad.bolSeated and nodPlayer.is_afoot()
+	return resSettings.bolOn and not bolBarred and not nodSquad.is_any_behind() and nodSquad.bolOut and not nodSquad.bolSeated and nodPlayer.is_afoot()
 
 
 func can_enter(intI: int) -> bool:

@@ -102,6 +102,14 @@ func go_to(vc3Place: Vector3) -> void:
 	bolHasGoal = true
 
 
+## The same, and it sets out even if it is nearly there already.
+func go_right_to(vc3Place: Vector3) -> void:
+	go_to(vc3Place)
+	if not bolGoing:
+		bolGoing = true
+		fltWayAge = INF
+
+
 func _physics_process(fltDelta: float) -> void:
 	if not nodNav.has_tile(global_position):
 		return # Nothing known about the ground here: wait to be fetched, rather than fall.

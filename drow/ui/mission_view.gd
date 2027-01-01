@@ -14,6 +14,8 @@ const COL_HOT: Color = Color(1.0, 0.45, 0.1)
 ## The door gun's heat, under the crosshair: how far under the middle, and how big.
 const FLT_HEAT_UNDER: float = 62.0
 const VC2_HEAT: Vector2 = Vector2(170.0, 9.0)
+## The ring that fills while you hold the use key: how far from the middle.
+const FLT_RING: float = 34.0
 ## A hit shows for this long, seconds.
 const FLT_HIT: float = 1.4
 ## For each of Squad.Order: what the team does, and the name on its key. The order to cover says what the pairs do.
@@ -92,6 +94,7 @@ func _draw() -> void:
 	if nodMission.nodQuiet != null and nodMission.enmStage in [TowerMission.Stage.DOWN, TowerMission.Stage.LIFT]:
 		_draw_quiet(nodMission.nodQuiet)
 	_draw_way()
+	_draw_coming()
 	if nodMission.nodExplore != null:
 		_draw_explore(nodMission.nodExplore)
 	_draw_busy()
@@ -199,28 +202,58 @@ func _draw_busy() -> void:
 	var strText: String = ""
 	var fltShare: float = nodMission.fltDone
 	var nodBody: HitBody = nodPlayer.nodBody
+	var bolRing: bool = false
 	if nodBody.bolDown:
 		fltShare = nodBody.fltHelped
 		strText = "You are down. Help is on its way (%d s)" % maxi(ceili(nodMission.resSettings.fltBleeds - nodMission.fltDownFor), 0) if nodSquad.standing() > 0 else "You are down, and so is the team"
 	elif nodMission.enmStage == TowerMission.Stage.DOWN and nodMission.is_at_goal():
 		strText = "Hold %s: take the data" % GameSettings.prompt_text("move_use")
+		bolRing = true
 	elif nodMission.nodQuiet != null and nodMission.nodQuiet.in_reach() != null:
 		_words("%s  take them down quietly" % GameSettings.prompt_text("move_use"), Vector2(size.x * 0.5, size.y * 0.66), 20, COL_GOOD)
 		return
 	elif nodMission.nodQuiet != null and nodMission.nodQuiet.is_at_switch():
 		strText = "Hold %s: cameras off" % GameSettings.prompt_text("move_use")
 		fltShare = nodMission.nodQuiet.fltShut
+		bolRing = true
+	elif nodMission.nodButton != null:
+		strText = "Hold %s: %s" % [GameSettings.prompt_text("move_use"), nodMission.nodButton.strWhat]
+		fltShare = nodMission.nodButton.fltShare
+		bolRing = true
+		if nodMission.lift_here() != null and nodMission.lift_here().enmPhase == TowerLift.Phase.WAITING:
+			strText = "%s     Hold %s: go without them" % [nodMission.lift_text(), GameSettings.prompt_text("move_use")]
 	else:
 		for nodMate: TeamMate in nodSquad.arrMates:
 			if nodMate.nodBody.bolDown and nodMate.global_position.distance_to(nodPlayer.nodWalker.global_position) < Squad.FLT_HELP_NEAR:
 				strText = "Getting %s up" % nodSquad.nodDream.name_of(nodMate)
 				fltShare = nodMate.nodBody.fltHelped
-	if strText == "":
-		return
 	var vc2At: Vector2 = Vector2(size.x * 0.5, size.y * 0.66)
+	if strText == "":
+		if nodMission.lift_text() != "":
+			_words(nodMission.lift_text(), vc2At, 20, Ui.COL_SOFT)
+		return
 	_words(strText, vc2At, 20, Ui.COL_TEXT)
+	if bolRing:
+		_draw_ring(fltShare)
+		return
 	draw_rect(Rect2(vc2At.x - 130.0, vc2At.y + 22.0, 260.0, 8.0), COL_BACK)
 	draw_rect(Rect2(vc2At.x - 130.0, vc2At.y + 22.0, 260.0 * clampf(fltShare, 0.0, 1.0), 8.0), COL_GOOD)
+
+
+## Round the crosshair: how long you have held the key. Full, it is done.
+func _draw_ring(fltShare: float) -> void:
+	if fltShare <= 0.0:
+		return
+	draw_arc(size * 0.5, FLT_RING, 0.0, TAU, 48, COL_BACK, 9.0, true)
+	draw_arc(size * 0.5, FLT_RING, -PI * 0.5, -PI * 0.5 + TAU * clampf(fltShare, 0.0, 1.0), 48, COL_GOOD, 6.0, true)
+
+
+## What a button has set going, and how long until it is there.
+func _draw_coming() -> void:
+	for nodOne: Node in get_tree().get_nodes_in_group(HoldButton.STR_GROUP):
+		var nodButton: HoldButton = nodOne as HoldButton
+		if nodButton.fltLeft > 0.0:
+			_draw_mark(nodButton.global_position, COL_WAY, "%s in %d s" % [nodButton.strTakes, ceili(nodButton.fltLeft)])
 
 
 ## In the gunship: the keys, and how hot the gun is (_draw_heat) or how much the gunship can still take. Outside: how to call it, or get in.

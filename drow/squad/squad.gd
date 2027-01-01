@@ -49,6 +49,9 @@ const FLT_LOST_HIGH: float = 12.0
 const INT_LOST_STUCK: int = 5
 ## How long before the same one is fetched again, seconds.
 const FLT_FETCH_AGAIN: float = 3.0
+## Left behind by a lift, one turns up behind you after this long, seconds; and with this much health, if it was down.
+const FLT_CATCHES_UP: float = 5.0
+const FLT_CATCHES_UP_WITH: float = 0.5
 ## Following, they leave a fight to come along when you are this far off, or on another floor, metres; and are back in it when this near.
 const FLT_PULL: float = 11.0
 const FLT_PULLED: float = 5.0
@@ -115,6 +118,8 @@ var vc3BackBy: Vector3 = Vector3.INF
 var bolLoose: bool = false
 ## The quiet way in: they crouch when you do, until the shooting starts.
 var bolSneaks: bool = false
+## The lift they are to get into, or null (TowerMission).
+var nodBoards: TowerLift
 var nodMarker: MeshInstance3D
 var objPairs: SquadPairs = SquadPairs.new(self)
 ## You, going from one body to another.
@@ -157,6 +162,7 @@ func recall() -> void:
 	nodFlanker = null
 	bolLoose = false
 	bolSeated = false
+	nodBoards = null
 	order(Order.COVER)
 
 
@@ -355,6 +361,10 @@ func _physics_process(fltDelta: float) -> void:
 
 
 func _think(nodMate: TeamMate, vc3You: Vector3) -> void:
+	if nodMate.bolLeftBehind:
+		if arrFetched[intNext] <= 0.0:
+			_fetch(intNext, vc3You)
+		return
 	if nodMate.nodBody.bolDown:
 		nodMate.bolPulled = false
 		return
@@ -366,6 +376,9 @@ func _think(nodMate: TeamMate, vc3You: Vector3) -> void:
 		nodMate.bolCrouch = nodMate.global_position.distance_to(nodMate.nodHelps.global_position) < FLT_HELP_NEAR
 		nodMate.bolHurry = true
 		nodMate.go_to(nodNav.nearest(nodMate.nodHelps.global_position))
+		return
+	if nodBoards != null and (nodBoards.is_called() or (is_with_you() and not nodMate.is_fighting())):
+		_board(nodMate)
 		return
 	var vc3Off: Vector3 = nodMate.global_position - vc3You
 	var bolAway: bool = absf(vc3Off.y) > FLT_FLOOR
@@ -394,6 +407,33 @@ func _think(nodMate: TeamMate, vc3You: Vector3) -> void:
 		_fetch(intNext, vc3You)
 
 
+## Into the lift with you, and to a spot of its own there.
+func _board(nodMate: TeamMate) -> void:
+	var vc3Spot: Vector3 = nodBoards.spot_for(arrMates.find(nodMate))
+	nodMate.bolPulled = true
+	nodMate.bolHurry = true
+	nodMate.bolKneels = false
+	nodMate.drop_cover()
+	nodMate.fltFace = nodBoards.facing()
+	nodMate.vc3PlacedBy = Vector3.INF
+	if nodBoards.is_inside(nodMate.global_position):
+		nodMate.go_to(vc3Spot)
+	else:
+		nodMate.go_right_to(vc3Spot)
+
+
+## A lift went without this one: it comes after you, and turns up where you don't see it.
+func leave_behind(nodMate: TeamMate) -> void:
+	nodMate.bolLeftBehind = true
+	nodMate.forget_goal()
+	nodMate.nodHelps = null
+	arrFetched[arrMates.find(nodMate)] = FLT_CATCHES_UP
+
+
+func is_any_behind() -> bool:
+	return arrMates.any(func(nodMate: TeamMate) -> bool: return nodMate.bolLeftBehind)
+
+
 ## How far off one may be before it leaves a fight to come; and, once it is coming, before it is back in it.
 func _pull(bolComing: bool) -> float:
 	match enmOrder:
@@ -418,6 +458,8 @@ func _help(fltDelta: float) -> void:
 					nodMate.nodHelps = null
 					nodMate.vc3PlacedBy = Vector3.INF
 			continue
+		if nodBody.get_parent() is TeamMate and (nodBody.get_parent() as TeamMate).bolLeftBehind:
+			continue
 		for nodOther: HitBody in arrAll:
 			if not nodOther.bolDown and nodOther.global_position.distance_to(nodBody.global_position) < FLT_HELP_NEAR:
 				nodBody.help(fltDelta / FLT_HELP_SECONDS)
@@ -426,10 +468,15 @@ func _help(fltDelta: float) -> void:
 
 
 func _send_helper(nodBody: HitBody) -> void:
+	if nodBoards != null and nodBoards.is_leaving() and not nodBoards.is_inside(nodBody.global_position): # Too late to run back out.
+		for nodMate: TeamMate in arrMates:
+			if nodMate.nodHelps == nodBody:
+				nodMate.nodHelps = null
+		return
 	var nodBest: TeamMate = null
 	var fltBest: float = 40.0
 	for nodMate: TeamMate in arrMates:
-		if nodMate.nodBody.bolDown:
+		if nodMate.nodBody.bolDown or nodMate.bolLeftBehind:
 			nodMate.nodHelps = null
 			continue
 		if nodMate.nodHelps == nodBody:
@@ -583,6 +630,10 @@ func _fetch(intI: int, vc3You: Vector3) -> void:
 			if not _is_free(vc3On) or nodNav.walk(vc3On, vc3You, fltFar * 2.0 + 4.0) == INF:
 				continue
 			arrMates[intI].put_at(vc3On, nodPlayer.fltCamYaw)
+			if arrMates[intI].bolLeftBehind:
+				arrMates[intI].bolLeftBehind = false
+				if arrMates[intI].nodBody.bolDown:
+					arrMates[intI].nodBody.get_up(FLT_CATCHES_UP_WITH)
 			arrFetched[intI] = FLT_FETCH_AGAIN
 			intFetched += 1
 			return
