@@ -416,9 +416,11 @@ func _play() -> void:
 ## Another go: moved in the air, landed, all down, lost; and again, started over in the air.
 func _check_again() -> void:
 	await _seconds(2.0)
+	_expect(nodWorld.nodMission.nodVault.is_done() and nodWorld.nodCombat.marks() > 0, "The vault's screen says the data is taken, and there are bullet holes: %d" % nodWorld.nodCombat.marks())
 	await _fire_once()
 	if not _expect(await _wait_for(TowerMission.Stage.ARRIVING, 15.0), "Fire starts another go"):
 		return
+	_expect(nodWorld.nodMission.nodVault.enmLook == UseScreen.Look.READY and nodWorld.nodCombat.marks() == 0, "All is as at the start: the vault is ready, and no bullet holes are left")
 	await _seconds(4.0)
 	var nodTower: Tower = nodWorld.nodTower
 	var vc3Before: Vector3 = nodTower.to_local(nodWorld.nodMission.nodRide.nodShip.global_position)

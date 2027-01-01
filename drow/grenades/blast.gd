@@ -45,6 +45,16 @@ func go(vc3At: Vector3) -> void:
 	nodSound.play()
 
 
+## For another go: no smoke or sparks left of it.
+func clear() -> void:
+	fltSince = FLT_LIGHT_SECONDS
+	nodLight.visible = false
+	for nodBits: GPUParticles3D in arrBits:
+		nodBits.restart()
+		nodBits.emitting = false
+	nodSound.stop()
+
+
 func _process(fltDelta: float) -> void:
 	fltSince += fltDelta
 	nodLight.visible = fltSince < FLT_LIGHT_SECONDS

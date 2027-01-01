@@ -97,6 +97,8 @@ func _draw() -> void:
 	_draw_coming()
 	if nodMission.nodExplore != null:
 		_draw_explore(nodMission.nodExplore)
+	if nodMission.fltNote > 0.0:
+		_words(nodMission.strNote, Vector2(size.x * 0.5, 124.0), 20, COL_GOOD)
 	_draw_busy()
 	_draw_aim()
 	_draw_team()
@@ -175,7 +177,7 @@ func _draw_way() -> void:
 
 ## In the raid: what you just found, and which key has the map.
 func _draw_explore(nodExplore: RaidExplore) -> void:
-	if nodExplore.fltNote > 0.0:
+	if nodExplore.fltNote > 0.0 and nodMission.fltNote <= 0.0:
 		_words(nodExplore.strNote, Vector2(size.x * 0.5, 124.0), 20, COL_GOOD)
 	if nodMission.intHere > 0:
 		_words("%s  map" % GameSettings.prompt_text("city_map"), Vector2(size.x - 90.0, 168.0), 15, Ui.COL_SOFT)

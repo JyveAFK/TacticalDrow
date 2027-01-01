@@ -1,7 +1,7 @@
 extends SceneTree
 ## Checks the hand-made rooms (TowerRooms) and the buildings made of them, the wide one (WidePlan) and the raid (DungeonPlan): the drawings are the right size and use only known letters, every
 ## door and the ends of the middle rows are free, and in each of a few buildings you can walk from where you come in to every door, the way down, the
-## cameras' switch, the data and the lift out. In the raid also: to the key card before the locked door, and not past that without it.
+## cameras' switch, the data and the lift out. Nobody can fall out of any of them, or of the first tower. In the raid also: to the key card before the locked door, and not past that without it.
 ##   godot --headless --path . -s drow/tools/check_rooms.gd   It must end in "ALL GOOD". Half a minute. -- seeds=30 for more buildings, -- show=5 draws the floors of a wide one, -- raid=5 those of a raid.
 
 const STR_LETTERS: String = ".^-|+#=Hdtbrkl" + "TcCpPsBaSOe"
@@ -12,7 +12,11 @@ const INT_RAID_FLOORS: int = 6
 ## A walk across a floor is never longer than this, metres.
 const FLT_LONGEST: float = 150.0
 
+## For _check_shut(): the size of a step, metres.
+const FLT_AIR: float = 0.5
+
 var intWrong: int = 0
+var intAirSeen: int = 0
 var fltShortest: float = INF
 var fltLongest: float = 0.0
 var intMostParts: int = 0
@@ -57,8 +61,12 @@ func _check_all() -> void:
 	for intSeed: int in range(intFirst, intFirst + intSeeds):
 		await _check_building(WidePlan.build(intSeed, INT_FLOORS, true), "Building %d" % intSeed)
 		await _check_building(DungeonPlan.raid(intSeed, INT_RAID_TOP, INT_RAID_FLOORS, true), "Raid %d" % intSeed)
+		_check_shut(TowerPlan.make(intSeed, INT_FLOORS, true), "Tower %d" % intSeed)
+		_check_shut(WidePlan.build(intSeed, INT_FLOORS, true), "Building %d" % intSeed)
+		_check_shut(DungeonPlan.raid(intSeed, INT_RAID_TOP, INT_RAID_FLOORS, true), "Raid %d" % intSeed)
 	print("%d raids: %d wide floors, %d with a locked door, %d with a barred one, %d with something to find" % [intSeeds, intFloorsSeen, intGates, intBars, intFinds])
 	print("%d buildings and as many raids: a floor is %.0f to %.0f m to cross, at most %d parts, map made in at most %d ms" % [intSeeds, fltShortest, fltLongest, intMostParts, intMostTime])
+	print("%d buildings looked at for a way to fall out" % intAirSeen)
 	print("ALL GOOD" if intWrong == 0 else "%d THINGS WRONG" % intWrong)
 	quit(0 if intWrong == 0 else 1)
 
@@ -217,6 +225,69 @@ func _check_building(objPlan: WidePlan, strWhich: String) -> void:
 	for ridMade: RID in arrMade:
 		NavigationServer3D.free_rid(ridMade)
 	NavigationServer3D.free_rid(ridMap)
+
+
+## Nobody gets out of the building, by any window, staircase or gap as wide as a person: from every floor and stair, all the air there is to get through, half a metre
+## at a time, stays inside the outer walls. Sliding doors count as open.
+func _check_shut(objPlan: TowerPlan, strWhich: String) -> void:
+	var vc2Most: Vector2 = Vector2.ZERO
+	for intLevel: int in range(objPlan.intFloors + 1):
+		vc2Most = vc2Most.max(objPlan.size_of(intLevel))
+	var vc3Low: Vector3 = Vector3(-vc2Most.x * 0.5 - 1.25, objPlan.bottom() - 1.0, -vc2Most.y * 0.5 - 1.25)
+	var vc3Size: Vector3 = Vector3(vc2Most.x + 2.5, objPlan.top() + 4.0 - vc3Low.y, vc2Most.y + 2.5)
+	var vc3iMany: Vector3i = Vector3i((vc3Size / FLT_AIR).ceil())
+	var vc3iStep: Vector3i = Vector3i(1, vc3iMany.x, vc3iMany.x * vc3iMany.y)
+	var pckAir: PackedByteArray = PackedByteArray() # 0 free, 1 solid, 2 been there
+	pckAir.resize(vc3iMany.x * vc3iMany.y * vc3iMany.z)
+	var vc3Body: Vector3 = Vector3.ONE * FLT_AIR * 0.51 # So that even a pane of glass fills a layer.
+	for objLevel: TowerPlan.Level in objPlan.arrLevels:
+		for objPart: TowerPlan.Part in objLevel.arrParts:
+			if not objPart.bolSolid:
+				continue
+			var trnPart: Transform3D = Transform3D(Basis(Vector3.RIGHT, objPart.fltLean), objPart.vc3At - vc3Low)
+			var boxIn: AABB = AABB(-objPart.vc3Size * 0.5 - vc3Body, objPart.vc3Size + vc3Body * 2.0)
+			var boxOut: AABB = trnPart * boxIn
+			var vc3iFrom: Vector3i = Vector3i((boxOut.position / FLT_AIR - Vector3.ONE * 0.5).ceil()).clamp(Vector3i.ZERO, vc3iMany)
+			var vc3iTo: Vector3i = Vector3i((boxOut.end / FLT_AIR - Vector3.ONE * 0.5).floor()).clamp(-Vector3i.ONE, vc3iMany - Vector3i.ONE)
+			var trnBack: Transform3D = trnPart.affine_inverse()
+			for intZ: int in range(vc3iFrom.z, vc3iTo.z + 1):
+				for intY: int in range(vc3iFrom.y, vc3iTo.y + 1):
+					for intX: int in range(vc3iFrom.x, vc3iTo.x + 1):
+						if objPart.fltLean == 0.0 or boxIn.has_point(trnBack * ((Vector3(intX, intY, intZ) + Vector3.ONE * 0.5) * FLT_AIR)):
+							pckAir[intX + intY * vc3iStep.y + intZ * vc3iStep.z] = 1
+	var arrTodo: PackedInt32Array = PackedInt32Array()
+	for intLevel: int in range(objPlan.intFloors):
+		for vc3At: Vector3 in [objPlan.stairs_top(intLevel), objPlan.stairs_foot(intLevel)] as Array[Vector3]:
+			var vc3iAt: Vector3i = Vector3i(((vc3At + Vector3.UP * 1.2 - vc3Low) / FLT_AIR).floor())
+			var intAt: int = vc3iAt.x + vc3iAt.y * vc3iStep.y + vc3iAt.z * vc3iStep.z
+			if pckAir[intAt] == 1:
+				_wrong("%s: no room to stand at %s" % [strWhich, vc3At.snappedf(0.1)])
+			elif pckAir[intAt] == 0:
+				pckAir[intAt] = 2
+				arrTodo.append(intAt)
+	intAirSeen += 1
+	while not arrTodo.is_empty():
+		var intHere: int = arrTodo[-1]
+		arrTodo.resize(arrTodo.size() - 1)
+		var intX: int = intHere % vc3iMany.x
+		@warning_ignore("integer_division") # Which row: whole ones.
+		var intY: int = (intHere / vc3iStep.y) % vc3iMany.y
+		@warning_ignore("integer_division") # Which slice: whole ones.
+		var intZ: int = intHere / vc3iStep.z
+		var vc3At: Vector3 = vc3Low + (Vector3(intX, intY, intZ) + Vector3.ONE * 0.5) * FLT_AIR
+		var vc2Half: Vector2 = objPlan.size_of(objPlan.level_at(vc3At.y)).max(objPlan.size_of(objPlan.level_at(vc3At.y - 1.5))) * 0.5 # Under a ceiling it still is that floor.
+		if absf(vc3At.x) > vc2Half.x + 0.3 or absf(vc3At.z) > vc2Half.y + 0.3:
+			_wrong("%s: a way out of the building at %s, floor %d" % [strWhich, vc3At.snappedf(0.1), objPlan.level_at(vc3At.y)])
+			return
+		for intI: int in range(6):
+			var intAxis: int = intI >> 1
+			var intTo: int = (intX if intAxis == 0 else (intY if intAxis == 1 else intZ)) + (1 if intI & 1 else -1)
+			if intTo < 0 or intTo >= vc3iMany[intAxis]:
+				continue
+			var intNext: int = intHere + (vc3iStep[intAxis] if intI & 1 else -vc3iStep[intAxis])
+			if pckAir[intNext] == 0:
+				pckAir[intNext] = 2
+				arrTodo.append(intNext)
 
 
 ## The way on is shut without the card, and the card and the switch are on this side.

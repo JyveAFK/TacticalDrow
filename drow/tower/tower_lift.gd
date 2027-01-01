@@ -151,6 +151,9 @@ func _physics_process(fltDelta: float) -> void:
 		_move_doors(objCabin, fltDelta)
 	bolYouIn = false
 	objFrom.nodButton.bolOn = false
+	for objCabin: Cabin in [objFrom, objTo] as Array[Cabin]: # Both, for they have to look the same.
+		objCabin.nodButton.bolBusy = enmPhase in [Phase.WAITING, Phase.SHUTTING, Phase.RIDING]
+		objCabin.nodButton.bolSpent = enmPhase == Phase.THERE
 	if enmPhase == Phase.LOCKED or enmPhase == Phase.THERE or not cbRiders.is_valid():
 		return
 	var arrRiders: Array[WalkController] = cbRiders.call()

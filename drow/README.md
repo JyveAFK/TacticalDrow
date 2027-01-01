@@ -116,6 +116,10 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   time there: no gap while the city loads, under half a second of silence between two styles. Not tested: how it sounds, how loud it is beside the shots and steps, a real machine.
 - **The clans' music** (2027-01-01): flying in and storming the building is now Ilvaren's own, your clan: trip-hop, and when the guards know where you are it breaks into hybrid trap on the next beat. The way out is
   Xyrathil's, until that clan is in the game: an elven choir, and a drop with talking basses. Darkwave on the title and Black Ice for sneaking are as they were. Run in Godot 4.8 in the cloud. Not tested: how it sounds.
+- **What Jyve found in the raid** (2027-01-01): the long stairs had no outer wall for the two floors they pass, in every raid; they have windows now, and `check_rooms.gd` looks in towers, wide buildings and raids
+  for any way out as wide as a person (there was no other). Whoever gets outside all the same is put back where they last stood. Going again leaves no bullet holes, sparks or explosion smoke of the last go. What you use shows it: the cameras'
+  switch and the data vault have a screen (ready, how far you are, done, then dark), with sounds; switched off, the cameras hang their heads; a lift's button is amber while it goes and dark after; the light over a locked door turns green
+  once it is open. Run in Godot 4.8 in the cloud: parts of their own in the checks, and looked at in pictures. Not tested: how the two new sounds sound.
 - Next, after Jyve has tried the raid: a second building and a skybridge; then landing at the car park, and basements; then sites of up to four buildings that remember what you did.
 - Next: 5 more kinds of mission and the way in and out made richer, 6 a city that reacts, 7 breadth.
 - **Bodies of their own** (2027-01-01): a model with blend shapes gives everybody another body, within limits set in the Characters tab: for all, and for a class
@@ -197,6 +201,8 @@ others: a whole character too, of whom only the arms are shown. Without a model,
   from the NoiseTunes demo always that one. `music/drow_music.gd` (`DrowMusic`): plays it, from the title on, and watches the mission.
 - `use/hold_button.gd` (`HoldButton`): **a button you hold E for**. Put one on a wall (front is +z), set `strWhat`, and listen to `pressed`; with `fltTakes` seconds of waiting, listen to `finished`.
   The mission works whichever you look at (`TowerMission._use_buttons()`); the screen shows it by itself.
+- `use/use_screen.gd` (`UseScreen`): **the screen on something you use once**: the cameras' switch, the data vault. Where they are is in the plan (`TowerPlan.Display`, `_display()`); `TowerMission._make_screens()` puts them up.
+  For another one: a `DisplayKind` with its words in `UseScreen.setup()`, then `wake()`, `work()` and `done()`. `TowerMission.note()` puts a short message on your screen.
 - `raid/raid_explore.gd` (`RaidExplore`, `TowerMission.nodExplore`): key cards, bars, what lies about, what to look for next. `raid/raid_known.gd` (`RaidKnown`): what you know of the building, and
   the briefing's words; what the team's hackers or seers find out goes in with `tell()`. `raid/raid_map.gd` (`RaidMap`): draws it, a floor or the building from the side.
   `raid/briefing.gd` (`Briefing`): the briefing on the title. `raid/raid_overlay.gd` (`RaidOverlay`): the map in the mission.
@@ -256,7 +262,7 @@ others: a whole character too, of whom only the arms are shown. Without a model,
 - `sound/`: placeholder sounds, made by `tools/make_sounds.py`.
 - `tools/check_overlaps.gd`: finds faces of the Tower's boxes in the same place, which flicker. Run it after changing `tower_plan.gd`; the first lines of the
   file say how.
-- `tools/check_rooms.gd`: every drawn room, and wide buildings and raids: right size, all of it can be reached, no way round a locked door. `-- show=5` draws a building's floors in letters, `-- raid=5` a raid's.
+- `tools/check_rooms.gd`: every drawn room, and wide buildings and raids: right size, all of it can be reached, no way round a locked door, no way to fall out. `-- show=5` draws a building's floors in letters, `-- raid=5` a raid's.
 - `ui/mission_view.gd` (`MissionView`): the mission on your screen: what to do, the way, health, orders, hits, the door gun's heat, the end.
 - `ui/crosshair.gd` (as wide as the spread, and the hit mark), `ui/ammo_label.gd`, `ui/frame_label.gd` (F3), `ui/drow_cover.gd` (the loading cover without the pizza).
 

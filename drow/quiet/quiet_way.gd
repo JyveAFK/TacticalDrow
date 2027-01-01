@@ -145,13 +145,19 @@ func tick(fltDelta: float) -> void:
 	_mind_alarm(fltDelta)
 	if Input.is_action_just_pressed("move_use"):
 		_take_down(in_reach())
+	var nodScreen: UseScreen = nodMission.dicSwitches.get(nodMission.intHere)
+	if nodScreen != null and not is_watched():
+		nodScreen.done() # Or they were all shot.
 	bolShuts = is_at_switch() and nodPlayer.can_shoot() and Input.is_action_pressed("move_use")
 	fltShut = clampf(fltShut + (fltDelta / resQuiet.fltShuts if bolShuts else -fltDelta), 0.0, 1.0)
+	if nodScreen != null:
+		nodScreen.work(fltShut)
 	if fltShut >= 1.0:
 		fltShut = 0.0
 		bolShuts = false
 		shut_cameras(nodMission.intHere)
 		nodMission.nodDone.play()
+		nodMission.note("Cameras off")
 
 
 func shut_cameras(intLevel: int) -> void:
