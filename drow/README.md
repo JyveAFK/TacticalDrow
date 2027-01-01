@@ -106,12 +106,16 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   sight for guards, cameras and your team, and drift off. Tear gas drives guards out coughing. An explosion hurts you too; your team takes nothing from any of yours. Dreamwalking into one mate is on Q's own dial now,
   so 4 5 6 are free; in their body you have their rifle, and no grenades. Run in Godot 4.8 in the cloud: a part of its own in the mission check, and looked at in pictures. Not tested: how any of it feels or sounds,
   what the clouds cost on a real machine, a real gamepad. The guns, grenades and sounds are placeholders. Later: calling in a sniper from another roof.
+- **A slower, more careful pace** (2027-01-01): you walk at 2.4 m/s (it was 3.6), 1.4 aiming and 1.6 crouched, with a little time to get going and to stop. Shift runs at 5.0 (it was 6.6) for 6 seconds;
+  a bar at the bottom shows what is left. Out of breath you walk and your aim wanders until you have caught it, about 4 seconds; then press Shift anew. Tab, "Movement", has a slider for each of these, kept in
+  `user://drow_pace.cfg`. The team keeps to your pace: while you walk and nothing is going on, a quick walk is the most they do. In a team mate's body you are rested. The guards are as they were.
+  Run in Godot 4.8 in the cloud: a part of its own in the check, and missions in the first tower, the wide building and the raid. Not tested: how it feels to a person, a gamepad.
 - Next, after Jyve has tried the raid: a second building and a skybridge; then landing at the car park, and basements; then sites of up to four buildings that remember what you did.
 - Next: 5 more kinds of mission and the way in and out made richer, 6 a city that reacts, 7 breadth.
 - **The city's texture sheet** (2026-12-31): BubbleCity's update with one sheet for all buildings, and the same sheet on the Tower's floors, the lift and the gunship.
   Run in Godot 4.8 in the cloud with a made-up sheet: pictures with and without it, a whole mission both ways. Not tested: your real sheet, the real frame rate, how much longer loading takes.
 
-Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run, Space jump, C crouch (Ctrl while held), E (held) a lift's button, the computer, the cameras' switch; E a guard from behind, or a manhole,
+Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run (while your stamina lasts), Space jump, C crouch (Ctrl while held), E (held) a lift's button, the computer, the cameras' switch; E a guard from behind, or a manhole,
 Q dreamwalk (into who you look at, or who is best; and home; hold and scroll for one of them),
 1 your main gun; hold 1 the other one. 4 throw an explosive grenade; hold 4 smoke; hold 4 and scroll: flashbang, tear gas. Right mouse calls a throw off.
 M the raid's map, H call the gunship or send it off, T subway train, Esc menu, F3 frame rate, F4 where bots can walk, F fly over the city and back.
@@ -133,7 +137,7 @@ godot --headless --path . --fixed-fps 60 res://drow/test/check_mission.tscn
 ```
 
 It takes about two minutes and must end in "ALL GOOD". Run it before every pull request, with `tools/check_warnings.gd`, with `-- wide quick` (the wide building, two minutes; also takes `seed=`), with `-- raid` (the raid, two minutes; also takes `quick` and `seed=`), and with `drow/tools/check_overlaps.gd`
-and `drow/tools/check_rooms.gd` (`godot --headless --path . -s drow/tools/check_rooms.gd`) after changing the Tower, the wide building or a room. `-- seed=5` plays another tower, `-- dream quick` a mission jumping from body to body all the way, `-- quiet` only the quiet way in, `-- weapons` only the guns and grenades, `-- measure` how easily you are noticed on each floor (two minutes); the start of `drow/test/check_mission.gd` says what is checked. To watch it play, open the scene and
+and `drow/tools/check_rooms.gd` (`godot --headless --path . -s drow/tools/check_rooms.gd`) after changing the Tower, the wide building or a room. `-- seed=5` plays another tower, `-- dream quick` a mission jumping from body to body all the way, `-- quiet` only the quiet way in, `-- weapons` only the guns and grenades, `-- pace` only how you move, `-- measure` how easily you are noticed on each floor (two minutes); the start of `drow/test/check_mission.gd` says what is checked. To watch it play, open the scene and
 press F6. A milestone that adds something to the mission adds its part to this check.
 
 The people's movements have a check of their own, half a minute: `godot --headless --path . --fixed-fps 60 res://drow/test/people.tscn -- --check`.
@@ -184,9 +188,11 @@ others: a whole character too, of whom only the arms are shown. Without a model,
   the briefing's words; what the team's hackers or seers find out goes in with `tell()`. `raid/raid_map.gd` (`RaidMap`): draws it, a floor or the building from the side.
   `raid/briefing.gd` (`Briefing`): the briefing on the title. `raid/raid_overlay.gd` (`RaidOverlay`): the map in the mission.
 - `player/drow_player.gd` (`DrowPlayer`): you. A `CityPlayer` on foot with the view at the eyes; walking itself is `game/player/walk_controller.gd`.
+- `player/pace.tres` (`PaceSettings`, `pace_settings.gd`): **how fast you move and how long you can run**, what there is a slider for, and keeping yours. `player/player_pace.gd` (`PlayerPace`, `DrowPlayer.objPace`):
+  does it: speeds, stamina, the shaking aim. `fltBoost` is for magic that speeds you up, later: 1.5 is half as fast again, the team too. `ui/stamina_view.gd` (`StaminaView`): the bar. The team's pace: `Squad._keep_pace()`.
 - `player/drow_controls.gd` (`DrowControls`): the shooter's keys and pad buttons. The triggers fire and aim here instead of driving.
 - `keys/key_dial.gd` (`KeyDial`): **a dial on a key**: tap, press and hold, scroll; slows time while you point. `keys/dial_list.gd` (`DialList`): what is on it, in your order, and saving that.
-  `keys/dial_view.gd` (`DialView`): its menu beside the crosshair. `keys/keys_screen.gd` (`KeysScreen`): Tab. For another dial: a `DialList.shared()`, a `KeyDial` with it, and listen to `chosen`;
+  `keys/dial_view.gd` (`DialView`): its menu beside the crosshair. `keys/keys_screen.gd` (`KeysScreen`): Tab, with a second page for how you move. For another dial: a `DialList.shared()`, a `KeyDial` with it, and listen to `chosen`;
   the menu and the screen show it by themselves. The orders' is `Squad.orders_list()`.
 - `combat/rifle.tres` and `combat/weapons/*.tres` (`RifleSettings`, `rifle_settings.gd`): **every number of each gun's feel**, for the Inspector.
 - `combat/rifle.gd` (`Rifle`): your guns, on the camera: which two you carry and their dial, firing, spread, recoil, aiming, reloading, how they move in your hands. Another gun: a `.tres` and a line in `DIC_GUNS`.
@@ -227,9 +233,9 @@ others: a whole character too, of whom only the arms are shown. Without a model,
   itself: `fly_along()`, `land_at()`, `hold_at()`, `circle()`; or you do: `sit()`, `read_stick()`, `bolAutopilotOnly`; passengers go at `seat_transform(i)`; each side door has a gun, whose zoom is `fltZoomFov` and heat is `fltHeatSeconds`,
   `fltHotFrom`, `fltHotSpreadDeg` (0: shots don't go wider) and `bolSteam`. Solid only while it stands.
   The model is a placeholder. The script is the same file as in JyveAFK/VehicleControllers: make any fix in both.
-- `test/range.tscn` (+ `range.gd`, `range_player.gd`): the test range. Open it and press F6; it loads at once, without the city.
+- `test/range.tscn` (+ `range.gd`, `range_player.gd`): the test range. Open it and press F6; it loads at once, without the city. Tab has the movement sliders here too.
 - `test/check_mission.tscn` (+ `check_mission.gd`): plays a whole mission by itself; see "Checking a change". `test/check_quiet.gd` (`CheckQuiet`): its part for the quiet way in.
-  `test/check_weapons.gd` (`CheckWeapons`): the guns and grenades.
+  `test/check_weapons.gd` (`CheckWeapons`): the guns and grenades. `test/check_pace.gd` (`CheckPace`): how you move.
   `test/check_wide.gd` (`CheckWide`): the wide building. `test/check_raid.gd` (`CheckRaid`): the raid. `test/check_lift.gd` (`CheckLift`): the lift and its button, for both.
 - `test/people.tscn` (+ `people.gd`): all the people do, side by side, and its check (your own arms too).
 - `looks/sheet_parts.gd` (`SheetParts`, + `sheet_parts.gdshader`): paints the Tower, the lift and the gunship from the city's texture sheet, with one material that shows the

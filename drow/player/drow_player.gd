@@ -14,17 +14,12 @@ const FLT_EYE: float = 1.66
 const FLT_EYE_LOW: float = 1.08
 const FLT_EYE_DOWN: float = 0.4
 const FLT_CROUCH_SECONDS: float = 0.18
-## Walking crouched, as a share of the usual.
-const FLT_CROUCH_WALK: float = 0.55
 ## How far up and down you can look, radians.
 const FLT_LOOK_LIMIT: float = 1.5
 ## The view's up and down as you walk: how high, metres, and how long a step is, metres.
 const FLT_SWAY: float = 0.022
 const FLT_STEP: float = 1.7
 
-## Walking and running, metres a second: quicker than the courier's walk.
-@export var fltWalk: float = 3.6
-@export var fltRun: float = 6.6
 ## What you can take, and how much of it comes back a second, once nobody has hit you for a while.
 @export var fltHealth: float = 100.0
 @export var fltRestores: float = 22.0
@@ -32,6 +27,8 @@ const FLT_STEP: float = 1.7
 var fltStepped: float = 0.0
 var fltSwayShare: float = 0.0
 var nodRifle: Rifle
+## How fast you go, and your stamina: PaceSettings has the numbers.
+var objPace: PlayerPace = PlayerPace.new()
 ## What bullets hit; Fight knows it.
 var nodBody: HitBody = HitBody.new()
 var bolCrouch: bool = false
@@ -75,8 +72,6 @@ func arm(nodCombat: Combat) -> void:
 
 func make_bodies() -> void:
 	super()
-	nodWalker.fltWalkSpeed = fltWalk
-	nodWalker.fltRunSpeed = fltRun
 	nodWalker.collision_mask |= Tower.INT_GLASS_LAYER
 	nodBody.setup(HitBody.Party.TEAM, fltHealth, fltRestores)
 	nodWalker.add_child(nodBody)
@@ -96,6 +91,7 @@ func deploy(fltX: float, fltZ: float, fltY: float) -> void:
 	if not bolPlaying:
 		_take_over()
 	_use(Mode.FOOT)
+	objPace.rest()
 	place_at(fltX, fltZ, fltY, false)
 
 
@@ -151,6 +147,7 @@ func _process(fltDelta: float) -> void:
 func take_body(trnAt: Transform3D, vc3Speed: Vector3, vc2Look: Vector2, bolLow: bool) -> void:
 	nodWalker.teleport(trnAt)
 	nodWalker.velocity = vc3Speed
+	objPace.rest() # Their lungs, not yours; and yours rest while you are away.
 	fltCamYaw = wrapf(vc2Look.x, -PI, PI)
 	fltCamPitch = clampf(vc2Look.y, -FLT_LOOK_LIMIT, FLT_LOOK_LIMIT)
 	fltFallen = 1.0 if nodBody.bolDown else 0.0
@@ -159,15 +156,19 @@ func take_body(trnAt: Transform3D, vc3Speed: Vector3, vc2Look: Vector2, bolLow: 
 	fltFalling = 0.0
 
 
-## Aiming slows you down, and so does firing: no running then.
+## Running faster than you walk: louder, and the team hurries too.
+func is_running() -> bool:
+	return objPace.is_run(nodWalker.fltSpeed)
+
+
+## Aiming slows you down, and so does firing: no running then. Swimming is as it was.
 func _drive() -> void:
 	super()
 	if nodBody.bolDown or bolRooted:
 		nodWalker.vc3Move = Vector3.ZERO
 		nodWalker.bolJump = false
-	if nodRifle != null:
-		nodWalker.bolRun = nodWalker.bolRun and not nodRifle.is_busy() and fltLow < 0.5
-		nodWalker.vc3Move *= nodRifle.walk_share() * lerpf(1.0, FLT_CROUCH_WALK, fltLow)
+	if not nodWalker.bolSwimming:
+		objPace.drive(nodWalker, nodRifle, fltLow, nodRifle == null or not nodRifle.is_busy(), get_physics_process_delta_time())
 
 
 func _on_kicked(vc2Turn: Vector2) -> void:
@@ -198,6 +199,8 @@ func _follow(fltDelta: float) -> void:
 		vc3Eye.y = nodWalker.fltWaterY + FLT_CAM_OVER_WATER
 	nodCamera.global_position = vc3Eye + vc3EyeOff if vc3EyeAt == Vector3.INF else vc3EyeAt
 	var vc2Kick: Vector2 = nodRifle.vc2Kick if nodRifle != null else Vector2.ZERO
+	if can_shoot() and not bolSeated:
+		vc2Kick += objPace.shake(fltDelta)
 	nodCamera.fltYaw = fltCamYaw + vc2Kick.x + vc2LookOff.x
 	nodCamera.fltPitch = clampf(fltCamPitch + vc2Kick.y + vc2LookOff.y, -FLT_LOOK_LIMIT, FLT_LOOK_LIMIT)
 	nodCamera._apply_rotation()

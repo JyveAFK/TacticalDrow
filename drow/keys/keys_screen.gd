@@ -1,17 +1,27 @@
 class_name KeysScreen
 extends Control
 ## Tab: what is on your action keys. Each dial (DialList) is a block: which choice is the tap, which the press and hold, and in which order scrolling
-## brings the rest. The game is paused behind it. An inventory can become a second page here later.
+## brings the rest. The second page, "Movement", has the sliders for how fast you go and how long you can run (PaceSettings); it opens on the page you left.
+## The game is paused behind it. An inventory can become another page here later.
 
 signal closed
 
 ## The heading, the switch and the buttons, with their margins.
-const FLT_REST: float = 300.0
+const FLT_REST: float = 360.0
+const STR_KEYS: String = "Tap a key for the first on its list. Press and hold for the second. Keep holding and scroll for the others, in this order."
+const STR_PACE: String = "Try it: change something, close this, walk about, and open it again. It is kept."
+
+enum Page { KEYS, MOVEMENT }
+
+## Also the next time the world is made.
+static var enmPage: Page = Page.KEYS
 
 var nodLists: VBoxContainer
 var nodSlow: CheckBox
 var nodClose: Button
 var nodScroll: ScrollContainer
+var nodIntro: Label
+var nodPages: GridContainer
 
 
 func _ready() -> void:
@@ -25,8 +35,10 @@ func _ready() -> void:
 	var nodCard: PanelContainer = Ui.card(self, 0.92)
 	nodCard.custom_minimum_size = Vector2(980, 0)
 	var nodColumn: VBoxContainer = nodCard.get_child(0) as VBoxContainer
-	nodColumn.add_child(Ui.title("Action keys", 36))
-	nodColumn.add_child(Ui.soft("Tap a key for the first on its list. Press and hold for the second. Keep holding and scroll for the others, in this order."))
+	nodPages = Ui.picks(["Action keys", "Movement"], enmPage, _turn_to)
+	nodColumn.add_child(nodPages)
+	nodIntro = Ui.soft(STR_KEYS)
+	nodColumn.add_child(nodIntro)
 	nodLists = VBoxContainer.new()
 	nodLists.add_theme_constant_override("separation", 12)
 	nodLists.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -50,10 +62,20 @@ func _ready() -> void:
 
 func open() -> void:
 	nodSlow.set_pressed_no_signal(DialList.bolSlow)
-	_fill()
+	_turn_to(enmPage)
 	show()
 	nodScroll.scroll_vertical = 0
 	nodClose.grab_focus()
+
+
+func _turn_to(intPage: int) -> void:
+	enmPage = intPage as Page
+	for nodPage: Node in nodPages.get_children(): # Without a signal the one before stays lit by itself.
+		(nodPage as Button).set_pressed_no_signal(nodPage.get_index() == enmPage)
+	nodIntro.text = STR_KEYS if enmPage == Page.KEYS else STR_PACE
+	nodSlow.visible = enmPage == Page.KEYS
+	nodScroll.scroll_vertical = 0
+	_fill()
 
 
 ## The lists get what height the rest leaves, and scroll in it.
@@ -62,7 +84,13 @@ func _process(_fltDelta: float) -> void:
 		nodScroll.custom_minimum_size.y = clampf(size.y - FLT_REST, 120.0, nodLists.get_combined_minimum_size().y)
 
 
+## This page alone.
 func _reset() -> void:
+	if enmPage == Page.MOVEMENT:
+		PaceSettings.shared().reset()
+		PaceSettings.shared().save_own()
+		_fill()
+		return
 	for strId: String in DialList.dicAll:
 		DialList.dicAll[strId].reset()
 	DialList.bolSlow = true
@@ -75,10 +103,44 @@ func _fill() -> void:
 	for nodOld: Node in nodLists.get_children():
 		nodLists.remove_child(nodOld)
 		nodOld.queue_free()
+	if enmPage == Page.MOVEMENT:
+		nodLists.add_child(_sliders())
+		return
 	var arrAll: Array[DialList] = DialList.dicAll.values()
 	arrAll.sort_custom(func(objA: DialList, objB: DialList) -> bool: return GameSettings.prompt_text(objA.strAction) < GameSettings.prompt_text(objB.strAction)) # By key.
 	for objList: DialList in arrAll:
 		nodLists.add_child(_block(objList))
+
+
+func _sliders() -> PanelContainer:
+	var resPace: PaceSettings = PaceSettings.shared()
+	var nodRows: VBoxContainer = VBoxContainer.new()
+	nodRows.add_theme_constant_override("separation", 10)
+	for objDial: PaceSettings.Dial in PaceSettings.dials():
+		var nodRow: HBoxContainer = HBoxContainer.new()
+		nodRow.add_theme_constant_override("separation", 12)
+		var nodName: Label = Ui.text(objDial.strName, 20)
+		nodName.custom_minimum_size.x = 140.0
+		nodRow.add_child(nodName)
+		var nodWhat: Label = Ui.soft(objDial.strHint, 16)
+		nodWhat.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nodWhat.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		nodRow.add_child(nodWhat)
+		var nodValue: Label = Ui.text("", 20)
+		nodValue.custom_minimum_size.x = 100.0
+		nodValue.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		var cbShow: Callable = func(fltNew: float) -> void: nodValue.text = "%.2f %s" % [fltNew, objDial.strUnit]
+		var nodSlider: HSlider = Ui.slider(float(resPace.get(objDial.strKey)), objDial.fltLeast, objDial.fltMost, PaceSettings.FLT_STEP, func(fltNew: float) -> void:
+			resPace.set(objDial.strKey, fltNew)
+			resPace.save_own()
+			cbShow.call(fltNew))
+		nodSlider.custom_minimum_size.x = 340.0
+		nodSlider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		cbShow.call(nodSlider.value)
+		nodRow.add_child(nodSlider)
+		nodRow.add_child(nodValue)
+		nodRows.add_child(nodRow)
+	return Ui.block(nodRows)
 
 
 func _block(objList: DialList) -> PanelContainer:

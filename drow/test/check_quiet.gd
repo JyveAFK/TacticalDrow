@@ -197,11 +197,11 @@ func _check_ears() -> void:
 	# What it hears, at each speed: as if you moved, from where you stand.
 	nodYou.set_physics_process(false)
 	var arrHeard: Array[bool] = []
-	for fltSpeed: float in [nodWorld.nodPlayer.fltRun, nodWorld.nodPlayer.fltWalk] as Array[float]:
+	for fltSpeed: float in [nodWorld.nodPlayer.objPace.run_speed(), nodWorld.nodPlayer.objPace.walk_speed()] as Array[float]:
 		nodYou.fltSpeed = fltSpeed
 		arrHeard.append(nodGuard.is_heard())
 	_expect(arrHeard[0] and not arrHeard[1], "At 7 m it hears you run, not walk")
-	nodYou.fltSpeed = nodWorld.nodPlayer.fltRun
+	nodYou.fltSpeed = nodWorld.nodPlayer.objPace.run_speed()
 	await _until(func() -> bool: return nodGuard.vc3Odd != Vector3.INF, 3.0)
 	nodYou.fltSpeed = 0.0
 	_expect(nodGuard.is_unaware() and nodGuard.vc3Odd.distance_to(arrAt[0]) < 0.5, "It wonders about the noise")

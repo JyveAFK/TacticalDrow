@@ -58,6 +58,11 @@ const FLT_PULLED_BACK: float = 2.5
 const ARR_BACK: Array[float] = [8.0, 6.0, 4.0, 2.5]
 const FLT_BACK_AGAIN: float = 3.0
 const FLT_FLOOR: float = 2.5
+## Running, they go this many times as fast as you would; when there is no hurry a quick walk is the most, this many times your own. Further off than
+## this, metres, they run all the same.
+const FLT_RUNS: float = 1.1
+const FLT_BRISK: float = 1.35
+const FLT_FAR_BEHIND: float = 14.0
 ## Sent to a spot, they run on past a fight while further from it than the first, until as near as the second; and it is done once you are this near, metres.
 const FLT_PULL_MOVE: float = 6.0
 const FLT_PULLED_MOVE: float = 2.6
@@ -455,7 +460,19 @@ func _physics_process(fltDelta: float) -> void:
 	_think(arrMates[intNext], vc3You)
 
 
+## How fast this one goes: as you do, whatever the sliders or a heavy gun make of that. It runs, a little faster than you to catch up, when you run, in a
+## fight, to get somebody up, when it is far behind or sent somewhere; otherwise a quick walk is the most.
+func _keep_pace(nodMate: TeamMate, vc3You: Vector3) -> void:
+	var objPace: PlayerPace = nodPlayer.objPace
+	var bolCalm: bool = is_with_you() and enmOrder != Order.FALL_BACK and fltFighting <= 0.0 and nodMate.nodHelps == null and nodBoards == null
+	nodMate.fltWalkSpeed = objPace.walk_speed()
+	nodMate.fltRunSpeed = objPace.run_speed() * FLT_RUNS
+	if bolCalm and not nodPlayer.is_running() and nodMate.global_position.distance_to(vc3You) < FLT_FAR_BEHIND:
+		nodMate.fltRunSpeed = minf(objPace.walk_speed() * FLT_BRISK, nodMate.fltRunSpeed)
+
+
 func _think(nodMate: TeamMate, vc3You: Vector3) -> void:
+	_keep_pace(nodMate, vc3You)
 	if nodMate.bolLeftBehind:
 		if arrFetched[intNext] <= 0.0:
 			_fetch(intNext, vc3You)
@@ -495,7 +512,7 @@ func _think(nodMate: TeamMate, vc3You: Vector3) -> void:
 		if arrFetched[intNext] <= 0.0 and _is_lost(nodMate, vc3You):
 			_fetch(intNext, vc3You)
 		return
-	nodMate.bolHurry = nodPlayer.nodWalker.fltSpeed > nodPlayer.fltWalk + 0.5 or nodMate.bolPulled or enmOrder == Order.ATTACK
+	nodMate.bolHurry = nodPlayer.is_running() or nodMate.bolPulled or enmOrder == Order.ATTACK
 	nodMate.fltFace = fltYaw + (0.0 if nodPlayer.nodWalker.fltSpeed > 0.5 or enmOrder == Order.FALL_BACK else ARR_FACING[intNext])
 	if nodMate.vc3PlacedBy.distance_to(vc3You) > 0.4 or enmOrder == Order.ATTACK:
 		nodMate.vc3PlacedBy = vc3You
@@ -615,12 +632,11 @@ func _bring_out(vc3You: Vector3) -> void:
 		var nodMate: TeamMate = TeamMate.new()
 		nodMate.name = ARR_NAMES[intI]
 		nodMate.setup_mate(self, nodFight, nodNav, ARR_LINES[intI])
-		nodMate.fltWalkSpeed = nodPlayer.fltWalk
-		nodMate.fltRunSpeed = nodPlayer.fltRun * 1.1 # A little faster than you, to catch up.
 		add_child(nodMate)
 		arrMates.append(nodMate)
 		var vc3At: Vector3 = _place(intI, vc3You)
 		nodMate.put_at(vc3At if _is_free(vc3At) else vc3You, fltYaw)
+		_keep_pace(nodMate, vc3You)
 		nodMate.go_to(vc3At)
 		nodMate.vc3PlacedBy = vc3You
 

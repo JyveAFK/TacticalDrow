@@ -5,7 +5,7 @@ extends Node3D
 ##
 ## Bullets go from the middle of the view, not the muzzle, so they land where the crosshair is; the tracer starts at the muzzle. Whoever
 ## carries it (DrowPlayer, RangePlayer) sets nodWalker and bolReady each tick, turns the view by what kicked() says, adds vc2Kick to it, and
-## asks look_share(), walk_share() and is_busy(). The numbers are in RifleSettings, a file for each gun.
+## asks look_share() and is_busy(); PlayerPace asks aimed_walk(). The numbers are in RifleSettings, a file for each gun.
 
 ## The view turns for good by this much (x: to the left, y: up), radians.
 signal kicked(vc2Turn: Vector2)
@@ -228,8 +228,9 @@ func look_share() -> float:
 	return lerpf(1.0, resSettings.fltAimedLook, fltAim)
 
 
-func walk_share() -> float:
-	return lerpf(1.0, resSettings.fltAimedWalk, fltAim) * resSettings.fltCarry
+## How fast you walk with it up or down, from your usual walk and the one while aiming a rifle (PlayerPace). Lighter guns slow you less.
+func aimed_walk(fltUsual: float, fltAimedRifle: float) -> float:
+	return lerpf(fltUsual, minf(fltAimedRifle * resSettings.fltAimedWalk / RifleSettings.FLT_RIFLE_AIMED_WALK, fltUsual), fltAim)
 
 
 ## Firing or aiming: no running.

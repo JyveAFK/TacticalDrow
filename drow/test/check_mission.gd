@@ -4,14 +4,14 @@ extends Node
 ## It must end in "ALL GOOD" (exit code 0). On a fresh copy of the project run godot --headless --path . --import once first.
 ## After "--": seed=5 for other rooms and guards; quick for storming the roof alone, without the parts after it; dream to
 ## play it jumping from body to body all the way; quiet for the quiet way in alone (check_quiet.gd); measure to see how easily you are noticed there.
-## weapons tries the guns and grenades alone (check_weapons.gd).
+## weapons tries the guns and grenades alone (check_weapons.gd); pace how you move (check_pace.gd).
 ## wide plays the wide building instead (WidePlan): storming it and then the quiet way in, with its lift, long stairs, sliding doors and cameras (check_wide.gd).
 ## To watch it play, open the scene in the editor and press F6 (in real time then).
 ##
 ## raid plays the raid (DungeonPlan): with its floors coming and going, key cards, finds and map (check_raid.gd).
 ##
 ## The parts: the city is made gently once you play; the door gun's zoom and heat; the gunship turns softly all the way; the gunship lands; roof, every floor, the data, the lift, the gunship home; another go, with the floating origin
-## moved in the air; the team's orders, from their dial, and the setup screen; whoever is down stays where they fell when you run over them; dreamwalking: into each mate and home, pushed out, whoever you are in going down, your own body going down; everybody down is lost; starting over in the air; nobody is put in the lift shaft; the quiet way in; the guns and grenades. Any error Godot reports on the way counts too.
+## moved in the air; the team's orders, from their dial, and the setup screen; whoever is down stays where they fell when you run over them; dreamwalking: into each mate and home, pushed out, whoever you are in going down, your own body going down; everybody down is lost; starting over in the air; nobody is put in the lift shaft; the quiet way in; the guns and grenades; how you move. Any error Godot reports on the way counts too.
 ## You can't go down here, so a run says nothing about how hard the mission is; it does print what you would have lost. Street and air traffic,
 ## trains, rain and the city's sound stand still, to be quicker.
 
@@ -51,7 +51,7 @@ class Ears:
 		var strHeard: String = "%s (%s:%d)" % [strWhy if strWhy != "" else strCode, strFile, intLine]
 		mtxHeard.lock()
 		dicHeard[strHeard] = int(dicHeard.get(strHeard, 0)) + 1
-		bolBroken = bolBroken or strFile.ends_with("check_mission.gd") or strFile.ends_with("check_quiet.gd") or strFile.ends_with("check_wide.gd") or strFile.ends_with("check_raid.gd") or strFile.ends_with("check_lift.gd") or strFile.ends_with("check_weapons.gd")
+		bolBroken = bolBroken or strFile.ends_with("check_mission.gd") or strFile.ends_with("check_quiet.gd") or strFile.ends_with("check_wide.gd") or strFile.ends_with("check_raid.gd") or strFile.ends_with("check_lift.gd") or strFile.ends_with("check_weapons.gd") or strFile.ends_with("check_pace.gd")
 		mtxHeard.unlock()
 
 
@@ -63,6 +63,7 @@ var bolQuick: bool = false
 var bolDreams: bool = false
 var bolQuietOnly: bool = false
 var bolWeaponsOnly: bool = false
+var bolPaceOnly: bool = false
 var bolWide: bool = false
 var bolRaid: bool = false
 var bolMeasures: bool = false
@@ -99,6 +100,9 @@ var intInLift: int = 0
 
 func _ready() -> void:
 	OS.add_logger(objEars)
+	PaceSettings.strPath = "user://drow_pace_check.cfg" # Not with your own numbers, and not over them.
+	PaceSettings.resShared = null
+	DirAccess.remove_absolute(PaceSettings.strPath)
 	for strArg: String in OS.get_cmdline_user_args():
 		if strArg.begins_with("seed="):
 			intSeed = int(strArg.trim_prefix("seed="))
@@ -110,6 +114,8 @@ func _ready() -> void:
 			bolQuietOnly = true
 		elif strArg == "weapons":
 			bolWeaponsOnly = true
+		elif strArg == "pace":
+			bolPaceOnly = true
 		elif strArg == "wide":
 			bolWide = true
 		elif strArg == "raid":
@@ -231,6 +237,10 @@ func _run() -> void:
 		await CheckWeapons.new(self, nodWorld).run()
 		_finish()
 		return
+	if bolPaceOnly:
+		await CheckPace.new(self, nodWorld).run()
+		_finish()
+		return
 	if bolRaid:
 		await CheckRaid.new(self, nodWorld).run(bolQuick)
 		_finish()
@@ -247,6 +257,7 @@ func _run() -> void:
 		_check_spots()
 		await objQuiet.run()
 		await CheckWeapons.new(self, nodWorld).run()
+		await CheckPace.new(self, nodWorld).run()
 	_expect(bolGentle, "The rest of the city is made gently")
 	_expect(fltSharpest > 0.0 and fltSharpest < deg_to_rad(60.0), "The gunship turns softly: its turning changes by at most %.0f degrees a second, each second" % rad_to_deg(fltSharpest))
 	_finish()
