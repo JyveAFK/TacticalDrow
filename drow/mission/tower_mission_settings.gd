@@ -44,6 +44,9 @@ const STR_RAID: String = "res://drow/mission/raid.tres"
 ## Those who come once you have what you came for: down there, and on the roof when you get back up.
 @export var intChase: int = 4
 @export var intTopGuards: int = 5
+## Tougher guards, as a share of all of them: veterans push in pairs, zealots rush you (drow/guards/veteran.tres and zealot.tres). They look the same for now.
+@export_range(0.0, 1.0, 0.05) var fltVeterans: float = 0.0
+@export_range(0.0, 1.0, 0.05) var fltZealots: float = 0.0
 ## Seconds at the computer, and down before it is over when nobody gets you up.
 @export var fltTakes: float = 3.5
 @export var fltBleeds: float = 25.0
@@ -83,6 +86,16 @@ static func another_raid() -> void:
 
 func is_quiet() -> bool:
 	return bolQuiet if enmAsked == Way.AS_SET else enmAsked == Way.QUIET
+
+
+## What kind the next guard is.
+func guard_kind() -> CorpGuard.Kind:
+	if fltVeterans + fltZealots <= 0.0:
+		return CorpGuard.Kind.SECURITY
+	var fltDice: float = randf()
+	if fltDice < fltZealots:
+		return CorpGuard.Kind.ZEALOT
+	return CorpGuard.Kind.VETERAN if fltDice < fltZealots + fltVeterans else CorpGuard.Kind.SECURITY
 
 
 ## How many guards a floor has.
