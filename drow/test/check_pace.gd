@@ -18,8 +18,10 @@ var fltMayRun: float = 0.0
 
 
 func run() -> void:
+	nodWorld.nodPlayer.bolCrouch = true # As coming home into a crouching body leaves you.
 	if not _expect(await _land(80.0), "Movement: on the roof"):
 		return
+	_expect(not nodWorld.nodPlayer.bolCrouch, "A new go starts on your feet, however the last one ended")
 	await _seconds(3.0)
 	nodPlayer = nodWorld.nodPlayer
 	objPace = nodPlayer.objPace
