@@ -1,7 +1,7 @@
 extends SceneTree
 ## Checks the hand-made rooms (TowerRooms) and the buildings made of them, the wide one (WidePlan) and the raid (DungeonPlan): the drawings are the right size and use only known letters, every
 ## door and the ends of the middle rows are free, and in each of a few buildings you can walk from where you come in to every door, the way down, the
-## cameras' switch, the data and the lift out. In the raid also: to the key card before the locked door, and not past that without it.
+## cameras' switch, the big fans, the data and the lift out. In the raid also: to the key card before the locked door, and not past that without it.
 ##   godot --headless --path . -s drow/tools/check_rooms.gd   It must end in "ALL GOOD". Half a minute. -- seeds=30 for more buildings, -- show=5 draws the floors of a wide one, -- raid=5 those of a raid.
 
 const STR_LETTERS: String = ".^-|+#=Hdtbrkl" + "TcCpPsBaSOe"
@@ -21,6 +21,7 @@ var intFloorsSeen: int = 0
 var intGates: int = 0
 var intBars: int = 0
 var intFinds: int = 0
+var intFans: int = 0
 
 
 func _initialize() -> void:
@@ -57,6 +58,7 @@ func _check_all() -> void:
 	for intSeed: int in range(intFirst, intFirst + intSeeds):
 		await _check_building(WidePlan.build(intSeed, INT_FLOORS, true), "Building %d" % intSeed)
 		await _check_building(DungeonPlan.raid(intSeed, INT_RAID_TOP, INT_RAID_FLOORS, true), "Raid %d" % intSeed)
+	print("%d fans" % intFans)
 	print("%d raids: %d wide floors, %d with a locked door, %d with a barred one, %d with something to find" % [intSeeds, intFloorsSeen, intGates, intBars, intFinds])
 	print("%d buildings and as many raids: a floor is %.0f to %.0f m to cross, at most %d parts, map made in at most %d ms" % [intSeeds, fltShortest, fltLongest, intMostParts, intMostTime])
 	print("ALL GOOD" if intWrong == 0 else "%d THINGS WRONG" % intWrong)
@@ -188,6 +190,10 @@ func _check_building(objPlan: WidePlan, strWhich: String) -> void:
 			dicTo["the switch"] = objLevel.vc3Switch
 		elif not objLevel.arrEyes.is_empty():
 			_wrong("%s: cameras without a switch" % strFloor)
+		for objFan: TowerPlan.Fan in objLevel.arrFans:
+			var vc3Before: Vector3 = objFan.vc3At + Vector3.BACK.rotated(Vector3.UP, objFan.fltYaw) * 0.9
+			dicTo["the fan at %s" % objFan.vc3At.snappedf(0.1)] = Vector3(vc3Before.x, objLevel.fltY, vc3Before.z)
+			intFans += 1
 		for objDoor: TowerPlan.Door in objLevel.arrDoors:
 			dicTo["the door at %s" % objDoor.vc3At.snappedf(0.1)] = objDoor.vc3At
 		var bolSmall: bool = objPlan is DungeonPlan and (objPlan as DungeonPlan).is_top(intLevel)

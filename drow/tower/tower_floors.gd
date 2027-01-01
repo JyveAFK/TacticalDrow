@@ -173,6 +173,7 @@ func _go_on(intLevel: int, intMany: int) -> bool:
 			_place(objStorey, objPlan.arrLevels[intLevel].arrParts, intMany)
 			if objStorey.intPart >= objPlan.arrLevels[intLevel].arrParts.size():
 				nodTower.nodDoors.make_floor(intLevel)
+				nodTower.hang_fans(intLevel, objStorey.nodAll)
 				_put_map(objStorey)
 				objStorey.enmStep = Step.MAPPING
 		Step.MAPPING:

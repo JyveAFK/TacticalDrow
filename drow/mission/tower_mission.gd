@@ -17,6 +17,8 @@ const FLT_LATE_AFTER: float = 5.0
 const FLT_HEARD: float = 75.0
 ## The guards who come after you once you have it, seconds later.
 const FLT_CHASE_AFTER: float = 1.5
+## Won: the gunship flies on while the picture fades to black for this long, seconds.
+const FLT_FADES: float = 4.5
 
 var resSettings: TowerMissionSettings
 var nodTower: Tower
@@ -77,6 +79,8 @@ func setup(resNewSettings: TowerMissionSettings, nodNewTower: Tower, nodNewPlaye
 	nodRide.set_down.connect(_on_set_down)
 	nodRide.lost.connect(_end.bind(false))
 	nodRide.picked_up.connect(_on_picked_up)
+	if nodFight.nodGrenades != null:
+		nodFight.nodGrenades.cbWash = nodRide.wash_at
 	nodAlarm = _sound("res://drow/sound/alarm.wav", -14.0)
 	nodDone = _sound("res://drow/sound/done.wav", -4.0)
 	if nodTower.objPlan.bolQuiet:
@@ -145,6 +149,11 @@ func clear() -> void:
 
 func is_over() -> bool:
 	return enmStage == Stage.WON or enmStage == Stage.LOST
+
+
+## How dark the picture is after you have won: 0 to 1.
+func dark() -> float:
+	return clampf(fltSince / FLT_FADES, 0.0, 1.0) if enmStage == Stage.WON else 0.0
 
 
 # ---------------------------------------------------------------- guards
@@ -220,6 +229,9 @@ func _forget_above(intLevel: int) -> void:
 func _physics_process(fltDelta: float) -> void:
 	if enmStage == Stage.WAITING or is_over():
 		nodButton = null
+		if enmStage == Stage.WON:
+			fltSince += fltDelta
+			nodRide.go_dark(dark())
 		return
 	if not nodPlayer.is_afoot():
 		return
@@ -479,6 +491,7 @@ func _on_lift_arrived() -> void:
 
 func _end(bolWon: bool) -> void:
 	enmStage = Stage.WON if bolWon else Stage.LOST
+	fltSince = 0.0
 	nodAlarm.stop()
 	nodSquad.nodDream.bolBarred = true
 	nodPlayer.bolRooted = not bolWon

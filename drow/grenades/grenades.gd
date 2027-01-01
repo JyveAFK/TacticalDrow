@@ -28,6 +28,9 @@ const FLT_AHEAD: float = 2.6
 const FLT_DOTS: float = 0.45
 const INT_DOTS: int = 70
 const FLT_NOTE: float = 1.8
+## Let out in the gunship's wind, this share of it is left to be seen at all; and less wind than this, 0 to 1, doesn't matter.
+const FLT_WASHED: float = 0.35
+const FLT_CALM: float = 0.15
 
 var resSettings: GrenadeSettings = load("res://drow/grenades/grenades.tres") as GrenadeSettings
 var nodCamera: Camera3D
@@ -39,6 +42,8 @@ var arrLeft: Array[int] = [0, 0, 0, 0]
 ## Never runs out, on the test range.
 var bolEndless: bool = false
 var dicClouds: Dictionary[Kind, Array] = {}
+## func(vc3At: Vector3) -> float: how hard the gunship's blades blow there, 0 to 1 (GunshipRide.wash_at).
+var cbWash: Callable = Callable()
 var arrBooms: Array[Blast] = []
 var arrFlashes: Array[Blast] = []
 var intBoom: int = 0
@@ -78,6 +83,7 @@ func setup(nodNewCamera: Camera3D, nodNewRifle: Rifle, nodNewFight: Fight, nodNe
 			var nodCloud: GasCloud = GasCloud.new()
 			nodCloud.set_up(WebGasField.GasType.SMOKE if enmKind == Kind.SMOKE else WebGasField.GasType.TEAR_GAS,
 					resSettings.fltSmokeSight if enmKind == Kind.SMOKE else resSettings.fltGasSight, nodNewSun)
+			nodCloud.nodGrenades = self
 			add_child(nodCloud)
 			dicClouds[enmKind].append(nodCloud)
 	for intI: int in range(INT_BLASTS * 2):
@@ -122,6 +128,18 @@ func is_in_tear_gas(vc3At: Vector3) -> bool:
 		if nodCloud.is_in_gas(vc3At):
 			return true
 	return false
+
+
+## Under the gunship's blades smoke and gas are gone at once: how hard they blow there, 0 to 1.
+func wash_at(vc3At: Vector3) -> float:
+	return cbWash.call(vc3At) as float if cbWash.is_valid() else 0.0
+
+
+## What the wind would do to smoke or gas let out there, in a few words, or nothing.
+func wind_text(vc3At: Vector3) -> String:
+	if wash_at(vc3At) > FLT_CALM:
+		return "the rotor blows it away"
+	return "a fan blows it along" if TowerFan.wind_at(self, vc3At) != Vector3.ZERO else ""
 
 
 # ---------------------------------------------------------------- before and after a mission
@@ -290,7 +308,11 @@ func let_out(nodBy: Grenade) -> bool:
 		return false
 	var bolSmoke: bool = nodBy.enmKind == Kind.SMOKE
 	nodBy.nodCloud.intAwaited = maxi(nodBy.nodCloud.intAwaited - 1, 0)
-	nodBy.nodCloud.release(nodBy.global_position, resSettings.fltSmoke if bolSmoke else resSettings.fltGas, resSettings.fltSmokeStays if bolSmoke else resSettings.fltGasStays)
+	var bolWashed: bool = wash_at(nodBy.global_position) > FLT_CALM
+	if bolWashed:
+		strNote = "The rotor blows it away"
+		fltNote = FLT_NOTE
+	nodBy.nodCloud.release(nodBy.global_position, (resSettings.fltSmoke if bolSmoke else resSettings.fltGas) * (FLT_WASHED if bolWashed else 1.0), resSettings.fltSmokeStays if bolSmoke else resSettings.fltGasStays)
 	nodBy.nodClink.stream = load("res://drow/sound/hiss.wav") as AudioStream
 	nodBy.nodClink.pitch_scale = 1.0
 	nodBy.nodClink.play()

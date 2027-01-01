@@ -61,7 +61,15 @@ func setup(nodNewMission: TowerMission) -> void:
 		var nodMap: RaidOverlay = RaidOverlay.new()
 		add_child(nodMap)
 		nodMap.setup(nodMission.nodExplore)
+	nodMission.ended.connect(_on_ended)
 	nodSquad.ordered.connect(func(_enmNew: Squad.Order) -> void: fltOrder = 2.0)
+
+
+## Won, it fades to black (_draw_end): over the crosshair, the rounds and the rest too, but under the menus.
+func _on_ended(bolWon: bool) -> void:
+	var nodDark: Node = get_parent().get_node_or_null("Dark")
+	if bolWon and nodDark != null:
+		get_parent().move_child(self, nodDark.get_index() - 1)
 
 
 func _on_hurt(objHit: ShotHit) -> void:
@@ -396,7 +404,7 @@ func _bar(vc2At: Vector2, fltHigh: float, nodBody: HitBody, colBar: Color, fltLo
 
 func _draw_end() -> void:
 	var bolWon: bool = nodMission.enmStage == TowerMission.Stage.WON
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.0, 0.0, 0.02, 0.55))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.0, 0.0, 0.0, smoothstep(0.0, 1.0, nodMission.dark())) if bolWon else Color(0.0, 0.0, 0.02, 0.55))
 	_words("Mission complete" if bolWon else "Mission failed", size * 0.5 - Vector2(0.0, 30.0), 54, COL_GOOD if bolWon else COL_BAD, false)
 	_words("%d guards down" % nodMission.intKilled, size * 0.5 + Vector2(0.0, 24.0), 22, Ui.COL_TEXT, false)
 	if nodMission.nodQuiet != null:

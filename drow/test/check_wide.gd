@@ -32,6 +32,7 @@ func run(bolQuick: bool) -> void:
 	if bolQuick or mission().enmStage != TowerMission.Stage.WON:
 		return
 	await _check_quiet()
+	await CheckFans.new(nodCheck, nodWorld).run()
 
 
 func _place_you(vc3At: Vector3, vc3Look: Vector3) -> void:

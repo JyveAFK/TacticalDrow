@@ -4,7 +4,7 @@ extends Node
 ## It must end in "ALL GOOD" (exit code 0). On a fresh copy of the project run godot --headless --path . --import once first.
 ## After "--": seed=5 for other rooms and guards; quick for storming the roof alone, without the parts after it; dream to
 ## play it jumping from body to body all the way; quiet for the quiet way in alone (check_quiet.gd); measure to see how easily you are noticed there.
-## weapons tries the guns and grenades alone (check_weapons.gd); pace how you move (check_pace.gd).
+## weapons tries the guns and grenades alone (check_weapons.gd); fans the big fans of the wide building (check_fans.gd); pace how you move (check_pace.gd).
 ## music tries the sound of the music alone, in real time, so without --fixed-fps (check_music.gd).
 ## wide plays the wide building instead (WidePlan): storming it and then the quiet way in, with its lift, long stairs, sliding doors and cameras (check_wide.gd).
 ## To watch it play, open the scene in the editor and press F6 (in real time then).
@@ -52,7 +52,7 @@ class Ears:
 		var strHeard: String = "%s (%s:%d)" % [strWhy if strWhy != "" else strCode, strFile, intLine]
 		mtxHeard.lock()
 		dicHeard[strHeard] = int(dicHeard.get(strHeard, 0)) + 1
-		bolBroken = bolBroken or strFile.ends_with("check_mission.gd") or strFile.ends_with("check_quiet.gd") or strFile.ends_with("check_wide.gd") or strFile.ends_with("check_raid.gd") or strFile.ends_with("check_lift.gd") or strFile.ends_with("check_weapons.gd") or strFile.ends_with("check_pace.gd") or strFile.ends_with("check_music.gd")
+		bolBroken = bolBroken or strFile.ends_with("check_mission.gd") or strFile.ends_with("check_quiet.gd") or strFile.ends_with("check_wide.gd") or strFile.ends_with("check_raid.gd") or strFile.ends_with("check_lift.gd") or strFile.ends_with("check_weapons.gd") or strFile.ends_with("check_fans.gd") or strFile.ends_with("check_pace.gd") or strFile.ends_with("check_music.gd")
 		mtxHeard.unlock()
 
 
@@ -64,6 +64,7 @@ var bolQuick: bool = false
 var bolDreams: bool = false
 var bolQuietOnly: bool = false
 var bolWeaponsOnly: bool = false
+var bolFansOnly: bool = false
 var bolPaceOnly: bool = false
 var bolMusicOnly: bool = false
 var nodMusicCheck: CheckMusic
@@ -117,6 +118,9 @@ func _ready() -> void:
 			bolQuietOnly = true
 		elif strArg == "weapons":
 			bolWeaponsOnly = true
+		elif strArg == "fans":
+			bolFansOnly = true
+			bolWide = true
 		elif strArg == "pace":
 			bolPaceOnly = true
 		elif strArg == "music":
@@ -248,6 +252,10 @@ func _run() -> void:
 		return
 	if bolWeaponsOnly:
 		await CheckWeapons.new(self, nodWorld).run()
+		_finish()
+		return
+	if bolFansOnly:
+		await CheckFans.new(self, nodWorld).run()
 		_finish()
 		return
 	if bolPaceOnly:
@@ -411,6 +419,26 @@ func _play() -> void:
 	_expect(fltStuck < FLT_GIVES_UP, "Never stuck for long" if fltStuck < FLT_GIVES_UP else "Stuck at %s on floor %d, on the way to %s" % [vc3Here.snappedf(0.1), nodMission.intHere, nodWorld.nodTower.to_local(vc3Goes).snappedf(0.1)])
 	_expect(bolQuietHome or intFloor == nodMission.resSettings.intFloors, "Got to the lowest floor")
 	_expect(nodMission.enmStage == TowerMission.Stage.WON, "%s, in %.0f s; %d guards down, a mate down %d times, you lost %.0f health, %d jumps" % ["Won" if nodMission.enmStage == TowerMission.Stage.WON else "Not won", float(intTicks - intFrom) / 60.0, nodMission.intKilled, intDowns, fltHurt, intDreamt])
+	if nodMission.enmStage == TowerMission.Stage.WON:
+		await _check_way_home()
+
+
+## Won: the gunship flies on and up, without a pause, until the picture is black.
+func _check_way_home() -> void:
+	var nodMission: TowerMission = nodWorld.nodMission
+	var nodShip: HelicopterController = nodMission.nodRide.nodShip
+	var fltSlowest: float = INF
+	var fltRose: float = nodShip.global_position.y
+	var fltLeast: float = INF
+	var intBegan: int = intTicks
+	while nodMission.dark() < 1.0 and intTicks - intBegan < 600:
+		await get_tree().physics_frame
+		fltSlowest = minf(fltSlowest, nodShip.vc3Velocity.length())
+		fltLeast = minf(fltLeast, nodShip.vc3Velocity.y)
+	fltRose = nodShip.global_position.y - fltRose
+	_expect(fltSlowest > 15.0 and fltLeast > 2.0 and fltRose > 30.0, "The gunship flies on, never slower than %.0f m/s, and climbs %.0f m, never slower than %.1f m/s, while it gets dark" % [fltSlowest, fltRose, fltLeast])
+	_expect(nodMission.dark() >= 1.0 and nodWorld.nodView.get_index() > nodWorld.nodUi.get_node("Gear").get_index() and nodWorld.nodView.get_index() < nodWorld.nodPause.get_index(),
+			"All black after %.1f s, over the rest of the screen and under the menus" % (float(intTicks - intBegan) / 60.0))
 
 
 ## Another go: moved in the air, landed, all down, lost; and again, started over in the air.

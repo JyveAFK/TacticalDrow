@@ -4,7 +4,8 @@ extends WebGasField
 ## wherever a grenade is about to land and looks where the walls are there while that is still in the air. Two of each kind, made by Grenades.
 ##
 ## Different from the addon: finding the walls never takes more than a small part of a frame, because you are playing meanwhile; it moves with the floating
-## origin; and seen_through() is quick enough to be asked by everybody all the time.
+## origin; seen_through() is quick enough to be asked by everybody all the time; and there is wind: the gunship's blades blow it away at once, and in front of a
+## big fan (TowerFan) it spreads down the wind and hardly against it, and doesn't last as long.
 
 ## The box, metres: room to spread to all sides, and some way down a stairwell.
 const VC3_BOX: Vector3 = Vector3(32.0, 8.0, 32.0)
@@ -13,10 +14,24 @@ const FLT_UNDER: float = 3.0
 const FLT_CELL: float = 0.5
 ## A landing spot this near to the edge of the box is no good, metres.
 const FLT_EDGE: float = 8.0
+## In a fan's wind: how hard it is to spread with it, across it and against it (no less than 0.8, or it would be drawn cut off), how far down the wind the box
+## is put, metres, and how many times as fast it is over.
+const FLT_WITH_WIND: float = 0.8
+const FLT_ACROSS_WIND: float = 1.25
+const FLT_AGAINST_WIND: float = 1.9
+const FLT_DOWN_WIND: float = 5.0
+const FLT_FAN_HURRY: float = 2.0
+## Under the gunship's blades it is over this many times as fast.
+const FLT_WASH_HURRY: float = 9.0
+const FLT_WIND_EVERY: float = 0.1
 
 ## How many grenades are on their way to it.
 var intAwaited: int = 0
+var nodGrenades: Grenades
 var _intFinding: int = -1
+var _fltWindWait: float = 0.0
+## By release: how many times as fast it is over.
+var _dicHurry: Dictionary[int, float] = {}
 
 
 func set_up(enmGas: GasType, fltSight: float, nodNewSun: DirectionalLight3D) -> void:
@@ -58,8 +73,52 @@ func is_idle() -> bool:
 
 ## To where one is about to land.
 func go_round(vc3At: Vector3) -> void:
-	global_position = vc3At - Vector3.UP * FLT_UNDER
+	global_position = vc3At - Vector3.UP * FLT_UNDER + TowerFan.wind_at(self, vc3At) * FLT_DOWN_WIND
 	rescan()
+
+
+## Looks now and then how the wind is where each lot came out.
+func _physics_process(fltDelta: float) -> void:
+	_fltWindWait -= fltDelta
+	if _fltWindWait > 0.0:
+		return
+	_fltWindWait = FLT_WIND_EVERY
+	_dicHurry.clear()
+	for objRelease: Release in _objReleaseArray:
+		var vc3At: Vector3 = get_origin() + objRelease.vc3Source
+		var fltWash: float = nodGrenades.wash_at(vc3At)
+		if fltWash > Grenades.FLT_CALM:
+			stop_release(objRelease.intId)
+			_dicHurry[objRelease.intId] = lerpf(1.0, FLT_WASH_HURRY, fltWash)
+		elif TowerFan.wind_at(self, vc3At) != Vector3.ZERO:
+			_dicHurry[objRelease.intId] = FLT_FAN_HURRY
+
+
+func _process(fltDelta: float) -> void:
+	for objRelease: Release in _objReleaseArray:
+		if objRelease.bolSpreadDone:
+			objRelease.fltAge += minf(fltDelta, 0.05) * (float(_dicHurry.get(objRelease.intId, 1.0)) - 1.0)
+	super(fltDelta)
+
+
+## The next lot spreads by the wind there is where it came out. One is worked out at a time, and only before it starts is this changed.
+func _run_jobs() -> void:
+	if _objJob == null:
+		for objRelease: Release in _objReleaseArray:
+			if objRelease.intStage != Stage.DONE:
+				_weigh_steps(TowerFan.wind_at(self, get_origin() + objRelease.vc3Source))
+				break
+	super()
+
+
+func _weigh_steps(vc3Wind: Vector3) -> void:
+	for intI: int in range(_vc3iStepArray.size()):
+		var vc3Step: Vector3 = Vector3(_vc3iStepArray[intI])
+		var fltCost: float = Vector3(vc3Step.x, vc3Step.y * (fltRiseCost if vc3Step.y > 0.0 else 0.8), vc3Step.z).length() * fltCellSize
+		if vc3Wind != Vector3.ZERO:
+			var fltWith: float = vc3Step.normalized().dot(vc3Wind)
+			fltCost *= lerpf(FLT_ACROSS_WIND, FLT_WITH_WIND if fltWith > 0.0 else FLT_AGAINST_WIND, absf(fltWith))
+		_fltStepArray[intI] = fltCost
 
 
 func shift(vc3Offset: Vector3) -> void:

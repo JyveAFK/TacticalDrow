@@ -89,6 +89,9 @@ func _draw_aim() -> void:
 			colText = Grenades.ARR_COLOURS[objPicked.intWhich]
 			if nodGrenades.vc3Lands != Vector3.INF:
 				strText += "   %d m" % roundi(nodGrenades.vc3Lands.distance_to(nodGrenades.nodCamera.global_position))
+				var strWind: String = nodGrenades.wind_text(nodGrenades.vc3Lands) if nodGrenades.dicClouds.has(objPicked.intWhich) else ""
+				if strWind != "":
+					strText += "   ·   " + strWind
 		else:
 			strText = "No %s left" % objPicked.strName.to_lower()
 	if strText == "":

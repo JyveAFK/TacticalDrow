@@ -56,6 +56,15 @@ class Eye:
 	var fltSweep: float = 0.8
 
 
+## A big fan in a wall (TowerFan): its middle, which way it blows (0: +z), and what you did to it, kept while its floor is away.
+class Fan:
+	extends RefCounted
+	var vc3At: Vector3 = Vector3.ZERO
+	var fltYaw: float = 0.0
+	var bolOn: bool = true
+	var bolBroken: bool = false
+
+
 ## A doorway with sliding doors: its middle, on the floor, and how wide it is. bolAcross: in a wall that runs along z.
 class Door:
 	extends RefCounted
@@ -100,6 +109,7 @@ class Level:
 	var arrEyes: Array[Eye] = []
 	var vc3Switch: Vector3 = Vector3.INF
 	var arrDoors: Array[Door] = []
+	var arrFans: Array[Fan] = []
 	## The way down from here.
 	var enmDown: Way = Way.STAIRS
 	## How long and how deep the floor is.
