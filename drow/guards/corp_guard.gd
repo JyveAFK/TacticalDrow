@@ -5,9 +5,63 @@ extends Fighter
 ## With QuietSettings (the quiet way in) it walks a round, and takes its time to notice you: fltNotice fills while it sees or hears you. Part of the way
 ## it wonders, and goes to look; when it is full it knows. Before that it doesn't mind your team, only whoever you are in. Losing you, it calms down again.
 
+##
+## In a fight, FighterSettings.fltGungHo says how it goes about it (the pairs of numbers under "how gung-ho" below). Ordinary security (Kind) keeps to
+## cover near where it stood, walks unless it has to hurry, calls one or two others over, goes on shooting at where it last saw you, and falls back once it
+## is hurt. Those with more of it push: towards you, from cover to cover, while a friend keeps you busy, or alone.
+
 ## It has begun to wonder about something; it knows somebody is there.
 signal wondered
 signal learned
+
+enum Kind { SECURITY, VETERAN, ZEALOT }
+const DIC_KINDS: Dictionary[Kind, String] = {
+	Kind.SECURITY: "res://drow/guards/guard.tres",
+	Kind.VETERAN: "res://drow/guards/veteran.tres",
+	Kind.ZEALOT: "res://drow/guards/zealot.tres",
+}
+
+# How gung-ho it is: each pair is what it does at 0 (x) and at 1 (y).
+## How fast it runs, metres a second.
+const VC2_RUN: Vector2 = Vector2(3.6, 4.6)
+## Nearer than this to you it walks, unless it is shot at, pushes or falls back, metres.
+const VC2_WARY: Vector2 = Vector2(25.0, 0.0)
+## How far off it likes you: times fltLikes.
+const VC2_LIKES: Vector2 = Vector2(1.3, 0.4)
+## Cover nearer to you than this share of that it only takes when it pushes, or is nearer already.
+const FLT_TOO_NEAR: float = 0.6
+## How far it goes from where it stood when it heard of you, metres. Those sent after you have no such limit.
+const VC2_LEAVES: Vector2 = Vector2(5.0, 45.0)
+## How long it waits in cover once it has lost you, before it comes to look, seconds.
+const VC2_WAITS: Vector2 = Vector2(9.0, 2.0)
+## It falls back, once, with less than this share of its health.
+const VC2_FALLS_BACK: Vector2 = Vector2(0.7, 0.0)
+## Seconds between two pushes.
+const VC2_PUSHES: Vector2 = Vector2(14.0, 3.0)
+## From this much it pushes if a friend covers it; from this much alone.
+const FLT_IN_PAIRS: float = 0.35
+const FLT_ALONE: float = 0.7
+## A push: so much nearer to you, no nearer than this, metres; it gives up after FLT_PUSH_LONGEST seconds.
+const FLT_PUSH: float = 6.0
+const FLT_PUSH_NEAREST: float = 4.5
+## Alone, it comes without cover if it has found none for so long, seconds.
+const FLT_CHARGES_AFTER: float = 1.0
+const FLT_PUSH_LONGEST: float = 7.0
+## A friend this near can cover it, metres.
+const FLT_FRIEND: float = 15.0
+## Falling back: at least this much further from you, metres, and for no longer than this, seconds.
+const FLT_BACK: float = 3.0
+const FLT_BACK_LONGEST: float = 6.0
+## Those it calls over: how many, from how near and how far, and how near they come, metres.
+const INT_CALLS: int = 2
+const VC2_CALLS: Vector2 = Vector2(9.0, 30.0)
+const FLT_CALLED_NEAR: float = 6.0
+## It goes on shooting at where it last saw you for so long, seconds, unless something is right in front of it, metres.
+const FLT_PINS: float = 3.5
+const FLT_MUZZLE_ROOM: float = 3.0
+## All guards together look for cover once in so many ticks; one that finds none waits longer each time, seconds.
+const INT_LOOKS_EVERY: int = 6
+const VC2_LOOKS_AGAIN: Vector2 = Vector2(0.4, 3.0)
 
 ## Seconds from knowing to telling.
 const FLT_SHOUT: float = 0.8
@@ -20,6 +74,26 @@ const FLT_HEARSAY: float = 0.75
 const INT_ROUND: int = 3
 
 var intLevel: int = 0
+var enmKind: Kind = Kind.SECURITY
+var fltGungHo: float = 0.5
+## Where it stood when it heard of you: it keeps near there.
+var vc3Post: Vector3 = Vector3.INF
+var intNoCover: int = 0
+## Pushing: for how long, the cover it came from, and who covers it. Covering: whom.
+var bolPush: bool = false
+var fltPushFor: float = 0.0
+var fltPushWait: float = 0.0
+var objPushFrom: Fight.Cover
+var nodCoveredBy: CorpGuard
+var nodCovers: CorpGuard
+## Hurt, and on its way back; it does that once.
+var bolFallsBack: bool = false
+var bolFellBack: bool = false
+var fltBackFor: float = 0.0
+var vc3Back: Vector3 = Vector3.INF
+## It has called others over; it has been called.
+var bolCalled: bool = false
+var bolComes: bool = false
 var nodTower: Tower
 var fltIdle: float = 0.0
 var fltShout: float = 0.0
@@ -43,12 +117,21 @@ var bolFoundBody: bool = false
 var bolFound: bool = false
 
 
-func setup_guard(nodNewTower: Tower, intNewLevel: int, nodNewFight: Fight, nodNewNav: NavTiles) -> void:
+func setup_guard(nodNewTower: Tower, intNewLevel: int, nodNewFight: Fight, nodNewNav: NavTiles, enmNewKind: Kind = Kind.SECURITY) -> void:
 	nodTower = nodNewTower
 	intLevel = intNewLevel
-	var resGuard: FighterSettings = load("res://drow/guards/guard.tres") as FighterSettings
+	var resGuard: FighterSettings = load(DIC_KINDS[enmNewKind]) as FighterSettings
 	setup_fighter(nodNewFight, nodNewNav, resGuard, HitBody.Party.GUARDS, PersonModel.guard() if resGuard.bolBoxes else PersonModel.animated(true))
+	enmKind = enmNewKind
+	fltGungHo = resGuard.fltGungHo
+	fltRunSpeed = _by_nerve(VC2_RUN)
+	fltPushWait = randf_range(0.3, 1.0) * _by_nerve(VC2_PUSHES)
 	fltIdle = randf_range(1.0, 8.0)
+
+
+## Something between x, for the most careful, and y, for the most gung-ho.
+func _by_nerve(vc2Ends: Vector2) -> float:
+	return lerpf(vc2Ends.x, vc2Ends.y, fltGungHo)
 
 
 ## It doesn't know of you yet, and walks a round from where it stands (after put_at).
@@ -68,6 +151,8 @@ func keep_watch(resNewQuiet: QuietSettings, nodNewPlayer: DrowPlayer) -> void:
 func shift(vc3Offset: Vector3) -> void:
 	super(vc3Offset)
 	vc3Odd -= vc3Offset
+	vc3Post -= vc3Offset
+	vc3Back -= vc3Offset
 	for intI: int in range(arrRound.size()):
 		arrRound[intI] -= vc3Offset
 
@@ -82,6 +167,7 @@ func alarm() -> void:
 		fltLost = 0.0
 		fltKnown = 0.0
 		bolStrolls = false
+		vc3Post = global_position
 		fltWalkSpeed = resFighter.fltWalk
 		vc3Odd = Vector3.INF
 		if resQuiet != null and not nodBody.bolDown:
@@ -98,6 +184,8 @@ func _physics_process(fltDelta: float) -> void:
 					nodBot.alarm()
 	if resQuiet != null and bolAlert and not nodBody.bolDown:
 		_mind_calm(fltDelta)
+	if bolAlert and bolSees and not bolCalled and fltShout <= 0.0 and not nodBody.bolDown:
+		_call_others()
 	super(fltDelta)
 
 
@@ -105,7 +193,10 @@ func _idle(fltDelta: float) -> void:
 	if is_unaware():
 		_keep_round(fltDelta)
 		return
+	_stop_push()
+	bolFallsBack = false
 	bolHurry = bolAlert
+	bolStrolls = bolAlert and not bolHunts and fltGungHo < FLT_ALONE
 	fltIdle -= fltDelta
 	if fltIdle > 0.0:
 		return
@@ -118,16 +209,246 @@ func _idle(fltDelta: float) -> void:
 		fltFace = randf() * TAU
 		fltIdle = randf_range(4.0, 11.0)
 	if randf() < 0.45 or bolHunts:
-		var vc3To: Vector3 = nodTower.random_spot(intLevel) if bolAlert else nodTower.random_spot(intLevel, global_position, 12.0)
+		var vc3To: Vector3 = nodTower.random_spot(intLevel, global_position, 12.0)
+		if bolAlert:
+			vc3To = nodTower.random_spot(intLevel) if bolHunts else nodTower.random_spot(intLevel, vc3Post, _by_nerve(VC2_LEAVES))
 		if vc3To != Vector3.INF and (bolAlert or vc3To.distance_to(global_position) < 12.0):
 			go_to(vc3To)
 
 
 ## Nearer to them once it has lost them for a while.
 func _round() -> Vector3:
-	if nodFoe == null or _seen_ago() < 4.0:
+	if bolFallsBack:
+		return vc3Back
+	if bolComes:
+		return vc3Post
+	if bolPush:
+		return global_position.move_toward(nodFight.last_seen(HitBody.Party.GUARDS, nodFoe), FLT_PUSH)
+	if nodFoe == null or _seen_ago() < 4.0 or not (bolHunts or fltGungHo >= FLT_IN_PAIRS):
 		return global_position
 	return global_position.lerp(nodFight.last_seen(HitBody.Party.GUARDS, nodFoe), 0.5)
+
+
+# ---------------------------------------------------------------- how gung-ho
+
+func _fight(fltDelta: float) -> void:
+	_mind_hurt(fltDelta)
+	_mind_push(fltDelta)
+	_mind_friend()
+	super(fltDelta)
+	if bolComes and (bolInCover or global_position.distance_to(vc3Post) < FLT_CALLED_NEAR):
+		bolComes = false
+	if bolFallsBack and bolInCover:
+		_stop_falling_back()
+	if bolPush and bolInCover and objCover != objPushFrom:
+		_stop_push()
+	var fltFar: float = global_position.distance_to(nodFight.last_seen(HitBody.Party.GUARDS, nodFoe))
+	bolStrolls = not bolPush and not bolFallsBack and fltPressed < 0.3 and fltFar < _by_nerve(VC2_WARY)
+
+
+## Badly hurt: out of it, once, to cover further off.
+func _mind_hurt(fltDelta: float) -> void:
+	if bolFallsBack:
+		fltBackFor += fltDelta
+		if fltBackFor > FLT_BACK_LONGEST:
+			_stop_falling_back()
+		return
+	if bolFellBack or nodBody.share() >= _by_nerve(VC2_FALLS_BACK):
+		return
+	_stop_push()
+	bolFellBack = true
+	bolFallsBack = true
+	bolComes = false
+	fltBackFor = 0.0
+	var vc3Way: Vector3 = -_flat(nodFight.last_seen(HitBody.Party.GUARDS, nodFoe)).normalized()
+	vc3Back = nodNav.nearest(global_position + vc3Way * FLT_PUSH)
+	drop_cover()
+	fltCoverWait = 0.0
+
+
+func _stop_falling_back() -> void:
+	bolFallsBack = false
+	vc3Post = global_position
+
+
+## Towards you, from cover to cover. Two take turns: one goes while the other shoots.
+func _mind_push(fltDelta: float) -> void:
+	fltPushWait -= fltDelta
+	if bolPush:
+		fltPushFor += fltDelta
+		var bolThereNow: bool = objCover == null and global_position.distance_to(nodFight.last_seen(HitBody.Party.GUARDS, nodFoe)) < FLT_PUSH_NEAREST
+		if fltPushFor > FLT_PUSH_LONGEST or bolThereNow:
+			_stop_push()
+		elif fltGungHo >= FLT_ALONE and fltPushFor > FLT_CHARGES_AFTER and objCover != null and objCover == objPushFrom:
+			drop_cover() # No cover that way: then without (_stand).
+		return
+	if fltPushWait > 0.0 or fltGungHo < FLT_IN_PAIRS or bolFallsBack or bolFellBack or bolComes or nodCovers != null or fltReload > 0.0:
+		return
+	if global_position.distance_to(nodFight.last_seen(HitBody.Party.GUARDS, nodFoe)) < FLT_PUSH_NEAREST + 2.0:
+		return
+	if fltGungHo < FLT_ALONE:
+		nodCoveredBy = _friend()
+		if nodCoveredBy == null:
+			fltPushWait = 1.0
+			return
+		nodCoveredBy.nodCovers = self
+	bolPush = true
+	fltPushFor = 0.0
+	objPushFrom = objCover
+	fltStay = 0.0
+	fltCoverWait = 0.0
+
+
+func _stop_push() -> void:
+	if not bolPush:
+		return
+	bolPush = false
+	objPushFrom = null
+	fltPushWait = randf_range(0.7, 1.3) * _by_nerve(VC2_PUSHES)
+	if is_instance_valid(nodCoveredBy) and nodCoveredBy.nodCovers == self:
+		nodCoveredBy.nodCovers = null
+		nodCoveredBy.fltPushWait = minf(nodCoveredBy.fltPushWait, 0.5)
+	nodCoveredBy = null
+
+
+## The nearest who is in cover and could keep you busy meanwhile, or null.
+func _friend() -> CorpGuard:
+	var nodOut: CorpGuard = null
+	var fltNearest: float = FLT_FRIEND
+	for nodBot: Fighter in nodFight.arrBots:
+		var nodOther: CorpGuard = nodBot as CorpGuard
+		if nodOther == null or nodOther == self or nodOther.intLevel != intLevel or nodOther.nodBody.bolDown or nodOther.nodFoe == null:
+			continue
+		if not nodOther.bolInCover or nodOther.bolPush or nodOther.nodCovers != null or nodOther.bolFallsBack or nodOther.fltReload > 0.0 or nodOther.is_hindered():
+			continue
+		var fltFar: float = nodOther.global_position.distance_to(global_position)
+		if fltFar < fltNearest:
+			fltNearest = fltFar
+			nodOut = nodOther
+	return nodOut
+
+
+func is_hindered() -> bool:
+	return fltBlind > 0.0 or bolChokes
+
+
+## Covering a friend who pushes: it stays out and shoots, but for bullets too close by.
+func _mind_friend() -> void:
+	if nodCovers == null:
+		return
+	if not is_instance_valid(nodCovers) or nodCovers.nodBody.bolDown or not nodCovers.bolPush:
+		nodCovers = null
+		return
+	if bolInCover:
+		fltTurnLeft = maxf(fltTurnLeft, 0.3) if bolOut else minf(fltTurnLeft, 0.0)
+		fltStay = maxf(fltStay, 1.0)
+
+
+func _on_downed(objHit: ShotHit) -> void:
+	super(objHit)
+	_stop_push()
+	nodCovers = null
+
+
+## One or two who have nobody in sight come over.
+func _call_others() -> void:
+	if fltGungHo >= FLT_ALONE:
+		bolCalled = true
+		return
+	var arrFree: Array[CorpGuard] = []
+	for nodBot: Fighter in nodFight.arrBots:
+		var nodOther: CorpGuard = nodBot as CorpGuard
+		if nodOther == null or nodOther == self or nodOther.intLevel != intLevel or nodOther.nodBody.bolDown or not nodOther.bolAlert:
+			continue
+		var fltFar: float = nodOther.global_position.distance_to(global_position)
+		if not nodOther.bolSees and not nodOther.bolComes and not nodOther.bolHunts and not nodOther.bolFellBack and fltFar > VC2_CALLS.x and fltFar < VC2_CALLS.y:
+			arrFree.append(nodOther)
+	bolCalled = not arrFree.is_empty() # Nobody free: it goes on trying.
+	arrFree.sort_custom(func(nodA: CorpGuard, nodB: CorpGuard) -> bool:
+		return nodA.global_position.distance_squared_to(global_position) < nodB.global_position.distance_squared_to(global_position))
+	for nodOther: CorpGuard in arrFree.slice(0, INT_CALLS):
+		nodOther.come_to(global_position)
+
+
+func come_to(vc3At: Vector3) -> void:
+	vc3Post = vc3At
+	bolComes = true
+	bolCalled = true # Or those would call the next.
+	drop_cover()
+	fltCoverWait = 0.0
+
+
+func likes_from(vc3Foe: Vector3) -> float:
+	var fltNow: float = global_position.distance_to(vc3Foe)
+	if bolFallsBack:
+		return fltNow + FLT_PUSH
+	if bolPush:
+		return maxf(fltNow - FLT_PUSH, FLT_PUSH_NEAREST)
+	return resFighter.fltLikes * _by_nerve(VC2_LIKES)
+
+
+func spot_cost(vc3At: Vector3, vc3Foe: Vector3) -> float:
+	var fltNearer: float = global_position.distance_to(vc3Foe) - vc3At.distance_to(vc3Foe)
+	if bolFallsBack:
+		return INF if fltNearer > -FLT_BACK else 0.0
+	if bolPush:
+		return INF if fltNearer < 1.0 else 0.0
+	if bolHunts:
+		return 0.0
+	if fltNearer > 1.0 and vc3At.distance_to(vc3Foe) < likes_from(vc3Foe) * FLT_TOO_NEAR:
+		return INF
+	# It doesn't come at you unless it pushes, and keeps near where it stood.
+	return maxf(fltNearer - 2.0, 0.0) * (1.0 - fltGungHo) + maxf(vc3At.distance_to(vc3Post) - _by_nerve(VC2_LEAVES), 0.0) * 2.0
+
+
+## Nowhere to hide.
+func _stand(vc3Foe: Vector3) -> Vector3:
+	if bolFallsBack:
+		return vc3Back
+	if bolComes:
+		return vc3Post
+	if bolPush and fltGungHo >= FLT_ALONE:
+		return vc3Foe - Vector3.UP * 1.5
+	return super(vc3Foe)
+
+
+## Whether it would come and look for you there.
+func _would_go(vc3At: Vector3) -> bool:
+	return bolHunts or vc3At.distance_to(vc3Post) < _by_nerve(VC2_LEAVES)
+
+
+func _search(vc3Foe: Vector3) -> void:
+	if bolFallsBack:
+		go_to(vc3Back)
+	elif bolComes:
+		go_to(vc3Post)
+	elif _seen_ago() > _by_nerve(VC2_WAITS) and _would_go(vc3Foe):
+		super(vc3Foe)
+	else: # It waits for you, low.
+		bolHasGoal = false
+		bolGoing = false
+		bolCrouch = true
+
+
+func _lost(vc3Foe: Vector3) -> void:
+	if _seen_ago() > _by_nerve(VC2_WAITS) and _would_go(vc3Foe):
+		super(vc3Foe)
+
+
+func _pins() -> bool:
+	if nodFoe == null or not (bolInCover and bolOut) or fltGungHo >= FLT_ALONE or _seen_ago() > FLT_PINS or intRounds < 6:
+		return false
+	var vc3Way: Vector3 = nodBody.eye().direction_to(nodFight.last_seen(HitBody.Party.GUARDS, nodFoe) + Vector3.UP * 1.25)
+	return nodFight.is_clear(nodBody.eye(), nodBody.eye() + vc3Way * FLT_MUZZLE_ROOM)
+
+
+func _may_look_for_cover() -> bool:
+	return absi(Engine.get_physics_frames() - nodFight.intCoverTick) >= INT_LOOKS_EVERY
+
+
+func _cover_again(bolGot: bool) -> float:
+	intNoCover = 0 if bolGot else intNoCover + 1
+	return randf_range(0.7, 1.3) * minf(VC2_LOOKS_AGAIN.x * pow(2.0, maxi(intNoCover - 1, 0)), VC2_LOOKS_AGAIN.y)
 
 
 # ---------------------------------------------------------------- the quiet way in
@@ -135,6 +456,11 @@ func _round() -> Vector3:
 func _be_calm() -> void:
 	bolAlert = false
 	bolHunts = false
+	_stop_push()
+	nodCovers = null
+	bolFallsBack = false
+	bolCalled = false
+	bolComes = false
 	bolFoundBody = false
 	fltNotice = 0.0
 	fltKnown = 0.0

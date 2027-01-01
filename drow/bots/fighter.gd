@@ -8,6 +8,8 @@ const FLT_LOOK_EVERY: float = 0.16
 const FLT_FACING: float = 0.22
 ## How far to either side of its door it can shoot, radians.
 const FLT_SEAT_ARC: float = 1.2
+## Added to how far off its shots go when it only knows where they were, degrees.
+const FLT_BLINDLY: float = 2.0
 const FLT_CROUCH_SECONDS: float = 0.22
 ## In tear gas it looks this far for clean air, metres, and again after so long, seconds; it is hurt and coughs this often.
 const VC2_AIR: Vector2 = Vector2(4.0, 11.0)
@@ -373,9 +375,9 @@ func _fight(fltDelta: float) -> void:
 	bolHurry = true
 	fltStay -= fltDelta
 	fltCoverWait -= fltDelta
-	if (objCover == null or fltStay <= 0.0 or _is_flanked(vc3Foe)) and fltCoverWait <= 0.0 and not _is_busy():
-		fltCoverWait = randf_range(0.25, 0.5)
+	if (objCover == null or fltStay <= 0.0 or _is_flanked(vc3Foe)) and fltCoverWait <= 0.0 and not _is_busy() and _may_look_for_cover():
 		var objNew: Fight.Cover = nodFight.find_cover(self, vc3Foe, _round(), _roam())
+		fltCoverWait = _cover_again(objNew != null)
 		if objNew != null:
 			objCover = objNew
 			bolInCover = false
@@ -410,8 +412,23 @@ func _fight(fltDelta: float) -> void:
 	bolCrouch = not bolOut
 	# Nobody there any more: go and look.
 	if bolOut and not bolSees and _seen_ago() > 5.0:
-		fltStay = 0.0
-		_search(vc3Foe)
+		_lost(vc3Foe)
+
+
+## In cover, and nobody to be seen for a while.
+func _lost(vc3Foe: Vector3) -> void:
+	fltStay = 0.0
+	_search(vc3Foe)
+
+
+## Looking for cover takes long: one a tick, whoever it is.
+func _may_look_for_cover() -> bool:
+	return nodFight.intCoverTick != Engine.get_physics_frames()
+
+
+## Seconds until it may look again, after finding some or not.
+func _cover_again(_bolFound: bool) -> float:
+	return randf_range(0.25, 0.5)
 
 
 ## Where to go when it has lost them.
@@ -450,7 +467,10 @@ func _shoot(fltDelta: float) -> void:
 		intBurst = 0
 		fltTurnLeft = minf(fltTurnLeft, 0.0) if bolOut else fltTurnLeft # Back into cover for it.
 		return
-	if not (bolAlert and bolSees) or fltSeen < resFighter.fltReacts or fltShotWait > 0.0 or (bolCrouch and bolInCover):
+	if fltShotWait > 0.0 or (bolCrouch and bolInCover):
+		return
+	var bolPins: bool = bolAlert and not bolSees and _pins()
+	if not bolPins and (not (bolAlert and bolSees) or fltSeen < resFighter.fltReacts):
 		return
 	if absf(angle_difference(fltHeading, fltFace)) > FLT_FACING or bolRun and vc3Move.length() > 0.5:
 		return
@@ -458,7 +478,7 @@ func _shoot(fltDelta: float) -> void:
 		return
 	if intBurst <= 0:
 		intBurst = randi_range(resFighter.intBurstLeast, resFighter.intBurstMost)
-	_fire()
+	_fire(bolPins)
 	intBurst -= 1
 	fltShotWait = 60.0 / resFighter.resRifle.fltRoundsPerMinute if intBurst > 0 else randf_range(resFighter.fltPauseLeast, resFighter.fltPauseMost)
 
@@ -467,7 +487,13 @@ func _shakes() -> float:
 	return nodFight.nodGrenades.resSettings.fltShakes if nodFight.nodGrenades != null else 0.0
 
 
-func _fire() -> void:
+## Whether it goes on shooting at where it last saw somebody, to keep them there.
+func _pins() -> bool:
+	return false
+
+
+## bolBlindly: at where it last saw them.
+func _fire(bolBlindly: bool = false) -> void:
 	intRounds -= 1
 	var vc3Eye: Vector3 = nodBody.eye()
 	var fltOff: float = lerpf(resFighter.fltFirst, resFighter.fltBest, clampf(fltSeen / resFighter.fltSettles, 0.0, 1.0))
@@ -476,6 +502,9 @@ func _fire() -> void:
 		fltOff += resFighter.fltAtRunner * clampf(nodWalks.fltSpeed / 6.0, 0.0, 1.0)
 	fltOff += resFighter.fltWalking * clampf(fltSpeed / fltRunSpeed, 0.0, 1.0) + fltPressed * 1.5 + fltChoke * _shakes() + nodFoe.fltHarder + nodBody.fltHarder * 0.5
 	var vc3At: Vector3 = nodFoe.chest() if nodFight.is_clear(vc3Eye, nodFoe.chest()) else nodFoe.eye()
+	if bolBlindly:
+		fltOff += FLT_BLINDLY
+		vc3At = nodFight.last_seen(nodBody.enmSide, nodFoe) + Vector3.UP * 1.25
 	var vc2Off: Vector2 = Vector2.from_angle(randf() * TAU) * sqrt(randf()) * tan(deg_to_rad(fltOff))
 	var vc3To: Vector3 = vc3Eye.direction_to(vc3At)
 	var basAim: Basis = Basis.looking_at(vc3To) if absf(vc3To.y) < 0.99 else Basis.IDENTITY

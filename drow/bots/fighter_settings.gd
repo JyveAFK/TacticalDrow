@@ -5,11 +5,18 @@ extends Resource
 
 @export var resRifle: RifleSettings
 
+@export_group("Nerve")
+## Guards only: how gung-ho they are. 0: keeps to cover near where it stood, walks, and falls back once it is hurt; 0.5: pushes in pairs, one
+## covering the other; 1: rushes you alone, whatever it costs. It also decides how fast they run, instead of fltRun. What it does in numbers is
+## at the top of drow/guards/corp_guard.gd.
+@export_range(0.0, 1.0, 0.05) var fltGungHo: float = 0.5
+
 @export_group("Body")
 @export var fltHealth: float = 100.0
 ## Health that comes back a second, a while after the last hit (0: none).
 @export var fltRestores: float = 0.0
 @export var fltWalk: float = 2.4
+## The team: a guard's comes from fltGungHo.
 @export var fltRun: float = 4.6
 
 ## Show them as the first placeholders, built from boxes and hardly moving, instead of the animated people: to compare.
@@ -41,7 +48,7 @@ extends Resource
 @export var fltPauseMost: float = 1.2
 
 @export_group("Cover")
-## How far away they like whoever they fight, metres.
+## How far away they like whoever they fight, metres. A guard: less if it is gung-ho, more if not.
 @export var fltLikes: float = 14.0
 ## Seconds out of cover, and back in it, at a time.
 @export var fltOutLeast: float = 1.4
