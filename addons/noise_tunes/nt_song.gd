@@ -83,6 +83,11 @@ func seconds() -> float:
 	return float(arrOrder.size()) * float(NtPattern.INT_ROWS) * 15.0 / fltBpm
 
 
+## The first entry of a section ("Drop"), or -1 if it has none.
+func section(strName: String) -> int:
+	return arrSections.find(strName)
+
+
 ## Where a row starts, in frames. The off-beat rows come late by the style's swing.
 func row_frame(intRow: int, fltRate: float) -> int:
 	var fltLong: float = fltRate * 15.0 / fltBpm

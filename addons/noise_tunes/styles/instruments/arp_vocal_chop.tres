@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+strName = "Arp Vocal Chop"
+fltGain = 0.45
+fltSaw = 0.9
+fltPulse = 0.2
+fltNoise = 0.04
+intUnison = 2
+fltDetune = 14.0
+fltCutoffHz = 7000.0
+fltAttack = 0.006
+fltDecay = 0.3
+fltSustain = 0.35
+fltRelease = 0.04
+fltSeconds = 0.4
+strVowels = "aeoia"
+fltMouth = 0.9
+enmTalk = 1
+fltThroat = 1.25
+fltBite = 0.3

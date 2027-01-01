@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+strName = "Noise Riser"
+fltGain = 0.3
+fltSaw = 0.0
+fltNoise = 1.0
+fltCutoffHz = 250.0
+fltKeyFollow = 0.0
+fltResonance = 0.6
+fltFilterEnv = 5.2
+fltFilterAttack = 6.6
+fltFilterSustain = 1.0
+fltAttack = 6.6
+fltRelease = 0.02
+fltSeconds = 6.8
