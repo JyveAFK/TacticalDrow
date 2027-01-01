@@ -35,6 +35,8 @@ var enmPhase: Phase = Phase.LOCKED
 var fltTime: float = 0.0
 ## Whoever rides along: func() -> Array[Node3D] of WalkControllers, you first. func(nodWho) is asked nothing: they are teleported.
 var cbRiders: Callable = Callable()
+## func() -> bool: whether the floor you go to is there yet; the ride lasts until it is. Not set: it always is.
+var cbReady: Callable = Callable()
 var nodHum: AudioStreamPlayer3D
 
 
@@ -112,7 +114,7 @@ func _physics_process(fltDelta: float) -> void:
 				nodHum.play()
 		Phase.RIDING:
 			fltTime += fltDelta
-			if fltTime > FLT_RIDE_SECONDS:
+			if fltTime > FLT_RIDE_SECONDS and (not cbReady.is_valid() or cbReady.call()):
 				_lift(arrRiders)
 				enmPhase = Phase.THERE
 				objTo.bolOpen = true

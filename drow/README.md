@@ -68,7 +68,7 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
 - **Milestone 4, one big building** (2026-12-31): floors of 60 x 40 m, two and a half times the first tower's, put together from 44 rooms drawn by hand (offices, labs, flats where drow live, server halls,
   guards' quarters, stores, a board floor with a shrine, empty floors), with two corridors, doors that slide open for whoever comes near, and a way that crosses over: every floor's
   way down is at the other end from where you came in. One of them is a lift that passes three floors, one a long stairwell that passes two (with a camera on the quiet way in; its switch is in the security room).
-  Another building each time. "Building" on the title goes back to the first tower, which is as it was; so does a city with no roof wide enough. On all but the roof you may leave guards behind.
+  Another building each time. "Building" on the title goes back to the first tower, which is as it was. On all but the roof you may leave guards behind.
   Run in Godot 4.8 in the cloud: its own mission check in five buildings, each won twice, storming it (4 to 5 minutes) and quietly; every room and 30 buildings checked for walkability;
   no wide roof, tried once by force. Looked at in pictures. Draw calls in those pictures: 650 to 950 on the floors and 1300 on the long stairs, against about 600 in the first tower. Not tested: the frame rate on a real machine,
   whether two runs feel different to a person, the doors' and lift's sound, a gamepad.
@@ -78,13 +78,26 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
 - **A nearer edge to the city** (2026-12-31): the city is built two districts (800 m) less far out than BubbleCity's, and the fog comes in as much to hide it: `intCellsCloser` on
   `world/drow_world.tscn` (0: as BubbleCity's). In one city, counted at the start of the mission: 55 districts instead of 120 (82 with one less); the last was in 9 seconds after the cover cleared instead of 49
   (in the cloud, 4 processor cores). Pictures from over the roof, compared with the same fog and the whole city: no edge to be seen. Not tested: a real machine, the view from high up in the pilot's seat.
+- **The raid, a dungeon to explore** (2026-12-31): the first of four steps towards sites of several buildings. A glass top with two small floors stands on a skyscraper; a lift goes from
+  there into the skyscraper itself, and no further than four floors down. From then on it is wide floors (60 x 40 m), stairs at one end and then the other, one long stairwell, and the vault. On each
+  floor other rooms are sealed off and other corridors blocked. A locked door (red) is often in the way, its key card in some room on your side; barred doors (red too) open from one side and make a
+  short way back; off the way lies armour (25 more health for everybody until you are out) or security's plans (this floor and the next on your map).
+  Before you go, a briefing shows the building from the side, its floors and the route, as much as `fltIntel` in `mission/raid.tres` says (0: only the building to land on; 0.5 now; 1: all but the
+  key cards). It is the building you then get, also when you go again, until you ask for another there. M shows the map, which fills in as you go. The marker points only to what you know.
+  Only the floor you are on and the ones over and under it are there; the others are made as you come near, and what you did there (doors, guards, finds) stays.
+  It is the title's first choice of building; the wide building and the first tower are still there. The city always has a building for it now: if no skyscraper is right as it is, one is made
+  higher or lower. (Before, in cities without a wide roof, you got the first tower without being told.)
+  Run in Godot 4.8 in the cloud: whole raids won by the scripted player in five buildings, 5 to 6 minutes each; cards, bars, finds and floors coming back each by themselves; 40 raids checked for
+  walkability; a place found in 12 cities out of 12, where 3 had none before. A floor takes 40 to 150 ms on another thread, and under 2 ms of any one frame. Looked at in pictures: 830 to 1250 draw calls.
+  Not tested: whether it feels like exploring, how hard it is, the frame rate on a real machine, a gamepad.
+- Next, after Jyve has tried the raid: a second building and a skybridge; then landing at the car park, and basements; then sites of up to four buildings that remember what you did.
 - Next: 5 more kinds of mission and the way in and out made richer, 6 a city that reacts, 7 breadth.
 - **The city's texture sheet** (2026-12-31): BubbleCity's update with one sheet for all buildings, and the same sheet on the Tower's floors, the lift and the gunship.
   Run in Godot 4.8 in the cloud with a made-up sheet: pictures with and without it, a whole mission both ways. Not tested: your real sheet, the real frame rate, how much longer loading takes.
 
 Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run, Space jump, C crouch (Ctrl while held), E the computer, the cameras' switch, a guard from behind, or a manhole,
 Q dreamwalk (into who you look at, or who is best; and home), 4 5 6 into this one,
-H call the gunship or send it off, T subway train, Esc menu, F3 frame rate, F4 where bots can walk, F fly over the city and back.
+M the raid's map, H call the gunship or send it off, T subway train, Esc menu, F3 frame rate, F4 where bots can walk, F fly over the city and back.
 The team, press again for the second: 1 follow / cover (by twos; how they start), 2 stick close / hold where you look, 3 attack where you look / fall back behind you.
 In the gunship: right mouse zooms at the gun, P the gun or the pilot's seat, G the other door, L land on the roof. Flying: W S A D, Q E sideways, Space up, C down, mouse to look, V view.
 Puddles and reflections: Esc, Options.
@@ -102,7 +115,7 @@ of the sheet's metal is kept. The people, the rifles, glass, plants and whatever
 godot --headless --path . --fixed-fps 60 res://drow/test/check_mission.tscn
 ```
 
-It takes about two minutes and must end in "ALL GOOD". Run it before every pull request, with `tools/check_warnings.gd`, with `-- wide quick` (the wide building, two minutes; also takes `seed=`), and with `drow/tools/check_overlaps.gd`
+It takes about two minutes and must end in "ALL GOOD". Run it before every pull request, with `tools/check_warnings.gd`, with `-- wide quick` (the wide building, two minutes; also takes `seed=`), with `-- raid` (the raid, two minutes; also takes `quick` and `seed=`), and with `drow/tools/check_overlaps.gd`
 and `drow/tools/check_rooms.gd` (`godot --headless --path . -s drow/tools/check_rooms.gd`) after changing the Tower, the wide building or a room. `-- seed=5` plays another tower, `-- dream quick` a mission jumping from body to body all the way, `-- quiet` only the quiet way in, `-- measure` how easily you are noticed on each floor (two minutes); the start of `drow/test/check_mission.gd` says what is checked. To watch it play, open the scene and
 press F6. A milestone that adds something to the mission adds its part to this check.
 
@@ -127,13 +140,15 @@ others: a whole character too, of whom only the arms are shown. Without a model,
 
 ## What is where
 
-- `title/drow_title.tscn` (+ `drow_title.gd`): the main scene. Quiet way in, Storm the roof, which building, Options (BubbleCity's card, courier options included), Quit.
+- `title/drow_title.tscn` (+ `drow_title.gd`): the main scene. Quiet way in, Storm the roof, which building, the raid's briefing, Options (BubbleCity's card, courier options included), Quit.
 - `world/drow_world.tscn` (+ `drow_world.gd`, `DrowWorld`): starts the city and puts you on a street. Follows `game/world/world.gd` with the courier's
   steps left out, finds the building, and puts up the Tower and the mission. While the cover is up it also makes the models of what flies and stands about the streets, which BubbleCity does as you play.
   The time of night is `enmTime`; how far out the city is built, and the fog with it, is `intCellsCloser`; the building is looked for from `vc3Start` outwards.
 - `world/drow_streamer.gd` (`DrowStreamer`): BubbleCity's streamer, which also picks a skyscraper with a fitting roof and makes it lower by as much as the
+  The time of night is `enmTime`; the building is looked for from `vc3Start` outwards.
+- `world/drow_streamer.gd` (`DrowStreamer`): BubbleCity's streamer, which also picks a skyscraper with a fitting roof (or makes one the right height) and makes it lower by as much as the
   Tower stands on it. Also how many districts are made at once: many behind the cover, one while you play.
-- `mission/mission.tres` (`TowerMissionSettings`; `mission/wide.tres` for the wide building): **how hard the mission is**: floors, guards on each, how long you may be down.
+- `mission/mission.tres` (`TowerMissionSettings`; `mission/wide.tres` for the wide building, `mission/raid.tres` for the raid): **how hard the mission is**: floors, guards on each, how long you may be down.
   `bolQuiet` picks the quiet way in when you open the world itself (F6); from the title your choice there counts.
   `mission/tower_mission.gd` (`TowerMission`): the mission: puts the guards there, says what to do next, won or lost.
   `mission/gunship_ride.gd` (`GunshipRide`): the gunship in the mission: ways and circles with nothing in them, the seats and your view from them, when it
@@ -143,6 +158,12 @@ others: a whole character too, of whom only the arms are shown. Without a model,
 - `tower/tower_rooms.gd` (`TowerRooms`): **the hand-made rooms**, drawn in letters, one letter a square metre. To add one, copy one and change its letters (what each means is at the
   top of the file), then run `check_rooms.gd`. `tower/wide_plan.gd` (`WidePlan`, a `TowerPlan`): the wide building from them: which floors, which rooms, corridors, doors, ways down.
   `tower/wide_map.gd` (`WideMap`): its walkable map, floor by floor. `tower/tower_doors.gd` (`TowerDoors`): the sliding doors.
+- `tower/dungeon_plan.gd` (`DungeonPlan`, a `WidePlan`): **the raid's building**, all of it from a number: what is sealed, blocked and locked, where the card lies, and that all of it can be
+  reached. How often each happens is at its top. It knows nothing of where it stands, so more buildings can join it later.
+  `tower/tower_floors.gd` (`TowerFloors`, `Tower.nodFloors`): makes its floors as you come near, and takes them away behind you.
+- `raid/raid_explore.gd` (`RaidExplore`, `TowerMission.nodExplore`): key cards, bars, what lies about, what to look for next. `raid/raid_known.gd` (`RaidKnown`): what you know of the building, and
+  the briefing's words; what the team's hackers or seers find out goes in with `tell()`. `raid/raid_map.gd` (`RaidMap`): draws it, a floor or the building from the side.
+  `raid/briefing.gd` (`Briefing`): the briefing on the title. `raid/raid_overlay.gd` (`RaidOverlay`): the map in the mission.
 - `player/drow_player.gd` (`DrowPlayer`): you. A `CityPlayer` on foot with the view at the eyes; walking itself is `game/player/walk_controller.gd`.
 - `player/drow_controls.gd` (`DrowControls`): the shooter's keys and pad buttons. The triggers fire and aim here instead of driving.
 - `combat/rifle.tres` (`RifleSettings`, `rifle_settings.gd`): **every number of the rifle's feel**, for the Inspector.
@@ -182,14 +203,14 @@ others: a whole character too, of whom only the arms are shown. Without a model,
   The model is a placeholder. The script is the same file as in JyveAFK/VehicleControllers: make any fix in both.
 - `test/range.tscn` (+ `range.gd`, `range_player.gd`): the test range. Open it and press F6; it loads at once, without the city.
 - `test/check_mission.tscn` (+ `check_mission.gd`): plays a whole mission by itself; see "Checking a change". `test/check_quiet.gd` (`CheckQuiet`): its part for the quiet way in.
-  `test/check_wide.gd` (`CheckWide`): the wide building.
+  `test/check_wide.gd` (`CheckWide`): the wide building. `test/check_raid.gd` (`CheckRaid`): the raid.
 - `test/people.tscn` (+ `people.gd`): all the people do, side by side, and its check (your own arms too).
 - `looks/sheet_parts.gd` (`SheetParts`, + `sheet_parts.gdshader`): paints the Tower, the lift and the gunship from the city's texture sheet, with one material that shows the
   buildings' own pictures. `looks/sheet_looks.gd` (`SheetLooks`), `sheet_looks.tres`: **which area goes where**.
 - `sound/`: placeholder sounds, made by `tools/make_sounds.py`.
 - `tools/check_overlaps.gd`: finds faces of the Tower's boxes in the same place, which flicker. Run it after changing `tower_plan.gd`; the first lines of the
   file say how.
-- `tools/check_rooms.gd`: every drawn room and 30 buildings: right size, all of it can be reached. `-- show=5` draws a building's floors in letters.
+- `tools/check_rooms.gd`: every drawn room, and wide buildings and raids: right size, all of it can be reached, no way round a locked door. `-- show=5` draws a building's floors in letters, `-- raid=5` a raid's.
 - `ui/mission_view.gd` (`MissionView`): the mission on your screen: what to do, the way, health, orders, hits, the door gun's heat, the end.
 - `ui/crosshair.gd` (as wide as the spread, and the hit mark), `ui/ammo_label.gd`, `ui/frame_label.gd` (F3), `ui/drow_cover.gd` (the loading cover without the pizza).
 

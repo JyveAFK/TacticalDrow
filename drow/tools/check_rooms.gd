@@ -1,12 +1,14 @@
 extends SceneTree
-## Checks the hand-made rooms (TowerRooms) and the wide buildings made of them (WidePlan): the drawings are the right size and use only known letters, every
+## Checks the hand-made rooms (TowerRooms) and the buildings made of them, the wide one (WidePlan) and the raid (DungeonPlan): the drawings are the right size and use only known letters, every
 ## door and the ends of the middle rows are free, and in each of a few buildings you can walk from where you come in to every door, the way down, the
-## cameras' switch, the data and the lift out.
-##   godot --headless --path . -s drow/tools/check_rooms.gd   It must end in "ALL GOOD". Half a minute. -- seeds=30 for more buildings, -- show=5 draws the floors of one.
+## cameras' switch, the data and the lift out. In the raid also: to the key card before the locked door, and not past that without it.
+##   godot --headless --path . -s drow/tools/check_rooms.gd   It must end in "ALL GOOD". Half a minute. -- seeds=30 for more buildings, -- show=5 draws the floors of a wide one, -- raid=5 those of a raid.
 
 const STR_LETTERS: String = ".^-|+#=Hdtbrkl" + "TcCpPsBaSOe"
 const INT_SEEDS: int = 10
 const INT_FLOORS: int = 5
+const INT_RAID_TOP: int = 2
+const INT_RAID_FLOORS: int = 6
 ## A walk across a floor is never longer than this, metres.
 const FLT_LONGEST: float = 150.0
 
@@ -15,6 +17,10 @@ var fltShortest: float = INF
 var fltLongest: float = 0.0
 var intMostParts: int = 0
 var intMostTime: int = 0
+var intFloorsSeen: int = 0
+var intGates: int = 0
+var intBars: int = 0
+var intFinds: int = 0
 
 
 func _initialize() -> void:
@@ -33,17 +39,26 @@ func _check_all() -> void:
 		if arrRows.size() != TowerRooms.INT_DEEP or arrRows.any(func(strRow: String) -> bool: return strRow.length() != 5):
 			_wrong("A lobby isn't 5 by 10")
 	print("%d rooms looked at" % TowerRooms.all().size())
+	var intFirst: int = 1
 	var intSeeds: int = INT_SEEDS
 	for strArg: String in OS.get_cmdline_user_args():
 		if strArg.begins_with("seeds="):
 			intSeeds = int(strArg.trim_prefix("seeds="))
+		elif strArg.begins_with("from="):
+			intFirst = int(strArg.trim_prefix("from="))
 		elif strArg.begins_with("show="):
 			_show(WidePlan.build(int(strArg.trim_prefix("show=")), INT_FLOORS, true))
 			quit()
 			return
-	for intSeed: int in range(1, intSeeds + 1):
-		await _check_building(intSeed)
-	print("%d buildings: a floor is %.0f to %.0f m to cross, at most %d parts, map made in at most %d ms" % [intSeeds, fltShortest, fltLongest, intMostParts, intMostTime])
+		elif strArg.begins_with("raid="):
+			_show(DungeonPlan.raid(int(strArg.trim_prefix("raid=")), INT_RAID_TOP, INT_RAID_FLOORS, true))
+			quit()
+			return
+	for intSeed: int in range(intFirst, intFirst + intSeeds):
+		await _check_building(WidePlan.build(intSeed, INT_FLOORS, true), "Building %d" % intSeed)
+		await _check_building(DungeonPlan.raid(intSeed, INT_RAID_TOP, INT_RAID_FLOORS, true), "Raid %d" % intSeed)
+	print("%d raids: %d wide floors, %d with a locked door, %d with a barred one, %d with something to find" % [intSeeds, intFloorsSeen, intGates, intBars, intFinds])
+	print("%d buildings and as many raids: a floor is %.0f to %.0f m to cross, at most %d parts, map made in at most %d ms" % [intSeeds, fltShortest, fltLongest, intMostParts, intMostTime])
 	print("ALL GOOD" if intWrong == 0 else "%d THINGS WRONG" % intWrong)
 	quit(0 if intWrong == 0 else 1)
 
@@ -74,10 +89,50 @@ func _check_room(objRoom: TowerRooms.Room) -> void:
 	var strDoors: String = objRoom.arrRows[TowerRooms.INT_DEEP - 1] + (objRoom.arrRows[0] if objRoom.enmKind == TowerRooms.Kind.CORE else "^")
 	if not objRoom.bolOpen and (not objRoom.arrRows[TowerRooms.INT_DEEP - 1].contains("^") or not strDoors.contains("^")):
 		_wrong("%s: no door" % strWho)
+	_check_through(objRoom, strWho)
 
 
-func _check_building(intSeed: int) -> void:
-	var objPlan: WidePlan = WidePlan.build(intSeed, INT_FLOORS, true)
+## In the raid a room can be the only way through: from each door, and from either side where a door may be, you get to all the others in the room itself.
+func _check_through(objRoom: TowerRooms.Room, strWho: String) -> void:
+	const FLT_STEP: float = 0.25
+	var objPlan: WidePlan = WidePlan.new()
+	objPlan.objNow = TowerPlan.Level.new()
+	var vc2Half: Vector2 = Vector2(float(objRoom.wide()) * 0.5 + 0.4, float(TowerRooms.INT_DEEP) * 0.5 + 0.3)
+	objPlan._letters(objRoom.arrRows, Vector2.ZERO, 1.0, 1.0, Rect2(-vc2Half, vc2Half * 2.0))
+	var arrSolid: Array[Rect2] = []
+	for objPart: TowerPlan.Part in objPlan.objNow.arrParts:
+		if objPart.bolSolid and objPart.vc3At.y - objPart.vc3Size.y * 0.5 < NavTiles.FLT_HEIGHT and objPart.vc3Size.y > NavTiles.FLT_CLIMB:
+			arrSolid.append(Rect2(objPart.vc3At.x - objPart.vc3Size.x * 0.5, objPart.vc3At.z - objPart.vc3Size.z * 0.5, objPart.vc3Size.x, objPart.vc3Size.z).grow(NavTiles.FLT_RADIUS + 0.2))
+	var arrFrom: Array[Vector2] = [Vector2(-vc2Half.x + 0.75, 0.0), Vector2(vc2Half.x - 0.75, 0.0)]
+	for intRow: int in [0, TowerRooms.INT_DEEP - 1] as Array[int]:
+		for fltX: float in objPlan._doors_of(objRoom, intRow, 0.0, 1.0):
+			arrFrom.append(Vector2(fltX, (vc2Half.y - 0.8) * (-1.0 if intRow == 0 else 1.0)))
+	var objRaid: DungeonPlan = DungeonPlan.new()
+	var vc2Spot: Vector2 = objRaid._free_spot(objRaid._slot(objRoom, DungeonPlan.INT_CORE, DungeonPlan.INT_CORE), DungeonPlan.INT_MIDDLE)
+	if vc2Spot != Vector2.INF: # Where something to find would lie.
+		arrFrom.append(vc2Spot)
+	var dicSeen: Dictionary[Vector2i, bool] = {}
+	var arrTodo: Array[Vector2i] = [Vector2i((arrFrom[0] / FLT_STEP).round())]
+	dicSeen[arrTodo[0]] = true
+	while not arrTodo.is_empty():
+		var vc2iHere: Vector2i = arrTodo.pop_back()
+		for vc2iWay: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN] as Array[Vector2i]:
+			var vc2iNext: Vector2i = vc2iHere + vc2iWay
+			var vc2At: Vector2 = Vector2(vc2iNext) * FLT_STEP
+			if dicSeen.has(vc2iNext) or absf(vc2At.x) > vc2Half.x - 0.5 or absf(vc2At.y) > vc2Half.y - 0.5:
+				continue
+			if not arrSolid.any(func(rctOne: Rect2) -> bool: return rctOne.has_point(vc2At)):
+				dicSeen[vc2iNext] = true
+				arrTodo.append(vc2iNext)
+	for vc2From: Vector2 in arrFrom:
+		if not dicSeen.has(Vector2i((vc2From / FLT_STEP).round())):
+			_wrong("%s: no way inside it to %s" % [strWho, vc2From])
+	if objRoom.bolOpen and not dicSeen.keys().any(func(vc2iAt: Vector2i) -> bool: return float(vc2iAt.y) * FLT_STEP > vc2Half.y - 0.8):
+		_wrong("%s: no way in from the corridor" % strWho)
+
+
+func _check_building(objPlan: WidePlan, strWhich: String) -> void:
+	var intFloors: int = objPlan.intFloors
 	var ridMap: RID = NavigationServer3D.map_create()
 	NavigationServer3D.map_set_cell_size(ridMap, NavTiles.FLT_CELL)
 	NavigationServer3D.map_set_cell_height(ridMap, NavTiles.FLT_CELL_HIGH)
@@ -85,11 +140,8 @@ func _check_building(intSeed: int) -> void:
 	var arrMade: Array[RID] = []
 	var arrMeshes: Array[NavigationMesh] = [WideMap.stairs_map(objPlan)]
 	var intFrom: int = Time.get_ticks_msec()
-	for intLevel: int in range(INT_FLOORS + 1):
-		var resFloor: NavigationMesh = WideMap.floor_map(objPlan, intLevel)
-		NavigationServer3D.bake_from_source_geometry_data(resFloor, WideMap.floor_solid(objPlan, intLevel))
-		WideMap.keep_biggest(resFloor)
-		arrMeshes.append(resFloor)
+	for intLevel: int in range(intFloors + 1):
+		arrMeshes.append(WideMap.bake_floor(objPlan, intLevel))
 	intMostTime = maxi(intMostTime, Time.get_ticks_msec() - intFrom)
 	for resMesh: NavigationMesh in arrMeshes:
 		var ridRegion: RID = NavigationServer3D.region_create()
@@ -102,43 +154,59 @@ func _check_building(intSeed: int) -> void:
 		NavigationServer3D.link_set_start_position(ridJoin, pckJoin[0])
 		NavigationServer3D.link_set_end_position(ridJoin, pckJoin[1])
 		arrMade.append(ridJoin)
+	for intLevel: int in range(intFloors + 1):
+		for objDoor: TowerPlan.Door in WideMap.locked_doors(objPlan, intLevel):
+			var ridGate: RID = NavigationServer3D.link_create()
+			NavigationServer3D.link_set_map(ridGate, ridMap)
+			NavigationServer3D.link_set_navigation_layers(ridGate, Tower.INT_LOCKED_WAY)
+			NavigationServer3D.link_set_start_position(ridGate, WideMap.gate(objDoor)[0])
+			NavigationServer3D.link_set_end_position(ridGate, WideMap.gate(objDoor)[1])
+			arrMade.append(ridGate)
 	for intI: int in range(100):
 		await physics_frame
 		if NavigationServer3D.map_get_iteration_id(ridMap) == 0:
 			continue
 		var bolAll: bool = true # Godot takes them in one by one.
-		for intLevel: int in range(INT_FLOORS):
+		for intLevel: int in range(intFloors):
 			bolAll = bolAll and NavigationServer3D.map_get_closest_point_owner(ridMap, objPlan.stairs_foot(intLevel)) == arrMade[intLevel + 2]
 		if bolAll and NavigationServer3D.map_get_closest_point_owner(ridMap, objPlan.stairs_top(0)) == arrMade[1]:
 			break
-	for intLevel: int in range(INT_FLOORS + 1):
+	for intLevel: int in range(intFloors + 1):
 		var objLevel: TowerPlan.Level = objPlan.arrLevels[intLevel]
 		intMostParts = maxi(intMostParts, objLevel.arrParts.size())
 		var vc3From: Vector3 = objPlan.stairs_foot(intLevel - 1) if intLevel > 0 else Vector3(objPlan.vc2Pad.x, objPlan.top(), objPlan.vc2Pad.y)
-		var strFloor: String = "Building %d, floor %d (%s)" % [intSeed, intLevel, objLevel.strName]
+		var strFloor: String = "%s, floor %d (%s)" % [strWhich, intLevel, objLevel.strName]
 		var dicTo: Dictionary[String, Vector3] = {}
-		if intLevel < INT_FLOORS:
+		if intLevel < intFloors:
 			dicTo["the way down"] = objPlan.stairs_top(intLevel)
 			if objLevel.enmDown != TowerPlan.Way.LIFT: # And all the way down it.
 				dicTo["the foot of the stairs"] = objPlan.stairs_foot(intLevel)
 		else:
 			dicTo["the data"] = objPlan.vc3Goal
-			dicTo["the lift out"] = Vector3(objPlan.vc2Lift.x, objLevel.fltY, objPlan.vc2Lift.y - 2.6)
+			dicTo["the lift out"] = Vector3(objPlan.shaft_of(intLevel).x, objLevel.fltY, objPlan.shaft_of(intLevel).y - 2.6)
 		if objLevel.vc3Switch != Vector3.INF:
 			dicTo["the switch"] = objLevel.vc3Switch
 		elif not objLevel.arrEyes.is_empty():
 			_wrong("%s: cameras without a switch" % strFloor)
 		for objDoor: TowerPlan.Door in objLevel.arrDoors:
 			dicTo["the door at %s" % objDoor.vc3At.snappedf(0.1)] = objDoor.vc3At
+		var bolSmall: bool = objPlan is DungeonPlan and (objPlan as DungeonPlan).is_top(intLevel)
+		var arrLocked: Array[TowerPlan.Door] = WideMap.locked_doors(objPlan, intLevel)
+		for objFind: TowerPlan.Find in objLevel.arrFinds:
+			dicTo["the find (%s)" % TowerPlan.FindKind.keys()[objFind.enmWhat]] = objFind.vc3At
+		if objPlan is DungeonPlan and not bolSmall:
+			_check_locks(objLevel, arrLocked, ridMap, vc3From, dicTo.get("the way down", objPlan.vc3Goal) as Vector3, strFloor)
 		for strTo: String in dicTo:
-			var pckWay: PackedVector3Array = NavigationServer3D.map_get_path(ridMap, vc3From, dicTo[strTo], true)
+			if dicTo[strTo] in arrLocked.map(func(objDoor: TowerPlan.Door) -> Vector3: return objDoor.vc3At): # Its map ends before it.
+				continue
+			var pckWay: PackedVector3Array = NavigationServer3D.map_get_path(ridMap, vc3From, dicTo[strTo], true, 1 | Tower.INT_LOCKED_WAY)
 			var bolThere: bool = not pckWay.is_empty() and pckWay[-1].distance_to(dicTo[strTo]) < 0.7 and pckWay[0].distance_to(vc3From) < 0.7
 			var fltFar: float = NavTiles.length_of(pckWay)
 			if not bolThere:
 				_wrong("%s: no way to %s; it ends at %s" % [strFloor, strTo, pckWay[-1].snappedf(0.1) if not pckWay.is_empty() else Vector3.INF])
 			elif fltFar > FLT_LONGEST:
 				_wrong("%s: %.0f m to %s" % [strFloor, fltFar, strTo])
-			if strTo == "the way down" and intLevel > 0:
+			if strTo == "the way down" and intLevel > 0 and not bolSmall:
 				if bolThere and fltFar < 40.0:
 					_wrong("%s: only %.0f m across" % [strFloor, fltFar])
 				fltShortest = minf(fltShortest, fltFar)
@@ -151,11 +219,43 @@ func _check_building(intSeed: int) -> void:
 	NavigationServer3D.free_rid(ridMap)
 
 
-## Each floor from above, half a metre a letter: # high and solid, o low, : glass, D sliding door, * camera.
+## The way on is shut without the card, and the card and the switch are on this side.
+func _check_locks(objLevel: TowerPlan.Level, arrLocked: Array[TowerPlan.Door], ridMap: RID, vc3From: Vector3, vc3Goal: Vector3, strFloor: String) -> void:
+	intFloorsSeen += 1
+	var bolCard: bool = false
+	for objDoor: TowerPlan.Door in arrLocked:
+		bolCard = bolCard or objDoor.enmLock == TowerPlan.Lock.CARD
+		intGates += int(objDoor.enmLock == TowerPlan.Lock.CARD)
+		intBars += int(objDoor.enmLock == TowerPlan.Lock.BAR)
+	var arrNeeds: Array[Vector3] = []
+	if objLevel.vc3Switch != Vector3.INF:
+		arrNeeds.append(objLevel.vc3Switch)
+	for objFind: TowerPlan.Find in objLevel.arrFinds:
+		if objFind.enmWhat == TowerPlan.FindKind.CARD:
+			arrNeeds.append(objFind.vc3At)
+		else:
+			intFinds += 1
+	if not bolCard:
+		arrNeeds.append(vc3Goal)
+	elif _reaches(ridMap, vc3From, vc3Goal):
+		_wrong("%s: the locked door can be walked round" % strFloor)
+	for vc3Need: Vector3 in arrNeeds:
+		if not _reaches(ridMap, vc3From, vc3Need):
+			_wrong("%s: no way to %s without the card" % [strFloor, vc3Need.snappedf(0.1)])
+
+
+func _reaches(ridMap: RID, vc3From: Vector3, vc3To: Vector3) -> bool:
+	var pckWay: PackedVector3Array = NavigationServer3D.map_get_path(ridMap, vc3From, vc3To, true, 1)
+	return not pckWay.is_empty() and pckWay[-1].distance_to(vc3To) < 0.7
+
+
+## Each floor from above, half a metre a letter: # high and solid, o low, : glass, D sliding door, K locked, B barred, ! key card, $ something else to find, * camera.
 func _show(objPlan: WidePlan) -> void:
-	for intLevel: int in range(1, INT_FLOORS + 1):
+	for intLevel: int in range(1, objPlan.intFloors + 1):
 		var objLevel: TowerPlan.Level = objPlan.arrLevels[intLevel]
 		print("\n%s, %d floors under the roof, down by %s" % [objLevel.strName, objPlan.storey_of(intLevel), (TowerPlan.Way.keys()[objLevel.enmDown] as String).to_lower()])
+		if objPlan is DungeonPlan and (objPlan as DungeonPlan).is_top(intLevel):
+			continue
 		for intZ: int in range(80):
 			var strRow: String = ""
 			for intX: int in range(120):
@@ -171,7 +271,10 @@ func _show(objPlan: WidePlan) -> void:
 						strOne = "o"
 				for objDoor: TowerPlan.Door in objLevel.arrDoors:
 					if objDoor.vc3At.distance_to(vc3At) < 0.6:
-						strOne = "D"
+						strOne = "DKB"[objDoor.enmLock]
+				for objFind: TowerPlan.Find in objLevel.arrFinds:
+					if objFind.vc3At.distance_to(vc3At) < 0.36:
+						strOne = "$" if objFind.enmWhat != TowerPlan.FindKind.CARD else "!"
 				for objEye: TowerPlan.Eye in objLevel.arrEyes:
 					if Vector2(objEye.vc3At.x - vc3At.x, objEye.vc3At.z - vc3At.z).length() < 0.36:
 						strOne = "*"

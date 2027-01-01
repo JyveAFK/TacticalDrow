@@ -128,9 +128,11 @@ func path(vc3From: Vector3, vc3To: Vector3) -> PackedVector3Array:
 	return NavigationServer3D.map_get_path(get_world_3d().navigation_map, vc3From, vc3To, true)
 
 
-## How far it is to walk between two spots near each other, metres; INF if it is further than fltMost, or there is no way.
-func walk(vc3From: Vector3, vc3To: Vector3, fltMost: float) -> float:
+## How far it is to walk between two spots near each other, metres; INF if it is further than fltMost, or there is no way. intLayers: also over ways that
+## others don't take (Tower.INT_LOCKED_WAY).
+func walk(vc3From: Vector3, vc3To: Vector3, fltMost: float, intLayers: int = 1) -> float:
 	objAsk.map = get_world_3d().navigation_map
+	objAsk.navigation_layers = intLayers
 	objAsk.start_position = vc3From
 	objAsk.target_position = vc3To
 	objAsk.path_search_max_distance = fltMost # Or it would look all over the map for a way that isn't there.

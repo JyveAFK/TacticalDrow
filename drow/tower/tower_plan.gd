@@ -9,6 +9,12 @@ extends RefCounted
 enum Look { FLOOR, WALL, DARK, METAL, WOOD, PLANT, GLASS, CEILING, LAMP, TRIM, ALARM, SCREEN, PAD, WHITE, CLOTH, GOO }
 ## How you get down from a level: one flight of stairs, several floors of stairs in a shaft of their own, or a lift. This tower has only stairs.
 enum Way { STAIRS, LONG_STAIRS, LIFT }
+## What keeps a door shut: nothing, a key card that lies somewhere on the floor, or a bar on its other side.
+enum Lock { NONE, CARD, BAR }
+## SEALED: nobody gets in there. CORE: the block with the lift out.
+enum AreaKind { ROOM, HALL, WAY, CORE, SEALED }
+## A key card for the locked door on its floor; armour for the whole team; what security knows about this floor and the next.
+enum FindKind { CARD, ARMOUR, INTEL }
 
 ## Solid but not drawn: as a wall, and as glass (people stop at it, bullets don't).
 const INT_UNSEEN: int = -1
@@ -56,6 +62,28 @@ class Door:
 	var vc3At: Vector3 = Vector3.ZERO
 	var fltWide: float = 1.8
 	var bolAcross: bool = false
+	var enmLock: Lock = Lock.NONE
+	## BAR: from which side it opens, along the way through it (-1: the lower x or z, 1: the higher).
+	var fltOpensFrom: float = 0.0
+
+
+## A part of a floor, for the map: a room, a piece of corridor, a way in or down. Only the raid's floors (DungeonPlan) have them all.
+class Area:
+	extends RefCounted
+	var rctAt: Rect2 = Rect2()
+	var enmWhat: AreaKind = AreaKind.ROOM
+	var strName: String = ""
+	## 0 to 1: how well hidden it is from what you know before you go in.
+	var fltSecret: float = 0.0
+	## Other areas of the floor you see into from here (their numbers).
+	var arrBeside: Array[int] = []
+
+
+## Something to find: where it stands and what it is.
+class Find:
+	extends RefCounted
+	var vc3At: Vector3 = Vector3.ZERO
+	var enmWhat: FindKind = FindKind.CARD
 
 
 class Level:
@@ -74,6 +102,10 @@ class Level:
 	var arrDoors: Array[Door] = []
 	## The way down from here.
 	var enmDown: Way = Way.STAIRS
+	## How long and how deep the floor is.
+	var vc2Size: Vector2 = Vector2.ZERO
+	var arrAreas: Array[Area] = []
+	var arrFinds: Array[Find] = []
 
 
 ## How long and how deep it is; the lift that takes you out (x and z of its middle; its door is on the -z side); where the gunship lands. WidePlan has others.
@@ -116,6 +148,24 @@ func top() -> float:
 ## Which level a height belongs to: from a metre under its floor up to a metre under the next one's.
 func level_at(fltY: float) -> int:
 	return clampi(ceili((top() - fltY - 1.0) / FLT_STOREY), 0, intFloors)
+
+
+func size_of(_intLevel: int) -> Vector2:
+	return Vector2(fltLong, fltDeep)
+
+
+## Where the shaft of the lift out is on a level, and whether it only passes there: nobody gets in.
+func shaft_of(_intLevel: int) -> Vector2:
+	return vc2Lift
+
+
+func is_shaft_shut(intLevel: int) -> bool:
+	return intLevel > 0 and intLevel < intFloors
+
+
+## The height of the lowest place in it.
+func bottom() -> float:
+	return minf(height_of(intFloors), FLT_FOOT)
 
 
 ## How many floors under the roof a level is; the lift and the long stairs of the wide building pass some that are not made.
@@ -208,8 +258,12 @@ func _level(intLevel: int) -> void:
 
 ## The floor, with a hole over the stairs down.
 func _slab(intLevel: int) -> void:
+	_small_slab(intLevel, intLevel == intFloors)
+
+
+func _small_slab(intLevel: int, bolWhole: bool) -> void:
 	var intLook: int = Look.DARK if intLevel == 0 else Look.FLOOR
-	if intLevel == intFloors:
+	if bolWhole:
 		_span(Vector3(-fltLong * 0.5, -FLT_SLAB, -fltDeep * 0.5), Vector3(fltLong * 0.5, 0.0, fltDeep * 0.5), intLook)
 		return
 	# Up to the outer walls of the floor below, which reach as high as this.

@@ -6,7 +6,7 @@ extends Node3D
 ## city updates merge in cleanly. When BubbleCity's world.gd gains a new part of the city, add it to _make_city() too. For the desktop: the
 ## lighter picture for web and phones, and touch controls, are not set up here.
 ##
-## The city is built round a skyscraper near vc3Start (DrowStreamer finds it) with the Tower on top, and you come in on the gunship, in the middle
+## The city is built round a skyscraper near vc3Start (DrowStreamer finds it) with the Tower on top (and for the raid also inside it), and you come in on the gunship, in the middle
 ## of a night that never ends; what happens there is TowerMission's. Keys: W A S D, mouse, Shift to run, Space to jump, C or Ctrl to crouch,
 ## left mouse to fire, right to aim, R to reload, E for the computer or a manhole, 1 2 3 for the team, Esc for the menu, F3 for the
 ## frame rate, F4 for where bots can walk, F to fly over the city and back.
@@ -61,6 +61,8 @@ var fltLampWait: float = 0.0
 ## The city is built and you have been sent to your street.
 var bolDeployed: bool = false
 var bolWantsMission: bool = false
+## For the screen: why it isn't the building you asked for.
+var strInstead: String = ""
 ## Black until you sit in the gunship.
 var nodDark: ColorRect
 var fltOver: float = 0.0
@@ -160,8 +162,8 @@ func _make_city() -> void:
 	CityClutter.resSettings = resStreet
 	resMission = TowerMissionSettings.chosen()
 	nodStreamer = DrowStreamer.new()
-	var arrPlans: Array[TowerPlan] = [_plan()]
-	if resMission.bolWide: # Where no roof is wide enough for it, the Tower.
+	var arrPlans: Array[TowerPlan] = [resMission.plan()]
+	if resMission.bolWide: # Where there is nowhere at all for it, the Tower.
 		arrPlans.append(TowerPlan.make(1, resMission.intFloors))
 	for objOne: TowerPlan in arrPlans:
 		nodStreamer.arrStands.append(Vector3(objOne.fltLong, objOne.fltDeep, objOne.top()))
@@ -302,17 +304,13 @@ func _on_tower_found() -> void:
 	if objSite == null:
 		return
 	if nodStreamer.intWanted > 0:
-		push_warning("[DrowWorld] No roof wide enough for the wide building near the start: it is the Tower instead")
+		push_warning("[DrowWorld] Nowhere wide enough for the building near the start: it is the Tower instead")
+		strInstead = "No building near here is big enough for this one: it is the first tower instead"
 		resMission = load(TowerMissionSettings.STR_TOWER) as TowerMissionSettings
 	vc3Start = Vector3(objSite.fltX, 0.0, objSite.fltZ)
 	nodOrigin.teleport(objSite.fltX, objSite.fltZ)
 	nodCamera.global_position.y = CityGen.ground_height(objSite.fltX, objSite.fltZ) + objSite.fltHeight + 30.0
-	print("[DrowWorld] The tower: %s, x %.0f z %.0f, %.0f m high" % [objSite.strAddress, objSite.fltX, objSite.fltZ, objSite.fltHeight])
-
-
-func _plan() -> TowerPlan:
-	var intSeed: int = resMission.intSeed if resMission.intSeed != 0 else randi()
-	return WidePlan.build(intSeed, resMission.intFloors, resMission.is_quiet()) if resMission.bolWide else TowerPlan.make(intSeed, resMission.intFloors, resMission.is_quiet())
+	print("[DrowWorld] The tower: %s, x %.0f z %.0f, %.0f m high" % [objSite.strAddress, objSite.fltX, objSite.fltZ, objSite.fltHeight] + (" (made that high)" if objSite.bolMade else ""))
 
 
 ## Stands the Tower on the building's roof, once that is solid. False until then.
@@ -328,7 +326,7 @@ func _make_tower() -> bool:
 	nodTower.name = "Tower"
 	add_child(nodTower)
 	nodTower.transform = Transform3D(Basis(Vector3.UP, objSite.fltTurn), dicRoof["position"] as Vector3)
-	nodTower.setup(_plan(), nodNav, nodCamera)
+	nodTower.setup(resMission.plan(), nodNav, nodCamera)
 	nodOrigin.origin_shifted.connect(nodTower.shift)
 	nodMission = TowerMission.new()
 	_add(nodMission, "Mission")
@@ -481,4 +479,6 @@ func _physics_process(_fltDelta: float) -> void:
 	if bolWantsMission and nodSquad.bolOut:
 		bolWantsMission = false
 		nodMission.begin()
+		if strInstead != "":
+			nodMission.nodRide.note(strInstead, 10.0)
 		nodDark.hide()

@@ -193,9 +193,9 @@ func call_or_send() -> void:
 			note("The gunship is waiting out there")
 
 
-func note(strNew: String) -> void:
+func note(strNew: String, fltLong: float = 3.5) -> void:
 	strNote = strNew
-	fltNote = 3.5
+	fltNote = fltLong
 
 
 ## You sit in it, and it flies.

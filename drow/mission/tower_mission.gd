@@ -1,7 +1,7 @@
 class_name TowerMission
 extends Node3D
 ## One mission in the Tower: round the roof on the gunship (GunshipRide), clear the roof, fight your way down floor by floor, take what is in the vault, which unlocks the lift; up again, and out
-## on the gunship. Or the quiet way in: an empty roof, and guards who don't know you are there (QuietWay). Puts the guards on each floor as you get near it, says what to do next, and decides when it is won or lost.
+## on the gunship. In the raid you have to find your way down (RaidExplore), and guards on floors that are not there sleep until those are again. Or the quiet way in: an empty roof, and guards who don't know you are there (QuietWay). Puts the guards on each floor as you get near it, says what to do next, and decides when it is won or lost.
 
 signal ended(bolWon: bool)
 
@@ -27,6 +27,8 @@ var nodNav: NavTiles
 var nodRide: GunshipRide
 ## The quiet way in, or null: you storm the roof.
 var nodQuiet: QuietWay
+## The raid's map, key cards and finds, or null: another building.
+var nodExplore: RaidExplore
 var enmStage: Stage = Stage.WAITING
 ## The guards by floor. Freed ones are taken out.
 var dicGuards: Dictionary[int, Array] = {}
@@ -79,6 +81,13 @@ func setup(resNewSettings: TowerMissionSettings, nodNewTower: Tower, nodNewPlaye
 		add_child(nodQuiet)
 		nodQuiet.setup(self)
 	nodSquad.bolSneaks = nodQuiet != null
+	if nodTower.nodFloors != null:
+		nodExplore = RaidExplore.new()
+		add_child(nodExplore)
+		nodExplore.setup(self)
+		nodTower.nodFloors.cbTeam = _riders
+		nodTower.nodFloors.made.connect(_rest.bind(false))
+		nodTower.nodFloors.dropped.connect(_rest.bind(true))
 
 
 func _sound(strPath: String, fltLoud: float) -> AudioStreamPlayer:
@@ -108,6 +117,8 @@ func begin() -> void:
 
 func clear() -> void:
 	nodRide.clear()
+	if nodExplore != null:
+		nodExplore.clear()
 	for intLevel: int in dicGuards:
 		for nodGuard: CorpGuard in dicGuards[intLevel]:
 			nodGuard.queue_free()
@@ -179,8 +190,18 @@ func left_on(intLevel: int) -> int:
 	return intOut
 
 
+## Everybody on a floor of the raid that goes, standing or fallen, stays as they are until it is back.
+func _rest(intLevel: int, bolRests: bool) -> void:
+	for nodGuard: CorpGuard in dicGuards.get(intLevel, []):
+		nodGuard.process_mode = Node.PROCESS_MODE_DISABLED if bolRests else Node.PROCESS_MODE_INHERIT
+		nodGuard.visible = not bolRests
+		nodGuard.nodBody.bolAbsent = bolRests
+
+
 ## Takes away the guards of floors you won't see again.
 func _forget_above(intLevel: int) -> void:
+	if nodExplore != null:
+		return
 	for intOther: int in dicGuards.keys():
 		if intOther < intLevel - 1:
 			for nodGuard: CorpGuard in dicGuards[intOther]:
@@ -212,6 +233,8 @@ func _physics_process(fltDelta: float) -> void:
 		intHere = intNow
 	if nodQuiet != null and enmStage in [Stage.DOWN, Stage.LIFT]:
 		nodQuiet.tick(fltDelta)
+	if nodExplore != null and enmStage in [Stage.DOWN, Stage.LIFT]:
+		nodExplore.tick(fltDelta)
 	match enmStage:
 		Stage.DOWN:
 			if intHere == 0 and Input.is_action_just_pressed("drow_call"):
@@ -279,7 +302,7 @@ func _go_down(fltDelta: float) -> void:
 	if intHere > intLowest:
 		intLowest = intHere
 		_forget_above(intLowest)
-	if intLowest + 1 > intFilled and intFilled < resSettings.intFloors:
+	if intLowest + 1 > intFilled and intFilled < resSettings.intFloors and nodTower.is_floor_ready(intFilled + 1):
 		_fill(intFilled + 1)
 	if intHere != resSettings.intFloors:
 		return
@@ -294,6 +317,8 @@ func _go_down(fltDelta: float) -> void:
 	enmStage = Stage.LIFT
 	nodDone.play()
 	nodTower.nodLift.unlock()
+	if nodTower.nodFloors != null:
+		nodTower.nodFloors.arrAlso = [0, 1]
 
 
 func is_at_goal() -> bool:
@@ -406,6 +431,8 @@ func task() -> String:
 			return "Clear the roof   ·   %s" % strGuards
 		Stage.DOWN:
 			var strFloor: String = "Roof" if intHere == 0 else _floor_name()
+			if nodExplore != null and intHere > 0:
+				return "%s   ·   %s   ·   %s" % [strFloor, "clear" if intLeft == 0 else strGuards, nodExplore.quest()]
 			if intHere == resSettings.intFloors:
 				return "%s   ·   %s" % [strFloor, "Take the data" if intLeft == 0 else strGuards + ", then take the data"]
 			if resSettings.bolWide: # Too big to look for the last of them.
@@ -441,6 +468,8 @@ func _quiet_task(intLeft: int) -> String:
 		return "Nobody knows you are here. Go down the stairs"
 	var strFloor: String = _floor_name()
 	var strGuards: String = "floor clear" if intLeft == 0 else ("1 guard" if intLeft == 1 else "%d guards" % intLeft)
+	if nodExplore != null:
+		return "%s   ·   %s   ·   %s" % [strFloor, strGuards, nodExplore.quest()]
 	return "%s   ·   %s   ·   %s" % [strFloor, strGuards, "take the data" if intHere == resSettings.intFloors else _way_name()]
 
 
@@ -450,6 +479,9 @@ func target() -> Vector3:
 		Stage.ARRIVING:
 			return nodTower.pad().origin + Vector3.UP * 1.0 if nodRide.is_pilot() else Vector3.INF
 		Stage.DOWN:
+			if nodExplore != null and intHere > 0:
+				var vc3Next: Vector3 = nodExplore.target()
+				return vc3Next + Vector3.UP * 1.2 if vc3Next != Vector3.INF else vc3Next
 			if intHere == resSettings.intFloors:
 				return nodTower.goal() + Vector3.UP * 1.2
 			return nodTower.way_down(intHere) + Vector3.UP * 1.2 if left_on(intHere) == 0 or nodQuiet != null or resSettings.bolWide and intHere > 0 else Vector3.INF

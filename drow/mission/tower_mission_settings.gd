@@ -4,18 +4,30 @@ extends Resource
 
 ## Chosen on the title: the quiet way in or storming the roof. AS_SET: as bolQuiet says (opening the world in the editor, F6).
 enum Way { AS_SET, QUIET, LOUD }
+## Which building: the raid (DungeonPlan), the wide one (WidePlan) or the first tower (TowerPlan). Each has a file of these settings.
+enum Building { RAID, WIDE, TOWER }
 
 static var enmAsked: Way = Way.AS_SET
-## The building chosen on the title: the wide one (WidePlan) or the Tower. Each has a file of these settings.
-static var bolWideAsked: bool = true
+## The building chosen on the title, and for the raid which one: the briefing has shown its map, so it stays the same until you ask for another. 0: any.
+static var enmBuilding: Building = Building.RAID
+static var intAskedSeed: int = 0
 ## Kept here: a file nobody holds is read again, and what was changed in it is lost.
 static var dicHeld: Dictionary[String, TowerMissionSettings] = {}
 
 const STR_TOWER: String = "res://drow/mission/mission.tres"
 const STR_WIDE: String = "res://drow/mission/wide.tres"
+const STR_RAID: String = "res://drow/mission/raid.tres"
 
 ## The wide building: hand-made rooms, a lift and long stairs on the way down. Off: the Tower.
 @export var bolWide: bool = false
+## The raid: small floors in a glass top, then a lift into the skyscraper itself and wide floors to explore. Needs bolWide too.
+@export var bolRaid: bool = false
+## The raid: how many of intFloors are the small ones in the glass top.
+@export_range(1, 4) var intTopFloors: int = 2
+## The raid: how much of the map you have before you go in. 0: only the building to land on; 0.5: half of it; 1: all but the key cards.
+@export_range(0.0, 1.0, 0.05) var fltIntel: float = 0.5
+## The raid: health that armour found on the way adds to everybody in the team, until the mission is over.
+@export var fltArmour: float = 25.0
 
 ## The quiet way in: nobody on the roof, guards who don't know you are there, cameras and an alarm (drow/quiet). Off: you storm the roof.
 @export var bolQuiet: bool = false
@@ -42,10 +54,31 @@ const STR_WIDE: String = "res://drow/mission/wide.tres"
 
 
 static func chosen() -> TowerMissionSettings:
-	var strFile: String = STR_WIDE if bolWideAsked else STR_TOWER
+	var strFile: String = ([STR_RAID, STR_WIDE, STR_TOWER] as Array[String])[enmBuilding]
 	if not dicHeld.has(strFile):
 		dicHeld[strFile] = load(strFile) as TowerMissionSettings
 	return dicHeld[strFile]
+
+
+## The building, from its number.
+func plan() -> TowerPlan:
+	if bolRaid:
+		return DungeonPlan.raid(raid_seed(), intTopFloors, intFloors, is_quiet())
+	var intOne: int = intSeed if intSeed != 0 else randi()
+	return WidePlan.build(intOne, intFloors, is_quiet()) if bolWide else TowerPlan.make(intOne, intFloors, is_quiet())
+
+
+## The raid keeps its building until another_raid().
+func raid_seed() -> int:
+	if intSeed != 0:
+		return intSeed
+	if intAskedSeed == 0:
+		another_raid()
+	return intAskedSeed
+
+
+static func another_raid() -> void:
+	intAskedSeed = randi_range(1, 999999)
 
 
 func is_quiet() -> bool:

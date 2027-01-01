@@ -1,0 +1,763 @@
+class_name DungeonPlan
+extends WidePlan
+## The raid: a few small floors in a glass top on the skyscraper, a lift from there down into the skyscraper itself, and then wide floors to find your way through.
+## Plain data from one number, like the other plans, so the briefing can draw its map before anything is built; Tower builds it floor by floor as you go.
+##
+## A wide floor is WidePlan's (hand-made rooms, two corridors, rooms in the middle), but some of its rooms are sealed off and its corridors blocked here and there, other ones on
+## each floor. On most floors a locked door cuts it in two, and the key card lies somewhere on your side. Now and then a barred door makes a short way back. Off the way,
+## there is something worth finding. Whatever is drawn, _is_good() has made sure that all of it can be reached.
+##
+## The height 0 is the skyscraper's roof: the glass top stands on it, the wide floors are under it. BubbleCity's buildings are walls without an inside, seen only from
+## outside, so from in here you look out over the city through our windows. More buildings and bridges between them can join this later: a plan knows nothing of where it stands.
+
+## What is where two pieces of a corridor meet.
+enum Cross { OPEN, DOOR, BLOCKED, GATE, BAR }
+
+const FLT_TOP_LONG: float = 36.0
+const FLT_TOP_DEEP: float = 24.0
+const VC2_TOP_LIFT: Vector2 = Vector2(0.0, 10.0)
+const VC2_WIDE_LIFT: Vector2 = Vector2(0.0, -3.7)
+## Floors the lift passes on its way down into the building.
+const INT_PASSED: int = 3
+## Between the skyscraper's roof and the ceiling of the first floor in it.
+const FLT_UNDER_ROOF: float = 0.3
+## Layouts tried for each floor; the best is taken.
+const INT_TRIES: int = 60
+const INT_CORE: int = 2
+## How often: a room is sealed, a corridor blocked, a door across it, a locked door.
+const FLT_SEALED: float = 0.24
+const FLT_BLOCKED: float = 0.28
+const FLT_DOORS: float = 0.5
+const FLT_GATES: float = 0.8
+## Doors from one room to the next.
+const FLT_SIDE_DOORS: float = 0.4
+## The numbers of a floor's places, for finding ways through it: pieces of corridor, rooms along the sides (row by row), rooms in the middle.
+const INT_ROOMS: int = 10
+const INT_MIDDLE: int = 20
+const INT_PLACES: int = 25
+
+
+## The way down from a small floor: its stairs are where TowerPlan has them.
+class TopLink:
+	extends Link
+
+	func middle() -> Vector2:
+		return Vector2(fltEnd * TowerPlan.FLT_STAIR_X, 0.0)
+
+
+## One try at a floor.
+class Draft:
+	extends RefCounted
+	## By row (0: along -z, 1: along +z), then by column. The middle's own: null for the lift's block.
+	var arrRows: Array[Array] = []
+	var arrMiddle: Array[Slot] = []
+	## By row, then by the column on the lower side: what is across the corridor, and whether a door leads from room to room.
+	var arrCross: Array[Array] = [[], []]
+	var arrSide: Array[Array] = [[], []]
+	var arrMidSide: Array[bool] = [false, false, false, false]
+	## Where the locked door is; -1: none.
+	var intGateRow: int = -1
+	var intGateAt: int = -1
+	var intStart: int = 0
+	var intGoal: int = 0
+	## Which places each leads to, but for locked and barred doors; and how far each is from the start (-1: no way).
+	var arrNext: Array[Array] = []
+	var arrFar: Array[int] = []
+	## The same without a card.
+	var arrFarShut: Array[int] = []
+	var intCard: int = -1
+	var intFind: int = -1
+	var fltScore: float = -INF
+
+
+var intTop: int = 2
+var intSmallWas: int = -1
+var dicDrafts: Dictionary[int, Draft] = {}
+
+
+## intNewFloors: all of them, intNewTop of those in the glass top.
+static func raid(intSeed: int, intNewTop: int, intNewFloors: int, bolNewQuiet: bool) -> DungeonPlan:
+	var objOut: DungeonPlan = DungeonPlan.new()
+	objOut.objRandom.seed = intSeed
+	objOut.intTop = maxi(intNewTop, 1)
+	objOut.intFloors = maxi(intNewFloors, objOut.intTop + 2)
+	objOut.bolQuiet = bolNewQuiet
+	objOut._choose()
+	for intLevel: int in range(objOut.intFloors + 1):
+		objOut._level(intLevel)
+	return objOut
+
+
+func is_top(intLevel: int) -> bool:
+	return intLevel <= intTop
+
+
+func size_of(intLevel: int) -> Vector2:
+	return Vector2(FLT_TOP_LONG, FLT_TOP_DEEP) if is_top(intLevel) else Vector2(60.0, 40.0)
+
+
+func shaft_of(intLevel: int) -> Vector2:
+	return VC2_TOP_LIFT if is_top(intLevel) else VC2_WIDE_LIFT
+
+
+## On the lowest small floor the shaft holds the lift down; on the others it only passes.
+func is_shaft_shut(intLevel: int) -> bool:
+	return intLevel > 0 and intLevel != intTop and intLevel != intFloors
+
+
+func cabin_of(intLevel: int, bolBelow: bool) -> Vector2:
+	return VC2_TOP_LIFT if intLevel == intTop and not bolBelow else arrLinks[intLevel].cabin()
+
+
+func _choose() -> void:
+	vc2Pad = Vector2(6.5, -2.0)
+	var fltEnd: float = -1.0 if objRandom.randf() < 0.5 else 1.0
+	for intI: int in range(intFloors):
+		var objLink: Link = TopLink.new() if intI < intTop else Link.new()
+		if intI < intTop:
+			objLink.fltEnd = stairs_side(intI)
+			objLink.fltRow = 1.0
+		else:
+			objLink.fltEnd = fltEnd
+			objLink.fltRow = -1.0 if objRandom.randf() < 0.5 else 1.0
+			fltEnd = -fltEnd
+		arrLinks.append(objLink)
+	arrLinks[intTop].enmWay = Way.LIFT
+	arrLinks[objRandom.randi_range(intTop + 1, intFloors - 1)].enmWay = Way.LONG_STAIRS
+	var arrPool: Array[TowerRooms.Kind] = [TowerRooms.Kind.OFFICES, TowerRooms.Kind.LABS, TowerRooms.Kind.FLATS, TowerRooms.Kind.SERVERS, TowerRooms.Kind.GUARDS,
+		TowerRooms.Kind.STORES, TowerRooms.Kind.BOARD, TowerRooms.Kind.EMPTY]
+	for intI: int in range(1, intFloors):
+		arrKinds.append(TowerRooms.Kind.OFFICES if intI <= intTop or arrPool.is_empty() else arrPool.pop_at(objRandom.randi_range(0, arrPool.size() - 1)))
+	arrKinds.append(TowerRooms.Kind.VAULT)
+	arrHeights.resize(intFloors + 1)
+	for intI: int in range(intFloors + 1):
+		if intI <= intTop:
+			arrHeights[intI] = FLT_FOOT + FLT_STOREY * float(intTop - intI)
+		elif intI == intTop + 1:
+			arrHeights[intI] = -FLT_UNDER_ROOF - FLT_STOREY * float(1 + INT_PASSED)
+		else:
+			arrHeights[intI] = arrHeights[intI - 1] - FLT_STOREY * float(1 + _passes(intI - 1))
+
+
+func _passes(intLevel: int) -> int:
+	return INT_PASSED if intLevel == intTop else super(intLevel)
+
+
+# ---------------------------------------------------------------- the levels
+
+func _level(intLevel: int) -> void:
+	var vc2Size: Vector2 = size_of(intLevel)
+	fltLong = vc2Size.x
+	fltDeep = vc2Size.y
+	vc2Lift = shaft_of(intLevel)
+	objNow = Level.new()
+	objNow.fltY = height_of(intLevel)
+	objNow.vc2Size = vc2Size
+	arrLevels.append(objNow)
+	arrTaken.clear()
+	if intLevel < intFloors:
+		objNow.enmDown = arrLinks[intLevel].enmWay
+	if is_top(intLevel):
+		_small_level(intLevel)
+		return
+	_slab(intLevel)
+	if intLevel == intTop + 1: # The others have the floor above for a ceiling.
+		_span(Vector3(-fltLong * 0.5 + FLT_WALL, FLT_HIGH, -fltDeep * 0.5 + FLT_WALL), Vector3(fltLong * 0.5 - FLT_WALL, FLT_STOREY, fltDeep * 0.5 - FLT_WALL), Look.FLOOR)
+	if intLevel < intFloors:
+		_way_down(arrLinks[intLevel])
+	_way_in(arrLinks[intLevel - 1])
+	_outside()
+	_fill_floor(intLevel)
+
+
+## Inside the skyscraper nobody sees the floors that are passed.
+func _blind_floors(_fltLow: float, _intPasses: int) -> void:
+	pass
+
+
+## As the first tower's, but for the way down from the lowest.
+func _small_level(intLevel: int) -> void:
+	arrTaken.append(Rect2(-2.6, vc2Lift.y - 4.2, 5.2, 7.0)) # In front of the lift.
+	_small_slab(intLevel, intLevel == intTop)
+	if intLevel > 0:
+		_stairs_room(stairs_side(intLevel - 1), true)
+	if intLevel < intTop:
+		_stairs_room(stairs_side(intLevel), false)
+		_flight(stairs_side(intLevel))
+	var objArea: Area = _area(Rect2(-fltLong * 0.5, -fltDeep * 0.5, fltLong, fltDeep), AreaKind.ROOM, "")
+	if intLevel == 0:
+		_roof()
+		objArea.strName = objNow.strName
+		return
+	_outside()
+	_lift_shaft(intLevel == intTop)
+	_ceiling()
+	if intLevel == intTop:
+		_mark(vc2Lift)
+		_foot()
+	# The servers' wall would stand in front of the lift.
+	var intKind: int = objRandom.randi_range(0, 2 if intLevel == intTop else 3)
+	if intKind == intSmallWas: # Not the same twice.
+		intKind = (intKind + 1) % 3
+	intSmallWas = intKind
+	match intKind:
+		0:
+			_offices()
+		1:
+			_lounge()
+		2:
+			_stores()
+		_:
+			_servers()
+	objArea.strName = objNow.strName
+
+
+func _area(rctAt: Rect2, enmWhat: AreaKind, strName: String) -> Area:
+	var objArea: Area = Area.new()
+	objArea.rctAt = rctAt
+	objArea.enmWhat = enmWhat
+	objArea.strName = strName
+	objArea.fltSecret = objRandom.randf()
+	objNow.arrAreas.append(objArea)
+	return objArea
+
+
+# ---------------------------------------------------------------- a wide floor
+
+func _fill_floor(intLevel: int) -> void:
+	var enmKind: TowerRooms.Kind = arrKinds[intLevel - 1]
+	objNow.strName = TowerRooms.DIC_NAMES[enmKind]
+	objNow.colLamp = TowerRooms.DIC_LAMPS[enmKind]
+	var bolEye: bool = objRandom.randf() < 0.6
+	var bolWatched: bool = bolEye or enmKind == TowerRooms.Kind.VAULT or objNow.enmDown == Way.LONG_STAIRS
+	var bolGate: bool = objRandom.randf() < FLT_GATES
+	var objBest: Draft = null
+	for intTry: int in range(INT_TRIES * 4):
+		if intTry >= INT_TRIES and objBest != null:
+			break
+		# If it won't work with a locked door, then without.
+		var objDraft: Draft = _draft(intLevel, enmKind, bolWatched, bolGate and intTry < INT_TRIES * 2)
+		if _is_good(objDraft, bolWatched):
+			objDraft.fltScore = _score(objDraft, intLevel)
+			if objBest == null or objDraft.fltScore > objBest.fltScore:
+				objBest = objDraft
+	if objBest == null: # Never seen; the check tries hundreds.
+		push_error("[DungeonPlan] No way through floor %d" % intLevel)
+		return
+	dicDrafts[intLevel] = objBest
+	_make(objBest, arrLinks[intLevel - 1], bolEye)
+
+
+static func _row_z(intRow: int) -> float:
+	return -1.0 if intRow == 0 else 1.0
+
+
+func _draft(intLevel: int, enmKind: TowerRooms.Kind, bolWatched: bool, bolGate: bool) -> Draft:
+	var objOut: Draft = Draft.new()
+	var objIn: Link = arrLinks[intLevel - 1]
+	var objDown: Link = arrLinks[intLevel] if intLevel < intFloors else null
+	for intRow: int in range(2):
+		var arrSlots: Array[Slot] = []
+		arrSlots.resize(INT_COLUMNS)
+		objOut.arrRows.append(arrSlots)
+	for objLink: Link in [objIn, objDown] as Array[Link]:
+		if objLink != null:
+			var objSlot: Slot = _slot(null, objLink.column(), objLink.column())
+			objSlot.bolLink = true
+			objOut.arrRows[0 if objLink.fltRow < 0.0 else 1][objLink.column()] = objSlot
+	objOut.intStart = _room_place(0 if objIn.fltRow < 0.0 else 1, objIn.column())
+	if objDown != null:
+		objOut.intGoal = _room_place(0 if objDown.fltRow < 0.0 else 1, objDown.column())
+	else:
+		var intVault: int = 0 if objIn.fltEnd > 0.0 else INT_COLUMNS - 2
+		var intVaultRow: int = objRandom.randi_range(0, 1)
+		_place(objOut.arrRows[intVaultRow], intVault, _pick(TowerRooms.Kind.VAULT, TowerRooms.INT_WIDER))
+		objOut.intGoal = _room_place(intVaultRow, intVault)
+	if bolWatched:
+		_place(objOut.arrRows[objRandom.randi_range(0, 1)], 1 if objIn.fltEnd < 0.0 else INT_COLUMNS - 2, _pick(TowerRooms.Kind.SECURITY, TowerRooms.INT_WIDE))
+	var arrUsed: Array[TowerRooms.Room] = []
+	for intRow: int in range(2):
+		var arrSlots: Array[Slot] = objOut.arrRows[intRow]
+		for intI: int in range(INT_COLUMNS):
+			if arrSlots[intI] == null and objRandom.randf() < FLT_SEALED:
+				arrSlots[intI] = _slot(null, intI, intI)
+				arrSlots[intI].bolSealed = true
+		_choose_rooms(arrSlots, enmKind, arrUsed)
+		for objSlot: Slot in arrSlots:
+			objSlot.fltFlip = -1.0 if objRandom.randf() < 0.5 else 1.0
+	var arrCores: Array[TowerRooms.Room] = []
+	for intI: int in range(INT_COLUMNS):
+		var objSlot: Slot = null
+		if intI != INT_CORE:
+			objSlot = _slot(_pick(TowerRooms.Kind.CORE, TowerRooms.INT_WIDE, arrCores), intI, intI)
+			arrCores.append(objSlot.objRoom)
+			objSlot.bolSealed = objRandom.randf() < FLT_SEALED
+			objSlot.fltFlip = -1.0 if objRandom.randf() < 0.5 else 1.0
+		objOut.arrMiddle.append(objSlot)
+	if bolGate:
+		objOut.intGateRow = objRandom.randi_range(0, 1)
+		# Not right where you come in, nor right before the way down.
+		objOut.intGateAt = objRandom.randi_range(1, INT_COLUMNS - 3)
+	for intRow: int in range(2):
+		for intI: int in range(INT_COLUMNS - 1):
+			var enmCross: Cross = Cross.OPEN
+			if intI == objOut.intGateAt:
+				enmCross = Cross.GATE if intRow == objOut.intGateRow else Cross.BLOCKED
+			elif _is_clear_at(objOut, intRow, intI):
+				var fltRoll: float = objRandom.randf()
+				enmCross = Cross.BLOCKED if fltRoll < FLT_BLOCKED else (Cross.DOOR if fltRoll < FLT_BLOCKED + FLT_DOORS else Cross.OPEN)
+			objOut.arrCross[intRow].append(enmCross)
+			objOut.arrSide[intRow].append(intI != objOut.intGateAt and objRandom.randf() < FLT_SIDE_DOORS)
+	for intI: int in [0, INT_COLUMNS - 2] as Array[int]:
+		objOut.arrMidSide[intI] = objRandom.randf() < FLT_SIDE_DOORS
+	_join_up(objOut)
+	return objOut
+
+
+static func _room_place(intRow: int, intColumn: int) -> int:
+	return INT_ROOMS + intRow * INT_COLUMNS + intColumn
+
+
+static func _hall_place(intRow: int, intColumn: int) -> int:
+	return intRow * INT_COLUMNS + intColumn
+
+
+## Where a room's doors to a corridor are along x. Of one in the middle: to the corridor of that row.
+func _slot_doors(objSlot: Slot, intRow: int, bolMiddle: bool) -> Array[float]:
+	if objSlot == null or objSlot.bolSealed:
+		return []
+	var fltMiddle: float = (_column_x(objSlot.intFrom) + _column_x(objSlot.intTo)) * 0.5
+	if objSlot.bolLink:
+		return [fltMiddle + (2.6 if objSlot.intFrom == 0 else -2.6)]
+	if objSlot.objRoom.bolOpen:
+		return []
+	return _doors_of(objSlot.objRoom, 0 if bolMiddle and intRow == 0 else TowerRooms.INT_DEEP - 1, fltMiddle, objSlot.fltFlip)
+
+
+func _is_open(objSlot: Slot) -> bool:
+	return objSlot != null and not objSlot.bolSealed and not objSlot.bolLink and objSlot.objRoom.bolOpen
+
+
+## Whether no door is where something across the corridor would stand, between a column and the next.
+func _is_clear_at(objDraft: Draft, intRow: int, intColumn: int) -> bool:
+	var fltAt: float = _column_x(intColumn) + FLT_COLUMN * 0.5
+	for intI: int in [intColumn, intColumn + 1] as Array[int]:
+		for fltDoor: float in _slot_doors(objDraft.arrRows[intRow][intI], intRow, false) + _slot_doors(objDraft.arrMiddle[intI], intRow, true):
+			if absf(fltDoor - fltAt) < FLT_DOOR_WIDE * 0.5 + 1.3:
+				return false
+	return true
+
+
+## Which place leads to which, and how far each is from where you come in.
+func _join_up(objDraft: Draft) -> void:
+	for intI: int in range(INT_PLACES):
+		objDraft.arrNext.append([])
+	for intRow: int in range(2):
+		var arrSlots: Array[Slot] = objDraft.arrRows[intRow]
+		for intI: int in range(INT_COLUMNS):
+			var intHall: int = _hall_place(intRow, intI)
+			if intI < INT_COLUMNS - 1 and objDraft.arrCross[intRow][intI] in [Cross.OPEN, Cross.DOOR]:
+				_join(objDraft, intHall, intHall + 1)
+			for bolMiddle: bool in [false, true] as Array[bool]:
+				var objSlot: Slot = objDraft.arrMiddle[intI] if bolMiddle else arrSlots[intI]
+				if objSlot == null:
+					continue
+				var intRoom: int = INT_MIDDLE + intI if bolMiddle else _room_place(intRow, objSlot.intFrom)
+				if _is_open(objSlot):
+					_join(objDraft, intHall, intRoom)
+				for fltDoor: float in _slot_doors(objSlot, intRow, bolMiddle):
+					if _column_at(fltDoor) == intI:
+						_join(objDraft, intHall, intRoom)
+			if intI < INT_COLUMNS - 1 and _is_joined(objDraft, intRow, intI):
+				_join(objDraft, _room_place(intRow, arrSlots[intI].intFrom), _room_place(intRow, arrSlots[intI + 1].intFrom))
+	for intI: int in [0, INT_COLUMNS - 2] as Array[int]:
+		if objDraft.arrMidSide[intI] and not objDraft.arrMiddle[intI].bolSealed and not objDraft.arrMiddle[intI + 1].bolSealed:
+			_join(objDraft, INT_MIDDLE + intI, INT_MIDDLE + intI + 1)
+	objDraft.arrFarShut = _spread(objDraft, objDraft.intStart)
+	if objDraft.intGateAt >= 0:
+		var intGate: int = _hall_place(objDraft.intGateRow, objDraft.intGateAt)
+		_join(objDraft, intGate, intGate + 1)
+	objDraft.arrFar = _spread(objDraft, objDraft.intStart)
+
+
+static func _column_at(fltX: float) -> int:
+	return clampi(floori(fltX / FLT_COLUMN + float(INT_COLUMNS) * 0.5), 0, INT_COLUMNS - 1)
+
+
+## Whether you get from the room in a column to the next one's: a door, or no wall at all.
+func _is_joined(objDraft: Draft, intRow: int, intColumn: int) -> bool:
+	var objHere: Slot = objDraft.arrRows[intRow][intColumn]
+	var objNext: Slot = objDraft.arrRows[intRow][intColumn + 1]
+	if objHere == objNext or objHere.bolSealed or objNext.bolSealed:
+		return false
+	return objDraft.arrSide[intRow][intColumn] or _has_no_wall(objDraft, intRow, intColumn)
+
+
+## Two rooms without a wall to the corridor have none between them either; but there is one where the locked door is.
+func _has_no_wall(objDraft: Draft, intRow: int, intColumn: int) -> bool:
+	return intColumn != objDraft.intGateAt and _is_open(objDraft.arrRows[intRow][intColumn]) and _is_open(objDraft.arrRows[intRow][intColumn + 1])
+
+
+static func _join(objDraft: Draft, intA: int, intB: int) -> void:
+	if not objDraft.arrNext[intA].has(intB):
+		objDraft.arrNext[intA].append(intB)
+		objDraft.arrNext[intB].append(intA)
+
+
+## How many places away each is from one of them; -1 if there is no way.
+static func _spread(objDraft: Draft, intFrom: int) -> Array[int]:
+	var arrOut: Array[int] = []
+	arrOut.resize(INT_PLACES)
+	arrOut.fill(-1)
+	arrOut[intFrom] = 0
+	var arrTodo: Array[int] = [intFrom]
+	while not arrTodo.is_empty():
+		var intHere: int = arrTodo.pop_front()
+		for intOther: int in objDraft.arrNext[intHere]:
+			if arrOut[intOther] < 0:
+				arrOut[intOther] = arrOut[intHere] + 1
+				arrTodo.append(intOther)
+	return arrOut
+
+
+## The places on a shortest way to one.
+static func _way_to(objDraft: Draft, intTo: int) -> Array[int]:
+	var arrOut: Array[int] = [intTo]
+	while objDraft.arrFar[arrOut[-1]] > 0:
+		for intOther: int in objDraft.arrNext[arrOut[-1]]:
+			if objDraft.arrFar[intOther] == objDraft.arrFar[arrOut[-1]] - 1:
+				arrOut.append(intOther)
+				break
+	return arrOut
+
+
+## The room in a place, or null if it is a corridor or the second half of a wide one.
+static func _slot_in(objDraft: Draft, intPlace: int) -> Slot:
+	if intPlace < INT_ROOMS:
+		return null
+	if intPlace >= INT_MIDDLE:
+		return objDraft.arrMiddle[intPlace - INT_MIDDLE]
+	var intOff: int = intPlace - INT_ROOMS
+	var intColumn: int = intOff % INT_COLUMNS
+	@warning_ignore("integer_division") # Which row: whole ones.
+	var objSlot: Slot = objDraft.arrRows[intOff / INT_COLUMNS][intColumn]
+	return objSlot if objSlot.intFrom == intColumn else null
+
+
+## Whether a floor works: you get to the way down, though not without the card if there is a locked door, and to what you need before it. What
+## can't be reached is sealed. Picks where the card and the other things are.
+func _is_good(objDraft: Draft, bolWatched: bool) -> bool:
+	if objDraft.arrFar[objDraft.intGoal] < 0:
+		return false
+	var bolGate: bool = objDraft.intGateAt >= 0
+	if bolGate:
+		if objDraft.arrFarShut[objDraft.intGoal] >= 0:
+			return false
+		for intRow: int in range(2):
+			if not _is_clear_at(objDraft, intRow, objDraft.intGateAt) or objDraft.arrRows[intRow][objDraft.intGateAt].intTo > objDraft.intGateAt:
+				return false
+	if arrLevels.size() - 1 == intFloors and objDraft.arrFar[_hall_place(0, INT_CORE)] < 0: # The lift out.
+		return false
+	var arrGood: Array[int] = []
+	var arrOnWay: Array[int] = _way_to(objDraft, objDraft.intGoal)
+	for intPlace: int in range(INT_ROOMS, INT_PLACES):
+		var objSlot: Slot = _slot_in(objDraft, intPlace)
+		if objSlot == null or objSlot.bolLink or objSlot.bolSealed:
+			continue
+		var bolSecurity: bool = objSlot.objRoom.enmKind == TowerRooms.Kind.SECURITY
+		if objDraft.arrFar[intPlace] < 0:
+			if bolSecurity:
+				return false
+			objSlot.bolSealed = true
+		elif bolSecurity:
+			# The switch must not be behind what it is for.
+			if bolWatched and objDraft.arrFarShut[intPlace] < 0:
+				return false
+		elif objSlot.objRoom.enmKind != TowerRooms.Kind.VAULT and _free_spot(objSlot, intPlace) != Vector2.INF:
+			arrGood.append(intPlace)
+	if bolGate:
+		objDraft.intCard = _furthest(objDraft, arrGood, arrOnWay, objDraft.arrFarShut)
+		if objDraft.intCard < 0 or objDraft.arrFarShut[objDraft.intCard] < 3:
+			return false
+		arrGood.erase(objDraft.intCard)
+	objDraft.intFind = _furthest(objDraft, arrGood, arrOnWay, objDraft.arrFar)
+	_bar_one(objDraft)
+	return true
+
+
+## The room that is the furthest off the way, of those there is a way to.
+func _furthest(objDraft: Draft, arrPlaces: Array[int], arrOnWay: Array[int], arrFar: Array[int]) -> int:
+	var intBest: int = -1
+	var fltBest: float = -INF
+	for intPlace: int in arrPlaces:
+		if arrFar[intPlace] < 0 or arrOnWay.has(intPlace):
+			continue
+		var fltScore: float = float(arrFar[intPlace]) + (3.0 if objDraft.arrNext[intPlace].size() == 1 else 0.0)
+		if fltScore > fltBest:
+			fltBest = fltScore
+			intBest = intPlace
+	return intBest
+
+
+## Where the corridor is blocked but both sides can be reached a long way round, there can be a barred door instead: a short way back.
+func _bar_one(objDraft: Draft) -> void:
+	for intRow: int in range(2):
+		for intI: int in range(INT_COLUMNS - 1):
+			if objDraft.arrCross[intRow][intI] != Cross.BLOCKED or intI == objDraft.intGateAt:
+				continue
+			var intHere: int = _hall_place(intRow, intI)
+			# Both on your side of a locked door, or both behind it: it is no way round that.
+			if objDraft.arrFar[intHere] < 0 or objDraft.arrFar[intHere + 1] < 0 or (objDraft.arrFarShut[intHere] < 0) != (objDraft.arrFarShut[intHere + 1] < 0):
+				continue
+			if absi(objDraft.arrFar[intHere] - objDraft.arrFar[intHere + 1]) >= 3:
+				objDraft.arrCross[intRow][intI] = Cross.BAR
+				return
+
+
+## Long ways, some of it closed but not too much, and other parts than on the floor above.
+func _score(objDraft: Draft, intLevel: int) -> float:
+	var intSealed: int = 0
+	var intOther: int = 0
+	var objAbove: Draft = dicDrafts.get(intLevel - 1)
+	for intPlace: int in range(INT_ROOMS, INT_PLACES):
+		var objSlot: Slot = _slot_in(objDraft, intPlace)
+		var bolShut: bool = objSlot != null and objSlot.bolSealed
+		intSealed += int(bolShut)
+		if objAbove != null:
+			var objOver: Slot = _slot_in(objAbove, intPlace)
+			intOther += int(bolShut != (objOver != null and objOver.bolSealed))
+	var fltOut: float = float(objDraft.arrFar[objDraft.intGoal]) * 1.0 + float(intOther) * 0.6 - absf(float(intSealed) - 4.0) * 1.2
+	fltOut += 2.0 if objDraft.intFind >= 0 else 0.0
+	for intRow: int in range(2):
+		fltOut += 2.5 if objDraft.arrCross[intRow].has(Cross.BAR) else 0.0
+	return fltOut
+
+
+# ---------------------------------------------------------------- building it
+
+func _make(objDraft: Draft, objIn: Link, bolEye: bool) -> void:
+	for intRow: int in range(2):
+		_make_row(objDraft, intRow)
+	_make_middle(objDraft)
+	_make_corridors(objDraft, objIn, bolEye)
+	_put_find(objDraft, objDraft.intCard, FindKind.CARD)
+	_put_find(objDraft, objDraft.intFind, FindKind.ARMOUR if objRandom.randf() < 0.5 else FindKind.INTEL)
+	_map_out(objDraft)
+
+
+func _make_row(objDraft: Draft, intRow: int) -> void:
+	var fltRow: float = _row_z(intRow)
+	var fltFar: float = fltRow * (fltDeep * 0.5 - 0.15)
+	var fltWall: float = fltRow * FLT_WALL_OUT
+	var arrSlots: Array[Slot] = objDraft.arrRows[intRow]
+	for intI: int in range(INT_COLUMNS):
+		var objSlot: Slot = arrSlots[intI]
+		if objSlot.intFrom != intI:
+			continue
+		var fltMiddle: float = (_column_x(objSlot.intFrom) + _column_x(objSlot.intTo)) * 0.5
+		var fltFrom: float = maxf(_column_x(objSlot.intFrom) - FLT_COLUMN * 0.5, -fltLong * 0.5 + 0.15)
+		var fltTo: float = minf(_column_x(objSlot.intTo) + FLT_COLUMN * 0.5, fltLong * 0.5 - 0.15)
+		if objSlot.bolLink:
+			_lobby(objSlot.intFrom, fltRow)
+		elif not objSlot.bolSealed:
+			_furnish(objSlot.objRoom, Vector2(fltMiddle, fltRow * FLT_SIDE_Z), objSlot.fltFlip, -fltRow,
+				Rect2(fltFrom + 0.05, minf(fltWall, fltFar), fltTo - fltFrom - 0.1, absf(fltFar - fltWall)))
+		if not _is_open(objSlot):
+			_wall_line(false, fltWall, fltFrom, fltTo, _slot_doors(objSlot, intRow, false), true)
+		if objSlot.bolSealed:
+			_welded(fltMiddle, fltWall - fltRow * 0.1, -fltRow)
+		if objSlot.intTo < INT_COLUMNS - 1 and not _has_no_wall(objDraft, intRow, objSlot.intTo):
+			var arrSide: Array[float] = []
+			if _is_joined(objDraft, intRow, objSlot.intTo):
+				arrSide.append(fltRow * FLT_SIDE_Z)
+			var fltNear: float = fltRow * (FLT_WALL_OUT if _is_open(objSlot) and _is_open(arrSlots[objSlot.intTo + 1]) else FLT_WALL_OUT + 0.1)
+			_wall_line(true, fltTo, minf(fltNear, fltFar), maxf(fltNear, fltFar), arrSide, true)
+		if not objSlot.bolSealed:
+			for intC: int in range(objSlot.intFrom, objSlot.intTo + 1):
+				_lamp(_column_x(intC), fltRow * FLT_SIDE_Z)
+
+
+func _make_middle(objDraft: Draft) -> void:
+	const FLT_IN: float = FLT_WALL_IN
+	for intI: int in range(INT_COLUMNS):
+		var fltMiddle: float = _column_x(intI)
+		var fltFrom: float = maxf(fltMiddle - FLT_COLUMN * 0.5, -fltLong * 0.5 + 0.15)
+		var fltTo: float = minf(fltMiddle + FLT_COLUMN * 0.5, fltLong * 0.5 - 0.15)
+		if intI == INT_CORE:
+			_core_block(fltFrom, fltTo)
+			continue
+		var objSlot: Slot = objDraft.arrMiddle[intI]
+		if not objSlot.bolSealed:
+			_furnish(objSlot.objRoom, Vector2(fltMiddle, 0.0), objSlot.fltFlip, 1.0, Rect2(fltFrom + 0.05, -FLT_IN, fltTo - fltFrom - 0.1, FLT_IN * 2.0))
+			_lamp(fltMiddle, 0.0)
+		if not _is_open(objSlot):
+			for intRow: int in range(2):
+				_wall_line(false, _row_z(intRow) * FLT_IN, fltFrom, fltTo, _slot_doors(objSlot, intRow, true), true)
+				if objSlot.bolSealed:
+					_welded(fltMiddle, _row_z(intRow) * (FLT_IN + 0.1), _row_z(intRow))
+		if intI == 0 or intI == INT_COLUMNS - 2: # Between the two at an end.
+			var arrSide: Array[float] = []
+			if objDraft.arrMidSide[intI] and not objSlot.bolSealed and not objDraft.arrMiddle[intI + 1].bolSealed:
+				arrSide.append(0.0)
+			_wall_line(true, fltTo, -FLT_IN + 0.1, FLT_IN - 0.1, arrSide, true)
+
+
+## A door that was welded shut. fltOut: which way along z it looks.
+func _welded(fltX: float, fltZ: float, fltOut: float) -> void:
+	_add(Vector3(fltX, FLT_DOOR_HIGH * 0.5, fltZ + fltOut * 0.02), Vector3(FLT_DOOR_WIDE, FLT_DOOR_HIGH, 0.04), Look.METAL, false)
+	for fltY: float in [0.7, 1.6] as Array[float]:
+		_add(Vector3(fltX, fltY, fltZ + fltOut * 0.05), Vector3(FLT_DOOR_WIDE + 0.5, 0.16, 0.06), Look.DARK, false)
+	_add(Vector3(fltX, FLT_DOOR_HIGH + 0.12, fltZ + fltOut * 0.02), Vector3(0.5, 0.07, 0.05), Look.ALARM, false)
+
+
+func _make_corridors(objDraft: Draft, objIn: Link, bolEye: bool) -> void:
+	# One camera, over a door across the corridor on the side you come from, looking your way.
+	var arrEyes: Array[Vector2i] = []
+	for intRow: int in range(2):
+		var fltZ: float = _row_z(intRow) * FLT_CORRIDOR
+		for intI: int in range(INT_COLUMNS - 1):
+			var fltX: float = _column_x(intI) + FLT_COLUMN * 0.5
+			# Between two rooms without a wall there is a hand's width more to close.
+			var bolWide: bool = _is_open(objDraft.arrRows[intRow][intI]) and _is_open(objDraft.arrRows[intRow][intI + 1])
+			var fltLow: float = fltZ - (1.5 if bolWide and intRow == 0 else 1.4)
+			var fltHigh: float = fltZ + (1.5 if bolWide and intRow == 1 else 1.4)
+			var enmCross: Cross = objDraft.arrCross[intRow][intI]
+			if enmCross != Cross.GATE and (objDraft.arrFar[_hall_place(intRow, intI)] < 0 or objDraft.arrFar[_hall_place(intRow, intI + 1)] < 0):
+				enmCross = Cross.BLOCKED # Nobody ever gets there.
+			match enmCross:
+				Cross.BLOCKED:
+					_block_corridor(fltX, fltZ, fltLow, fltHigh)
+				Cross.DOOR:
+					_wall_line(true, fltX, fltLow, fltHigh, [fltZ] as Array[float], true)
+					if objDraft.arrFarShut[_hall_place(intRow, intI)] >= 0 and objDraft.arrFarShut[_hall_place(intRow, intI + 1)] >= 0:
+						arrEyes.append(Vector2i(intRow, intI))
+				Cross.GATE, Cross.BAR:
+					_wall_line(true, fltX, fltLow, fltHigh, [fltZ] as Array[float], true)
+					var objDoor: Door = objNow.arrDoors[-1]
+					objDoor.enmLock = Lock.CARD if enmCross == Cross.GATE else Lock.BAR
+					if enmCross == Cross.BAR: # From the side that is the longer way from where you come in.
+						objDoor.fltOpensFrom = 1.0 if objDraft.arrFar[_hall_place(intRow, intI + 1)] > objDraft.arrFar[_hall_place(intRow, intI)] else -1.0
+					_strip(true, fltX, 0.14, fltZ - 0.7, fltZ + 0.7, FLT_DOOR_HIGH + 0.2, FLT_DOOR_HIGH + 0.32, Look.ALARM, false)
+	if bolQuiet and bolEye:
+		var vc2iEye: Vector2i = arrEyes[objRandom.randi_range(0, arrEyes.size() - 1)] if not arrEyes.is_empty() else Vector2i(-1, -1)
+		if vc2iEye.x >= 0:
+			_camera(_column_x(vc2iEye.y) + FLT_COLUMN * 0.5 + objIn.fltEnd * 0.5, _row_z(vc2iEye.x) * FLT_CORRIDOR, -PI * 0.5 * objIn.fltEnd, 0.35)
+	for intRow: int in range(2):
+		for intI: int in range(INT_COLUMNS):
+			if objDraft.arrFar[_hall_place(intRow, intI)] < 0:
+				continue
+			_add(Vector3(_column_x(intI), FLT_HIGH - 0.03, _row_z(intRow) * FLT_CORRIDOR), Vector3(4.0, 0.05, 0.16), Look.LAMP, false)
+			objNow.arrDim.append(Vector3(_column_x(intI), objNow.fltY + FLT_HIGH - 0.6, _row_z(intRow) * FLT_CORRIDOR))
+			if objRandom.randf() < 0.5:
+				_corridor_cover(_column_x(intI) + objRandom.randf_range(-3.0, 3.0), _row_z(intRow))
+
+
+## Not near a locked door either, where the walkable map has to end cleanly.
+func _corridor_cover(fltX: float, fltRow: float) -> void:
+	for objDoor: Door in objNow.arrDoors:
+		if objDoor.enmLock != Lock.NONE and Vector2(objDoor.vc3At.x - fltX, objDoor.vc3At.z - fltRow * FLT_CORRIDOR).length() < 3.4:
+			return
+	super(fltX, fltRow)
+
+
+## Nobody gets through: the ceiling has come down, or a steel shutter has.
+func _block_corridor(fltX: float, fltZ: float, fltLow: float, fltHigh: float) -> void:
+	if objRandom.randf() < 0.5:
+		_strip(true, fltX, 0.1, fltLow, fltHigh, 0.0, FLT_HIGH, Look.METAL)
+		for intI: int in range(6):
+			_strip(true, fltX, 0.14, fltLow + 0.1, fltHigh - 0.1, 0.3 + float(intI) * 0.6, 0.36 + float(intI) * 0.6, Look.DARK, false)
+		_strip(true, fltX, 0.15, fltZ - 0.6, fltZ + 0.6, 1.95, 2.02, Look.ALARM, false)
+		return
+	_strip(true, fltX, 0.1, fltLow, fltHigh, 0.0, FLT_HIGH, Look.DARK)
+	for intI: int in range(9):
+		var fltHigh2: float = objRandom.randf_range(0.5, 2.6)
+		var fltOff: float = (1.0 if intI % 2 == 0 else -1.0) * objRandom.randf_range(0.25, 0.35 + (2.6 - fltHigh2) * 0.25)
+		var vc3Size: Vector3 = Vector3(objRandom.randf_range(0.5, 0.9), fltHigh2, objRandom.randf_range(0.5, 1.0))
+		var objHeap: Part = _stand(fltX + fltOff, fltZ + objRandom.randf_range(-0.85, 0.85), vc3Size, Look.WALL)
+		objHeap.fltLean = objRandom.randf_range(-0.12, 0.12)
+	_stand(fltX, fltZ, Vector3(1.6, 0.9, 2.6), INT_UNSEEN)
+
+
+# ---------------------------------------------------------------- things to find, and the map
+
+## A spot with a metre free all round it in a room, near its middle; Vector2.INF if there is none.
+func _free_spot(objSlot: Slot, intPlace: int) -> Vector2:
+	var arrRows: Array[String] = objSlot.objRoom.arrRows
+	var fltWide: float = float(objSlot.objRoom.wide())
+	var vc2Best: Vector2 = Vector2.INF
+	for intZ: int in range(1, TowerRooms.INT_DEEP - 1):
+		for intX: int in range(1, objSlot.objRoom.wide() - 1):
+			var bolFree: bool = true
+			for intI: int in range(9):
+				@warning_ignore("integer_division") # Three rows of three.
+				bolFree = bolFree and arrRows[intZ - 1 + intI / 3][intX - 1 + intI % 3] in ".^"
+			var vc2Here: Vector2 = Vector2(float(intX) + 0.5 - fltWide * 0.5, float(intZ) + 0.5 - float(TowerRooms.INT_DEEP) * 0.5)
+			if bolFree and vc2Here.length() < vc2Best.length():
+				vc2Best = vc2Here
+	if vc2Best == Vector2.INF:
+		return vc2Best
+	var fltAway: float = 1.0
+	var fltZ2: float = 0.0
+	if intPlace < INT_MIDDLE:
+		var fltRow: float = -1.0 if intPlace < INT_ROOMS + INT_COLUMNS else 1.0
+		fltAway = -fltRow
+		fltZ2 = fltRow * FLT_SIDE_Z
+	return Vector2((_column_x(objSlot.intFrom) + _column_x(objSlot.intTo)) * 0.5, fltZ2) + vc2Best * Vector2(objSlot.fltFlip, fltAway)
+
+
+func _put_find(objDraft: Draft, intPlace: int, enmWhat: FindKind) -> void:
+	if intPlace < 0:
+		return
+	var vc2At: Vector2 = _free_spot(_slot_in(objDraft, intPlace), intPlace)
+	var objFind: Find = Find.new()
+	objFind.vc3At = Vector3(vc2At.x, objNow.fltY, vc2At.y)
+	objFind.enmWhat = enmWhat
+	objNow.arrFinds.append(objFind)
+
+
+## The floor's parts, for the map.
+func _map_out(objDraft: Draft) -> void:
+	var dicNumber: Dictionary[int, int] = {}
+	for intPlace: int in range(INT_PLACES):
+		var rctAt: Rect2
+		var enmWhat: AreaKind = AreaKind.HALL
+		var strName: String = ""
+		if intPlace < INT_ROOMS:
+			rctAt = Rect2(_column_x(intPlace % INT_COLUMNS) - FLT_COLUMN * 0.5, (-1.0 if intPlace < INT_COLUMNS else 1.0) * FLT_CORRIDOR - (FLT_WALL_OUT - FLT_WALL_IN) * 0.5, FLT_COLUMN, FLT_WALL_OUT - FLT_WALL_IN)
+			if objDraft.arrFar[intPlace] < 0:
+				enmWhat = AreaKind.SEALED
+		elif intPlace == INT_MIDDLE + INT_CORE:
+			rctAt = Rect2(-FLT_COLUMN * 0.5, -FLT_WALL_IN, FLT_COLUMN, FLT_WALL_IN * 2.0)
+			enmWhat = AreaKind.CORE
+		else:
+			var objSlot: Slot = _slot_in(objDraft, intPlace)
+			if objSlot == null:
+				continue
+			var fltTop: float = -FLT_WALL_IN if intPlace >= INT_MIDDLE else (-fltDeep * 0.5 if intPlace < INT_ROOMS + INT_COLUMNS else FLT_WALL_OUT)
+			rctAt = Rect2(_column_x(objSlot.intFrom) - FLT_COLUMN * 0.5, fltTop, FLT_COLUMN * float(objSlot.intTo - objSlot.intFrom + 1),
+				FLT_WALL_IN * 2.0 if intPlace >= INT_MIDDLE else fltDeep * 0.5 - FLT_WALL_OUT)
+			if objSlot.bolSealed:
+				enmWhat = AreaKind.SEALED
+			elif objSlot.bolLink:
+				enmWhat = AreaKind.WAY
+			else:
+				enmWhat = AreaKind.ROOM
+				strName = objSlot.objRoom.strName
+		dicNumber[intPlace] = objNow.arrAreas.size()
+		_area(rctAt, enmWhat, strName)
+	for intRow: int in range(2):
+		for intI: int in range(INT_COLUMNS - 1):
+			if objDraft.arrCross[intRow][intI] == Cross.OPEN:
+				var intA: int = dicNumber[_hall_place(intRow, intI)]
+				var intB: int = dicNumber[_hall_place(intRow, intI + 1)]
+				objNow.arrAreas[intA].arrBeside.append(intB)
+				objNow.arrAreas[intB].arrBeside.append(intA)
+
+
+## Which part of a floor a spot in the plan is in, or -1.
+func area_at(intLevel: int, vc3At: Vector3) -> int:
+	var arrAreas: Array[Area] = arrLevels[intLevel].arrAreas
+	for intI: int in range(arrAreas.size()):
+		if arrAreas[intI].rctAt.has_point(Vector2(vc3At.x, vc3At.z)):
+			return intI
+	return -1

@@ -12,6 +12,8 @@ signal tower_found
 
 ## Looked for in the districts this many cells round the start.
 const INT_CELLS: int = 2
+## Where none is good enough as it is, one is made as high as it should be, a lower building if need be; and in the end these are looked at too.
+const INT_CELLS_MORE: int = 4
 ## Its height with the Tower on it, metres.
 const FLT_LOW: float = 190.0
 const FLT_HIGH: float = 300.0
@@ -24,6 +26,9 @@ const FLT_AHEAD_WAIT: float = 40.0
 const INT_LOADING_BUILDERS: int = 8
 const INT_PLAY_BUILDERS: int = 1
 
+## What will do for a building (_find_for).
+enum Search { AS_IT_IS, ANY_HEIGHT, LOWER_TOO }
+
 
 class Site:
 	extends RefCounted
@@ -35,7 +40,9 @@ class Site:
 	var fltX: float = 0.0
 	var fltZ: float = 0.0
 	var fltTurn: float = 0.0
+	## With the Tower on it. bolMade: the city has it lower or higher than this.
 	var fltHeight: float = 0.0
+	var bolMade: bool = false
 	var strAddress: String = ""
 
 
@@ -145,27 +152,42 @@ func _find(fltX: float, fltZ: float) -> void:
 			return
 
 
+## First a skyscraper that is right as it is; then any skyscraper; then any big building. Those are made the right height.
 func _find_for(vc2iHere: Vector2i, vc2Plan: Vector2) -> Site:
-	for intRing: int in range(INT_CELLS + 1):
+	var dicMade: Dictionary[Vector2i, CityCellData] = {}
+	for vc2iRings: Vector2i in [Vector2i(0, INT_CELLS), Vector2i(INT_CELLS + 1, INT_CELLS_MORE)] as Array[Vector2i]:
+		for enmHow: Search in [Search.AS_IT_IS, Search.ANY_HEIGHT, Search.LOWER_TOO] as Array[Search]:
+			var objHere: Site = _find_in(vc2iHere, vc2iRings, vc2Plan, enmHow, dicMade)
+			if objHere != null:
+				return objHere
+	return null
+
+
+## vc2iRings: from and to which ring of districts round the start. dicMade: the districts looked at before.
+func _find_in(vc2iHere: Vector2i, vc2iRings: Vector2i, vc2Plan: Vector2, enmHow: Search, dicMade: Dictionary[Vector2i, CityCellData]) -> Site:
+	for intRing: int in range(vc2iRings.x, vc2iRings.y + 1):
 		for intDz: int in range(-intRing, intRing + 1):
 			for intDx: int in range(-intRing, intRing + 1):
 				if maxi(absi(intDx), absi(intDz)) != intRing:
 					continue
 				var vc2iCell: Vector2i = vc2iHere + Vector2i(intDx, intDz)
-				if objLayout.cell_builds(vc2iCell):
-					var objHere: Site = _best(objLayout.make_cell(vc2iCell), vc2Plan)
+				if objLayout.cell_builds(vc2iCell) and not bolStopping:
+					if not dicMade.has(vc2iCell):
+						dicMade[vc2iCell] = objLayout.make_cell(vc2iCell)
+					var objHere: Site = _best(dicMade[vc2iCell], vc2Plan, enmHow)
 					if objHere != null:
 						return objHere
 	return null
 
 
 ## The best one in a district, nearest its middle, or null.
-static func _best(objData: CityCellData, vc2Plan: Vector2) -> Site:
+static func _best(objData: CityCellData, vc2Plan: Vector2, enmHow: Search) -> Site:
 	var objOut: Site = null
 	var fltNearest: float = INF
 	for objBlock: CityCellData.Block in objData.arrBlocks:
 		for objLot: CityCellData.Lot in objBlock.arrLots:
-			if objLot.intType != CityCellData.LotType.SKYSCRAPER or objLot.fltHeight < FLT_LOW or objLot.fltHeight > FLT_HIGH or objLot.intLandmark >= 0 \
+			var bolRight: bool = objLot.fltHeight >= FLT_LOW and objLot.fltHeight <= FLT_HIGH
+			if objLot.intType != (CityCellData.LotType.MIDRISE if enmHow == Search.LOWER_TOO else CityCellData.LotType.SKYSCRAPER) or (enmHow == Search.AS_IT_IS and not bolRight) or objLot.intLandmark >= 0 \
 					or objLot.intPeople != CityPeople.Kind.HUMAN or objLot.bolDragonTower or objLot.bolNightclub or objLot.intWalled >= 0 or objLot.intPart >= 0:
 				continue
 			var vc2Middle: Vector2 = CityGeom.centroid(objLot.pckPolygon)
@@ -183,7 +205,8 @@ static func _best(objData: CityCellData, vc2Plan: Vector2) -> Site:
 			objOut.fltX = objData.fltOriginX + float(vc2Middle.x)
 			objOut.fltZ = objData.fltOriginZ + float(vc2Middle.y)
 			objOut.fltTurn = fltTurn
-			objOut.fltHeight = objLot.fltHeight
+			objOut.fltHeight = clampf(objLot.fltHeight, FLT_LOW, FLT_HIGH)
+			objOut.bolMade = not bolRight
 			objOut.strAddress = objLot.strAddress
 	return objOut
 
@@ -219,7 +242,7 @@ func _work(vc2iCell: Vector2i, intGeneration: int) -> void:
 			continue
 		for objLot: CityCellData.Lot in objBlock.arrLots:
 			if objLot.intIndex == objSite.intLot:
-				objLot.fltHeight -= fltTowerHigh
+				objLot.fltHeight = objSite.fltHeight - fltTowerHigh
 				objLot.intType = CityCellData.LotType.MIDRISE # A skyscraper's roof has masts, which would stick through the Tower.
 	var dicMade: Dictionary = CityBlockout.build(objData)
 	# No craft land in the Tower.
