@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+strName = "Pad Elf Choir"
+fltGain = 0.2
+fltSaw = 0.8
+fltNoise = 0.06
+intUnison = 4
+fltDetune = 20.0
+fltCutoffHz = 5000.0
+fltKeyFollow = 0.1
+fltAttack = 0.5
+fltRelease = 0.6
+fltSeconds = 3.8
+bolLoop = true
+fltWobbleSpeed = 0.125
+strVowels = "uoa"
+fltMouth = 0.88
+fltThroat = 1.2
