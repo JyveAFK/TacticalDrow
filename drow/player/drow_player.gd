@@ -92,6 +92,8 @@ func deploy(fltX: float, fltZ: float, fltY: float) -> void:
 		_take_over()
 	_use(Mode.FOOT)
 	objPace.rest()
+	bolCrouch = false # Not as you, or whoever you came home from, ended the last go.
+	fltLow = 0.0
 	place_at(fltX, fltZ, fltY, false)
 
 
