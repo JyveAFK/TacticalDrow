@@ -480,6 +480,7 @@ func _to_start() -> void:
 	nodPlayer.nodBody.get_up(1.0)
 	nodPlayer.nodRifle.refill()
 	nodGrenades.refill()
+	nodCombat.clear()
 	nodPlayer.bolRooted = true
 	var bolFar: bool = nodCamera.global_position.distance_to(nodTower.global_position) > 400.0
 	_drop_tower()

@@ -176,6 +176,25 @@ func shoot(vc3From: Vector3, vc3Way: Vector3, vc3Muzzle: Vector3, resRifle: Rifl
 	return objHit
 
 
+## Nothing left of what was shot: for another go.
+func clear() -> void:
+	nodMarks.multimesh.visible_instance_count = 0
+	intMark = 0
+	for objTracer: Tracer in arrTracers:
+		objTracer.fltGone = INF
+		objTracer.nodStreak.visible = false
+	for nodFlash: Sprite3D in arrFlashes:
+		nodFlash.visible = false
+	for nodSpark: GPUParticles3D in arrSparks:
+		nodSpark.restart()
+		nodSpark.emitting = false
+
+
+## How many marks there are on the walls.
+func marks() -> int:
+	return nodMarks.multimesh.visible_instance_count
+
+
 func _process(fltDelta: float) -> void:
 	for intI: int in range(INT_FLASHES):
 		if arrFlashes[intI].visible:
@@ -245,6 +264,7 @@ func _mark(objHit: ShotHit) -> void:
 	var vc3Up: Vector3 = Vector3.RIGHT if absf(objHit.vc3Normal.y) > 0.99 else Vector3.UP
 	var basMark: Basis = Basis.looking_at(-objHit.vc3Normal, vc3Up).rotated(objHit.vc3Normal, randf() * TAU) * Basis.from_scale(Vector3.ONE * randf_range(0.8, 1.3))
 	nodMarks.multimesh.set_instance_transform(intMark, Transform3D(basMark, to_local(objHit.vc3At + objHit.vc3Normal * 0.012)))
+	nodMarks.multimesh.visible_instance_count = maxi(marks(), intMark + 1)
 	intMark = (intMark + 1) % INT_MARKS
 
 
@@ -269,8 +289,7 @@ func _make_marks() -> void:
 	resMarks.transform_format = MultiMesh.TRANSFORM_3D
 	resMarks.mesh = mshMark
 	resMarks.instance_count = INT_MARKS
-	for intI: int in range(INT_MARKS):
-		resMarks.set_instance_transform(intI, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO)) # None yet.
+	resMarks.visible_instance_count = 0 # None yet.
 	nodMarks = MultiMeshInstance3D.new()
 	nodMarks.multimesh = resMarks
 	nodMarks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -175,6 +175,27 @@ func _blind_floors(_fltLow: float, _intPasses: int) -> void:
 	pass
 
 
+## The long stairs' outer side: there are no walls of passed floors here to close it, so it gets windows of its own.
+func _long_shaft(objLink: Link) -> void:
+	super(objLink)
+	for intI: int in range(INT_STAIRS_PASS):
+		_windows(objLink.fltEnd, objLink.middle().y - FLT_SHAFT_HALF - 0.2, objLink.middle().y + FLT_SHAFT_HALF + 0.2, -FLT_STOREY * float(intI + 1))
+
+
+## A storey of outer wall with windows, as _outside() makes them, at one end from z to z. fltLow: where its floor is, under this one.
+func _windows(fltEnd: float, fltFrom: float, fltTo: float, fltLow: float) -> void:
+	var fltOut: float = fltEnd * fltLong * 0.5
+	var fltIn: float = fltOut - fltEnd * FLT_WALL
+	var fltHead: float = fltLow + FLT_STOREY - FLT_SLAB - 0.55
+	_span(Vector3(fltIn, fltLow, fltFrom), Vector3(fltOut, fltLow + FLT_SILL, fltTo), Look.DARK)
+	_span(Vector3(fltIn, fltHead, fltFrom), Vector3(fltOut, fltLow + FLT_STOREY, fltTo), Look.DARK)
+	_span(Vector3(fltOut - fltEnd * 0.14, fltLow + FLT_SILL, fltFrom + 0.05), Vector3(fltOut - fltEnd * 0.08, fltHead, fltTo - 0.05), Look.GLASS)
+	const INT_BAYS: int = 3
+	for intI: int in range(INT_BAYS + 1):
+		var fltAt: float = lerpf(fltFrom + 0.12, fltTo - 0.12, float(intI) / float(INT_BAYS))
+		_add(Vector3(fltOut - fltEnd * 0.13, (fltLow + FLT_SILL + fltHead) * 0.5, fltAt), Vector3(0.24, fltHead - fltLow - FLT_SILL, 0.24), Look.DARK)
+
+
 ## As the first tower's, but for the way down from the lowest.
 func _small_level(intLevel: int) -> void:
 	arrTaken.append(Rect2(-2.6, vc2Lift.y - 4.2, 5.2, 7.0)) # In front of the lift.
@@ -637,7 +658,7 @@ func _make_corridors(objDraft: Draft, objIn: Link, bolEye: bool) -> void:
 					objDoor.enmLock = Lock.CARD if enmCross == Cross.GATE else Lock.BAR
 					if enmCross == Cross.BAR: # From the side that is the longer way from where you come in.
 						objDoor.fltOpensFrom = 1.0 if objDraft.arrFar[_hall_place(intRow, intI + 1)] > objDraft.arrFar[_hall_place(intRow, intI)] else -1.0
-					_strip(true, fltX, 0.14, fltZ - 0.7, fltZ + 0.7, FLT_DOOR_HIGH + 0.2, FLT_DOOR_HIGH + 0.32, Look.ALARM, false)
+					objDoor.bolLamp = true
 	if bolQuiet and bolEye:
 		var vc2iEye: Vector2i = arrEyes[objRandom.randi_range(0, arrEyes.size() - 1)] if not arrEyes.is_empty() else Vector2i(-1, -1)
 		if vc2iEye.x >= 0:

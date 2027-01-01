@@ -2,7 +2,7 @@ class_name TowerDoors
 extends Node3D
 ## The sliding doors of a Tower (TowerPlan.Level.arrDoors): two leaves each, that slide into the wall for whoever comes near, friend or foe, and shut behind
 ## them. Shut, nobody sees or shoots through. The walkable map knows nothing of them. Only those on your floor and the next ones move. A locked one (TowerPlan.Lock)
-## stays shut and glows red until Tower.unlock().
+## stays shut and glows red until Tower.unlock(); the light over it is green from then on.
 
 ## They open for somebody this near, metres, and stay open this long after, seconds.
 const FLT_NEAR: float = 2.3
@@ -20,6 +20,8 @@ class Pair:
 	var arrLooks: Array[MeshInstance3D] = []
 	var intLayer: int = 0
 	var bolLocked: bool = false
+	## The light over it, or null.
+	var nodLamp: MeshInstance3D
 	## Shut (0) to open (1), and seconds until it shuts.
 	var fltOpen: float = 0.0
 	var fltStays: float = 0.0
@@ -33,6 +35,9 @@ var dicNodes: Dictionary[int, Node3D] = {}
 ## Two leaves for each render layer, and two more for when they are locked.
 var dicLeaves: Dictionary[int, Array] = {}
 var shpLeaf: BoxShape3D
+## The light over a door that is or was locked: as it is, and once it is open.
+var mshLampShut: BoxMesh
+var mshLampOpen: BoxMesh
 var objPlan: TowerPlan
 var arrLayers: Array[int] = []
 var fltWait: float = 0.0
@@ -48,6 +53,12 @@ func setup(objNewPlan: TowerPlan, arrNewLayers: Array[int]) -> void:
 	var matRed: StandardMaterial3D = Tower._glow(Color(1.0, 0.13, 0.08), 3.0)
 	for intLayer: int in arrLayers:
 		dicLeaves[intLayer] = [_leaf_mesh(matDoor, matGlow, 1.0), _leaf_mesh(matDoor, matGlow, -1.0), _leaf_mesh(matDoor, matRed, 1.0, true), _leaf_mesh(matDoor, matRed, -1.0, true)]
+	mshLampShut = BoxMesh.new()
+	mshLampShut.size = Vector3(1.4, 0.12, 0.28)
+	mshLampShut.material = Tower._glow(Color(1.0, 0.16, 0.1), 2.5)
+	mshLampOpen = BoxMesh.new()
+	mshLampOpen.size = mshLampShut.size
+	mshLampOpen.material = Tower._glow(HoldButton.COL_ON, 1.6)
 	shpLeaf = BoxShape3D.new()
 	shpLeaf.size = _leaf_size()
 
@@ -78,6 +89,11 @@ func make_floor(intLevel: int) -> void:
 			objPair.nodAt.add_child(nodLeaf)
 			objPair.arrLeaves.append(nodLeaf)
 			objPair.arrLooks.append(nodMesh)
+		if objDoor.bolLamp:
+			objPair.nodLamp = MeshInstance3D.new()
+			objPair.nodLamp.position.y = TowerPlan.FLT_DOOR_HIGH + 0.26
+			objPair.nodLamp.layers = objPair.intLayer
+			objPair.nodAt.add_child(objPair.nodLamp)
 		_show_lock(objPair)
 		_put(objPair)
 		arrPairs.append(objPair)
@@ -97,6 +113,8 @@ func _show_lock(objPair: Pair) -> void:
 	objPair.bolLocked = objPair.objDoor.enmLock != TowerPlan.Lock.NONE
 	for intI: int in range(2):
 		objPair.arrLooks[intI].mesh = dicLeaves[objPair.intLayer][intI + (2 if objPair.bolLocked else 0)] as Mesh
+	if objPair.nodLamp != null:
+		objPair.nodLamp.mesh = mshLampShut if objPair.bolLocked else mshLampOpen
 
 
 static func _leaf_size() -> Vector3:

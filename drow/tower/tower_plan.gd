@@ -15,6 +15,8 @@ enum Lock { NONE, CARD, BAR }
 enum AreaKind { ROOM, HALL, WAY, CORE, SEALED }
 ## A key card for the locked door on its floor; armour for the whole team; what security knows about this floor and the next.
 enum FindKind { CARD, ARMOUR, INTEL }
+## What a screen you use is for (UseScreen): switching a floor's cameras off, or the data you came for.
+enum DisplayKind { CAMERAS, DATA }
 
 ## Solid but not drawn: as a wall, and as glass (people stop at it, bullets don't).
 const INT_UNSEEN: int = -1
@@ -22,9 +24,14 @@ const INT_UNSEEN_GLASS: int = -2
 ## From one floor to the next, and how thick the slabs are.
 const FLT_STOREY: float = 4.2
 const FLT_SLAB: float = 0.3
+## The screens you use: the cameras' switch and the data vault.
+const VC2_SWITCH: Vector2 = Vector2(0.72, 0.42)
+const VC2_VAULT: Vector2 = Vector2(1.2, 0.7)
 ## The closed storey at its foot, over the old roof and what stands on that.
 const FLT_FOOT: float = 6.0
 const FLT_WALL: float = 0.25
+## How high the windows begin.
+const FLT_SILL: float = 0.85
 ## The stairs: how wide, how long from their middle, and where that is along x (at either end).
 const FLT_STAIR_WIDE: float = 2.5
 const FLT_STAIR_HALF: float = 3.3
@@ -65,6 +72,8 @@ class Door:
 	var enmLock: Lock = Lock.NONE
 	## BAR: from which side it opens, along the way through it (-1: the lower x or z, 1: the higher).
 	var fltOpensFrom: float = 0.0
+	## With a light over it: red while it is locked, then green.
+	var bolLamp: bool = false
 
 
 ## A part of a floor, for the map: a room, a piece of corridor, a way in or down. Only the raid's floors (DungeonPlan) have them all.
@@ -84,6 +93,17 @@ class Find:
 	extends RefCounted
 	var vc3At: Vector3 = Vector3.ZERO
 	var enmWhat: FindKind = FindKind.CARD
+
+
+## A screen on something you use: the middle of it, which way it faces (0: +z), and how big it is. vc3Lamp: a strip of light that goes with it, from there; ZERO: none.
+class Display:
+	extends RefCounted
+	var vc3At: Vector3 = Vector3.ZERO
+	var fltYaw: float = 0.0
+	var vc2Size: Vector2 = Vector2.ONE
+	var enmWhat: DisplayKind = DisplayKind.CAMERAS
+	var vc3Lamp: Vector3 = Vector3.ZERO
+	var vc3LampSize: Vector3 = Vector3.ZERO
 
 
 class Level:
@@ -106,6 +126,7 @@ class Level:
 	var vc2Size: Vector2 = Vector2.ZERO
 	var arrAreas: Array[Area] = []
 	var arrFinds: Array[Find] = []
+	var arrDisplays: Array[Display] = []
 
 
 ## How long and how deep it is; the lift that takes you out (x and z of its middle; its door is on the -z side); where the gunship lands. WidePlan has others.
@@ -207,6 +228,17 @@ func _stand(fltX: float, fltZ: float, vc3Size: Vector3, intLook: int, bolSolid: 
 ## A box between two corners.
 func _span(vc3A: Vector3, vc3B: Vector3, intLook: int, bolSolid: bool = true) -> Part:
 	return _add((vc3A + vc3B) * 0.5, (vc3B - vc3A).abs(), intLook, bolSolid)
+
+
+## A screen you use; fltFaces: along z, 1 or -1.
+func _display(vc3At: Vector3, vc2Size: Vector2, fltFaces: float, enmWhat: DisplayKind) -> Display:
+	var objDisplay: Display = Display.new()
+	objDisplay.vc3At = vc3At + Vector3.UP * objNow.fltY
+	objDisplay.fltYaw = 0.0 if fltFaces > 0.0 else PI
+	objDisplay.vc2Size = vc2Size
+	objDisplay.enmWhat = enmWhat
+	objNow.arrDisplays.append(objDisplay)
+	return objDisplay
 
 
 ## Whether there is room for furniture here; if so it is taken, with fltRoom left round it to walk.
@@ -318,7 +350,6 @@ func _stairs_room(fltSide: float, bolBelow: bool) -> void:
 
 ## The outer walls: a sill, windows all round, a lintel and columns.
 func _outside() -> void:
-	const FLT_SILL: float = 0.85
 	var fltHead: float = FLT_STOREY - FLT_SLAB - 0.55
 	for fltSide: float in [-1.0, 1.0]:
 		for bolLong: bool in [true, false] as Array[bool]:
@@ -407,8 +438,9 @@ func _camera(fltX: float, fltZ: float, fltYaw: float, fltSweep: float) -> void:
 func _switch(fltX: float) -> void:
 	var fltBack: float = fltDeep * 0.5 - FLT_WALL - 0.12
 	_span(Vector3(fltX - 0.5, 0.0, fltBack - 0.42), Vector3(fltX + 0.5, 1.75, fltBack), Look.METAL)
-	_span(Vector3(fltX - 0.2, 1.2, fltBack - 0.45), Vector3(fltX + 0.2, 1.45, fltBack - 0.4), Look.SCREEN, false)
-	_span(Vector3(fltX - 0.52, 1.75, fltBack - 0.44), Vector3(fltX + 0.52, 1.8, fltBack), Look.ALARM, false)
+	var objDisplay: Display = _display(Vector3(fltX, 1.32, fltBack - 0.425), VC2_SWITCH, -1.0, DisplayKind.CAMERAS)
+	objDisplay.vc3Lamp = Vector3(0.0, 0.455, -0.205)
+	objDisplay.vc3LampSize = Vector3(1.04, 0.05, 0.44)
 	objNow.vc3Switch = Vector3(fltX, objNow.fltY, fltBack - 1.1)
 	arrTaken.append(Rect2(fltX - 0.9, fltBack - 1.7, 1.8, 1.7))
 
@@ -532,7 +564,8 @@ func _vault() -> void:
 	arrTaken.append(Rect2(-FLT_X - 0.2, FLT_FRONT - 1.6, FLT_X * 2.0 + 0.4, FLT_BACK - FLT_FRONT + 3.2))
 	# The core.
 	_stand(0.0, -2.2, Vector3(1.6, 0.9, 1.0), Look.DARK)
-	_add(Vector3(0.0, 1.25, -2.4), Vector3(1.2, 0.7, 0.08), Look.SCREEN, false)
+	_add(Vector3(0.0, 1.25, -2.45), Vector3(1.26, 0.76, 0.08), Look.DARK, false)
+	_display(Vector3(0.0, 1.25, -2.4), VC2_VAULT, 1.0, DisplayKind.DATA)
 	_stand(-2.9, -2.2, Vector3(1.2, 2.3, 3.0), Look.DARK)
 	_stand(2.9, -2.2, Vector3(1.2, 2.3, 3.0), Look.DARK)
 	for fltSide: float in [-1.0, 1.0]:
