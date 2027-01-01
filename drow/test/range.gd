@@ -2,13 +2,14 @@ class_name ShootingRange
 extends Node3D
 ## The test range: open drow/test/range.tscn and press F6. Loads at once, so the rifle's numbers (drow/combat/rifle.tres) can be tried without
 ## waiting for the city, and so can the other guns (drow/combat/weapons) and the grenades (drow/grenades): all guns are on 1 here, and grenades never
-## run out. Targets at 5 to 100 metres; a line on the ground every 5. Esc frees the mouse, a click takes it back.
+## run out. Tab has the sliders for how you move, as in the game. Targets at 5 to 100 metres; a line on the ground every 5. Esc frees the mouse, a click takes it back.
 
 const ARR_FAR: Array[float] = [5.0, 10.0, 15.0, 25.0, 35.0, 50.0, 75.0, 100.0]
 
 var nodCombat: Combat
 var nodPlayer: RangePlayer
 var nodGrenades: Grenades
+var nodKeys: KeysScreen
 
 
 func _enter_tree() -> void:
@@ -54,12 +55,26 @@ func _ready() -> void:
 	var nodGear: GearView = GearView.new()
 	nodLayer.add_child(nodGear)
 	nodGear.setup(nodPlayer.nodRifle, nodGrenades)
+	var nodStamina: StaminaView = StaminaView.new()
+	nodLayer.add_child(nodStamina)
+	nodStamina.setup(nodPlayer.objPace, func() -> bool: return true)
+	nodKeys = KeysScreen.new()
+	nodLayer.add_child(nodKeys)
+	nodKeys.closed.connect(func() -> void:
+		nodKeys.hide()
+		get_tree().paused = false
+		GameSettings.capture_mouse())
 	GameSettings.capture_mouse()
 
 
 func _unhandled_input(evInput: InputEvent) -> void:
 	if evInput.is_action_pressed("city_pause"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif evInput.is_action_pressed("drow_setup"):
+		get_viewport().set_input_as_handled()
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		get_tree().paused = true
+		nodKeys.open()
 	elif evInput is InputEventMouseButton and evInput.is_pressed():
 		GameSettings.capture_mouse()
 

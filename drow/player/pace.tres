@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PaceSettings" format=3]
+
+[ext_resource type="Script" path="res://drow/player/pace_settings.gd" id="1_set"]
+
+[resource]
+script = ExtResource("1_set")
+fltWalk = 2.4
+fltRun = 5.0
+fltCrouch = 1.6
+fltAim = 1.4
+fltStart = 0.25
+fltStop = 0.15
+fltStamina = 6.0
+fltRecover = 9.0
+fltCaught = 0.45
+fltShakeDeg = 0.8

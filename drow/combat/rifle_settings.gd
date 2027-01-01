@@ -67,15 +67,17 @@ enum Look { RIFLE, PISTOL, SMG, SHOTGUN, MACHINE_GUN }
 @export_group("Aiming")
 @export var fltAimSeconds: float = 0.16
 @export var fltAimedView: float = 48.0
-## Looking round and walking, as a share of the usual, while you aim.
+## Looking round, as a share of the usual, while you aim; and walking, against the rifle's 0.6 (how fast that is: PaceSettings).
 @export var fltAimedLook: float = 0.6
-@export var fltAimedWalk: float = 0.6
+@export var fltAimedWalk: float = FLT_RIFLE_AIMED_WALK
 
 @export_group("Tracer")
 @export var bolTracer: bool = true
 @export var fltTracerSpeed: float = 320.0
 @export var colTracer: Color = Color(0.75, 0.35, 1.0)
 
+## What the walk while aiming (PaceSettings) is meant for: a gun with more of fltAimedWalk than this lets you go faster, with less slower.
+const FLT_RIFLE_AIMED_WALK: float = 0.6
 ## Quieter than this is a silenced gun.
 const FLT_QUIET: float = 0.3
 

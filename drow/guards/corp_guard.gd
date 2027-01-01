@@ -210,7 +210,7 @@ func is_heard() -> bool:
 	var nodYou: WalkController = nodPlayer.nodWalker
 	if nodPlayer.fltLow > 0.5 or nodYou.fltSpeed < 1.0 or nodPlayer.bolSeated or absf(nodYou.global_position.y - global_position.y) > Fight.FLT_FLOOR:
 		return false
-	var fltHears: float = resQuiet.fltHearsRun if nodYou.fltSpeed > nodPlayer.fltWalk + 0.5 else resQuiet.fltHearsWalk
+	var fltHears: float = resQuiet.fltHearsRun if nodPlayer.is_running() else resQuiet.fltHearsWalk
 	return nodYou.global_position.distance_to(global_position) < fltHears
 
 

@@ -7,8 +7,8 @@ extends Node3D
 ## lighter picture for web and phones, and touch controls, are not set up here.
 ##
 ## The city is built round a skyscraper near vc3Start (DrowStreamer finds it) with the Tower on top (and for the raid also inside it), and you come in on the gunship, in the middle
-## of a night that never ends; what happens there is TowerMission's. Keys: W A S D, mouse, Shift to run, Space to jump, C or Ctrl to crouch,
-## left mouse to fire, right to aim, R to reload, E for the computer or a manhole, 1 for weapons, 2 for the team, 4 for grenades, Tab for what is on the keys, Esc for the menu, F3 for the
+## of a night that never ends; what happens there is TowerMission's. Keys: W A S D, mouse, Shift to run while your stamina lasts, Space to jump, C or Ctrl to crouch,
+## left mouse to fire, right to aim, R to reload, E for the computer or a manhole, 1 for weapons, 2 for the team, 4 for grenades, Tab for what is on the keys and how you move, Esc for the menu, F3 for the
 ## frame rate, F4 for where bots can walk, F to fly over the city and back.
 
 const STR_TITLE_SCENE: String = "res://drow/title/drow_title.tscn"
@@ -269,6 +269,10 @@ func _make_ui() -> void:
 	nodGear.name = "Gear"
 	nodLayer.add_child(nodGear)
 	nodGear.setup(nodPlayer.nodRifle, nodGrenades)
+	var nodStamina: StaminaView = StaminaView.new()
+	nodStamina.name = "Stamina"
+	nodLayer.add_child(nodStamina)
+	nodStamina.setup(nodPlayer.objPace, func() -> bool: return nodPlayer.can_shoot() and not nodPlayer.bolSeated)
 	nodLayer.add_child(nodDark)
 	nodPause = PauseMenu.new()
 	nodPause.name = "PauseMenu"
