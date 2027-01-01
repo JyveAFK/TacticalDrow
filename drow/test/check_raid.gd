@@ -128,8 +128,9 @@ func _check_floors() -> void:
 			if objFind.enmWhat != TowerPlan.FindKind.CARD:
 				await _check_find(intLevel, objFind)
 	_expect(intGate > 0 and intBar > 0, "A locked door and a barred one were there to try")
+	var vc3Was: Vector3 = nodTower.to_local(nodWorld.nodPlayer.nodWalker.global_position)
 	await _check_falls()
-	_place_you(objPlan.vc3Goal) # Away from the stairs: near them the floor over the one they come from stays.
+	_place_you(vc3Was) # Away from the stairs: near them the floor two up stays (TowerFloors._is_kept()).
 	# Back up two floors: they are made again, and all there are as they were.
 	var intBack: int = objPlan.intFloors - 2
 	await _seconds(2.0)
