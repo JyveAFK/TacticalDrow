@@ -19,6 +19,11 @@ const FLT_HEARD: float = 75.0
 const FLT_CHASE_AFTER: float = 1.5
 ## Won: the gunship flies on while the picture fades to black for this long, seconds.
 const FLT_FADES: float = 4.5
+## Whoever gets outside by this much, or has been falling for this long and this deep, is put back where they last stood: metres, seconds, metres.
+const FLT_OUTSIDE: float = 0.6
+const FLT_FALLS_LONG: float = 0.8
+const FLT_FALLS_DEEP: float = 5.0
+const FLT_NOTE: float = 4.0
 
 var resSettings: TowerMissionSettings
 var nodTower: Tower
@@ -49,6 +54,15 @@ var intKilled: int = 0
 ## The button you could hold now, or null, and whether you do.
 var nodButton: HoldButton
 var bolHolds: bool = false
+## The screens you use: the cameras' switches by floor, and the data's.
+var dicSwitches: Dictionary[int, UseScreen] = {}
+var nodVault: UseScreen
+## Something to tell you, for a moment.
+var strNote: String = ""
+var fltNote: float = 0.0
+## The last good place each of you stood at, in the Tower, and for how long they have had nothing under their feet, seconds.
+var dicStood: Dictionary[WalkController, Vector3] = {}
+var dicAloft: Dictionary[WalkController, float] = {}
 var nodAlarm: AudioStreamPlayer
 var nodDone: AudioStreamPlayer
 
@@ -88,6 +102,7 @@ func setup(resNewSettings: TowerMissionSettings, nodNewTower: Tower, nodNewPlaye
 		add_child(nodQuiet)
 		nodQuiet.setup(self)
 	nodSquad.bolSneaks = nodQuiet != null
+	_make_screens()
 	if nodTower.nodFloors != null:
 		nodExplore = RaidExplore.new()
 		add_child(nodExplore)
@@ -95,6 +110,31 @@ func setup(resNewSettings: TowerMissionSettings, nodNewTower: Tower, nodNewPlaye
 		nodTower.nodFloors.cbTeam = _riders
 		nodTower.nodFloors.made.connect(_rest.bind(false))
 		nodTower.nodFloors.dropped.connect(_rest.bind(true))
+
+
+## What you use here, each with a screen that says so. Without cameras their switch is off from the start.
+func _make_screens() -> void:
+	for intLevel: int in range(nodTower.objPlan.arrLevels.size()):
+		for objDisplay: TowerPlan.Display in nodTower.objPlan.arrLevels[intLevel].arrDisplays:
+			var nodScreen: UseScreen = UseScreen.new()
+			nodTower.add_child(nodScreen) # So it moves with the floating origin.
+			nodScreen.setup(objDisplay, Tower.ARR_RENDER_LAYERS[intLevel % 2])
+			nodScreen.visible = nodTower.is_floor_ready(intLevel)
+			if objDisplay.enmWhat == TowerPlan.DisplayKind.DATA:
+				nodVault = nodScreen
+				nodScreen.wake()
+			else:
+				dicSwitches[intLevel] = nodScreen
+				if nodQuiet != null and not nodTower.objPlan.arrLevels[intLevel].arrEyes.is_empty():
+					nodScreen.wake()
+			if nodTower.nodFloors != null: # Its floors come and go.
+				nodTower.nodFloors.made.connect(func(intMade: int) -> void: nodScreen.visible = nodScreen.visible or intMade == intLevel)
+				nodTower.nodFloors.dropped.connect(func(intGone: int) -> void: nodScreen.visible = nodScreen.visible and intGone != intLevel)
+
+
+func note(strNew: String) -> void:
+	strNote = strNew
+	fltNote = FLT_NOTE
 
 
 func _sound(strPath: String, fltLoud: float) -> AudioStreamPlayer:
@@ -142,6 +182,9 @@ func clear() -> void:
 	fltDone = 0.0
 	fltDownFor = 0.0
 	fltSince = 0.0
+	fltNote = 0.0
+	dicStood.clear()
+	dicAloft.clear()
 	bolChased = false
 	bolWarned = false
 	bolLate = false
@@ -226,6 +269,10 @@ func _forget_above(intLevel: int) -> void:
 
 # ---------------------------------------------------------------- each tick
 
+func _process(fltDelta: float) -> void:
+	fltNote = maxf(fltNote - fltDelta, 0.0)
+
+
 func _physics_process(fltDelta: float) -> void:
 	if enmStage == Stage.WAITING or is_over():
 		nodButton = null
@@ -234,6 +281,7 @@ func _physics_process(fltDelta: float) -> void:
 			nodRide.go_dark(dark())
 		return
 	if not nodPlayer.is_afoot():
+		dicStood.erase(nodPlayer.nodWalker) # Flying over the city: where you come down is where you want to be.
 		return
 	fltSince += fltDelta
 	nodRide.bolRoofClear = left_on(0) == 0
@@ -247,6 +295,7 @@ func _physics_process(fltDelta: float) -> void:
 	_watch_you(fltDelta)
 	if is_over():
 		return
+	_mind_falls(fltDelta)
 	var intNow: int = nodTower.level_of(nodPlayer.nodWalker.global_position)
 	if intNow >= 0:
 		intHere = intNow
@@ -279,6 +328,42 @@ func _physics_process(fltDelta: float) -> void:
 		Stage.TOP:
 			if is_expected():
 				_ring_alarm()
+
+
+## Nobody is lost by falling out of the building, whatever hole there may be: they are back where they last stood in it.
+func _mind_falls(fltDelta: float) -> void:
+	if nodSquad.bolSeated: # In the gunship.
+		dicStood.clear()
+		return
+	for nodWho: WalkController in _riders():
+		if (nodWho == nodPlayer.nodWalker and (nodPlayer.bolSeated or nodPlayer.bolBetween)) or (nodWho is TeamMate and (nodWho as TeamMate).bolLeftBehind):
+			dicStood.erase(nodWho)
+			continue
+		var vc3Here: Vector3 = nodTower.to_local(nodWho.global_position)
+		var vc2Half: Vector2 = nodTower.objPlan.size_of(nodTower.objPlan.level_at(vc3Here.y)) * 0.5
+		var fltOut: float = maxf(absf(vc3Here.x) - vc2Half.x, absf(vc3Here.z) - vc2Half.y)
+		if nodWho.is_on_floor():
+			dicAloft[nodWho] = 0.0
+			if fltOut < -TowerPlan.FLT_WALL:
+				dicStood[nodWho] = vc3Here
+				continue
+		else:
+			dicAloft[nodWho] = dicAloft.get(nodWho, 0.0) + fltDelta
+		if not dicStood.has(nodWho):
+			continue
+		if fltOut > FLT_OUTSIDE or (dicAloft[nodWho] > FLT_FALLS_LONG and vc3Here.y < dicStood[nodWho].y - FLT_FALLS_DEEP):
+			_put_back(nodWho)
+
+
+func _put_back(nodWho: WalkController) -> void:
+	dicAloft[nodWho] = 0.0
+	var vc3Back: Vector3 = nodTower.to_global(dicStood[nodWho])
+	push_warning("[TowerMission] Somebody fell out of the building near %s, floor %d" % [dicStood[nodWho].snappedf(0.1), nodTower.objPlan.level_at(dicStood[nodWho].y)])
+	if nodWho is Bot:
+		(nodWho as Bot).put_at(vc3Back, nodWho.fltHeading)
+		return
+	nodWho.teleport(Transform3D(Basis(Vector3.UP, nodWho.fltHeading), vc3Back))
+	note("You fell: back to where you last stood")
 
 
 ## Holding the use key at a button (HoldButton), pressed while it was in reach: one that was for something else doesn't count. A guard to be taken down comes first.
@@ -349,6 +434,7 @@ func _go_down(fltDelta: float) -> void:
 	var bolAt: bool = is_at_goal() and nodPlayer.can_shoot() and Input.is_action_pressed("move_use")
 	nodPlayer.bolRooted = nodPlayer.bolRooted or bolAt
 	fltDone = clampf(fltDone + (fltDelta / resSettings.fltTakes if bolAt else -fltDelta), 0.0, 1.0)
+	nodVault.work(fltDone)
 	if fltDone < 1.0:
 		return
 	nodPlayer.bolRooted = false
@@ -356,6 +442,7 @@ func _go_down(fltDelta: float) -> void:
 	fltSince = 0.0
 	enmStage = Stage.LIFT
 	nodDone.play()
+	nodVault.done()
 	nodTower.nodLift.unlock()
 	if nodTower.nodFloors != null:
 		nodTower.nodFloors.arrAlso = [0, 1]

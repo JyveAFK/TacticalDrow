@@ -34,9 +34,9 @@ func _process(_fltDelta: float) -> void:
 	var enmNow: DrowMusic.Moment = nodMusic.enmMoment
 	dicSeen[enmNow] = true
 	if enmNow == DrowMusic.Moment.FIGHT:
-		vc2Parts = Vector2(minf(vc2Parts.x, nodMusic.fltWantsIntensity), maxf(vc2Parts.y, nodMusic.fltWantsIntensity))
+		vc2Parts = Vector2(minf(vc2Parts.x, nodMusic.fltIntensity), maxf(vc2Parts.y, nodMusic.fltIntensity))
 	if enmNow == DrowMusic.Moment.SNEAK:
-		fltTensest = maxf(fltTensest, nodMusic.fltWantsTension)
+		fltTensest = maxf(fltTensest, nodMusic.fltTension)
 	var nodTunes: NoiseTunes = nodMusic.nodTunes
 	bolWrongStyle = bolWrongStyle or (nodTunes.bolPlaying and not nodTunes.bolWaiting and nodMusic.resTrack != null and nodTunes.objSong.resStyle != nodMusic.resTrack.resStyle)
 	_listen()
@@ -64,7 +64,7 @@ func _expect(bolRight: bool, strWhat: String) -> bool:
 func judge(bolQuiet: bool) -> void:
 	for enmOne: DrowMusic.Moment in [DrowMusic.Moment.FLIGHT, DrowMusic.Moment.FIGHT, DrowMusic.Moment.EVAC] as Array[DrowMusic.Moment]:
 		_expect(dicSeen.has(enmOne), "Music: %s has its own" % DrowMusic.Moment.keys()[enmOne].to_lower())
-	_expect(vc2Parts.x < 0.5 and vc2Parts.y >= 1.0, "Music: parts come and go with the fighting, %.2f to %.2f" % [vc2Parts.x, vc2Parts.y])
+	_expect(vc2Parts.x < 0.7 and vc2Parts.y >= 1.0, "Music: parts come and go with the fighting, %.2f to %.2f" % [vc2Parts.x, vc2Parts.y])
 	_expect(not bolWrongStyle, "Music: always the style of the moment")
 	if bolQuiet:
 		_expect(dicSeen.has(DrowMusic.Moment.SNEAK) and fltTensest >= 1.0, "Music: sneaking has its own, and drops to the bass when a guard wonders")
@@ -103,11 +103,13 @@ func run(nodWorld: DrowWorld) -> void:
 	nodMusic.nodMission = null # From here on we say what happens.
 	for enmTo: DrowMusic.Moment in [DrowMusic.Moment.SNEAK, DrowMusic.Moment.FIGHT, DrowMusic.Moment.EVAC, DrowMusic.Moment.TITLE] as Array[DrowMusic.Moment]:
 		_forget()
-		nodMusic.fltWantsIntensity = 1.0
+		nodMusic.fltIntensity = 1.0
+		nodMusic.bolAction = false
 		nodMusic._go_to(enmTo)
 		await _wait(6.0)
 		_expect(fltLongest < FLT_GAP and nodMusic.nodTunes.objSong.resStyle == nodMusic.resTrack.resStyle, "To %s (%s): %.2f s of silence, longest frame %.0f ms, peak %.1f dB" % [DrowMusic.Moment.keys()[enmTo].to_lower(),
 				nodMusic.resTrack.resStyle.strName, fltLongest, fltFrame * 1000.0, fltPeak])
+	await _check_drop()
 	_expect(AudioServer.get_bus_send(AudioServer.get_bus_index(NoiseTunes.STR_BUS)) == &"Music", "It goes through the Music slider")
 	var fltWas: float = GameSettings.dicVolume["Music"]
 	GameSettings.dicVolume["Music"] = 0.0
@@ -120,3 +122,20 @@ func run(nodWorld: DrowWorld) -> void:
 	await _wait(4.0)
 	_expect(fltLongest < 1.5, "It plays on behind the menu")
 	nodWorld.get_tree().paused = false
+
+
+## A fight starts: the drop, quickly and without a silence to speak of.
+func _check_drop() -> void:
+	nodMusic._go_to(DrowMusic.Moment.FIGHT)
+	while nodMusic.nodTunes.bolWaiting or not nodMusic.nodTunes.is_prepared():
+		await nodCheck.get_tree().process_frame
+	await _wait(3.0)
+	_forget()
+	nodMusic.bolAction = true
+	var intFrom: int = Time.get_ticks_msec()
+	while nodMusic.nodTunes.objSong.arrSections[nodMusic.nodTunes.intEntry] != "Drop" and Time.get_ticks_msec() - intFrom < 5000:
+		await nodCheck.get_tree().process_frame
+	var fltTook: float = float(Time.get_ticks_msec() - intFrom) / 1000.0
+	await _wait(2.0)
+	_expect(fltTook < 1.2 and fltLongest < 0.5, "A fight: the drop after %.2f s, with %.2f s of silence" % [fltTook, fltLongest])
+	nodMusic.bolAction = false

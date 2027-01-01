@@ -149,6 +149,8 @@ func refill() -> void:
 	for nodThing: Node in get_children():
 		if nodThing is Grenade or nodThing is WebPusher:
 			nodThing.queue_free()
+		elif nodThing is Blast:
+			(nodThing as Blast).clear()
 	for enmKind: Kind in dicClouds:
 		for nodCloud: GasCloud in dicClouds[enmKind]:
 			nodCloud.intAwaited = 0

@@ -17,6 +17,8 @@ const FLT_CORRIDOR: float = 7.0
 ## The stairs: their middle this far from the middle of the building, and the second flight of the long ones beside it.
 const FLT_STAIRS_X: float = 28.4
 const FLT_SECOND_X: float = 25.7
+## Their shaft, along z, either way from its middle.
+const FLT_SHAFT_HALF: float = 5.5
 ## Floors passed by the lift and by the long stairs, not made.
 const INT_LIFT_PASSES: int = 3
 const INT_STAIRS_PASS: int = 2
@@ -258,20 +260,19 @@ func _long_shaft(objLink: Link) -> void:
 	_flight_at(Vector3(fltEnd * FLT_STAIRS_X, fltLow, fltAt), 1.0)
 	var fltIn: float = fltEnd * (FLT_SECOND_X - FLT_STAIR_WIDE * 0.5)
 	var fltOut: float = fltEnd * (fltLong * 0.5 - FLT_WALL)
-	const FLT_ENDS: float = 5.5
-	_span(Vector3(fltIn, -FLT_STOREY - 0.25, fltAt + FLT_STAIR_HALF), Vector3(fltOut, -FLT_STOREY, fltAt + FLT_ENDS), Look.FLOOR)
-	_span(Vector3(fltIn - fltEnd * 0.2, fltLow, fltAt - FLT_ENDS - 0.2), Vector3(fltIn, -FLT_SLAB, fltAt + FLT_ENDS + 0.2), Look.WALL)
+	_span(Vector3(fltIn, -FLT_STOREY - 0.25, fltAt + FLT_STAIR_HALF), Vector3(fltOut, -FLT_STOREY, fltAt + FLT_SHAFT_HALF), Look.FLOOR)
+	_span(Vector3(fltIn - fltEnd * 0.2, fltLow, fltAt - FLT_SHAFT_HALF - 0.2), Vector3(fltIn, -FLT_SLAB, fltAt + FLT_SHAFT_HALF + 0.2), Look.WALL)
 	for fltSide: float in [-1.0, 1.0]:
-		_span(Vector3(fltIn, fltLow, fltAt + fltSide * FLT_ENDS), Vector3(fltOut, -FLT_SLAB, fltAt + fltSide * (FLT_ENDS + 0.2)), Look.WALL)
+		_span(Vector3(fltIn, fltLow, fltAt + fltSide * FLT_SHAFT_HALF), Vector3(fltOut, -FLT_SLAB, fltAt + fltSide * (FLT_SHAFT_HALF + 0.2)), Look.WALL)
 	var fltBetween: float = fltEnd * (FLT_STAIRS_X + FLT_SECOND_X) * 0.5
 	_span(Vector3(fltBetween - 0.1, fltLow, fltAt - FLT_STAIR_HALF), Vector3(fltBetween + 0.1, -FLT_SLAB, fltAt + FLT_STAIR_HALF), Look.WALL)
 	for fltY: float in [-FLT_STOREY, fltLow] as Array[float]:
-		var fltLampZ: float = fltAt + (FLT_ENDS - 0.03 if fltY == -FLT_STOREY else -FLT_ENDS + 0.03)
+		var fltLampZ: float = fltAt + (FLT_SHAFT_HALF - 0.03 if fltY == -FLT_STOREY else -FLT_SHAFT_HALF + 0.03)
 		_add(Vector3(fltBetween, fltY + 2.7, fltLampZ), Vector3(2.4, 0.14, 0.06), Look.LAMP, false)
 		objNow.arrLamps.append(Vector3(fltBetween, objNow.fltY + fltY + 2.4, fltAt + (4.4 if fltY == -FLT_STOREY else -4.4)))
 	if bolQuiet: # Over the landing, looking up the first flight and down the second.
 		var objEye: Eye = Eye.new()
-		objEye.vc3At = Vector3(fltEnd * FLT_SECOND_X, objNow.fltY - FLT_STOREY + 3.1, fltAt + FLT_ENDS - 0.35)
+		objEye.vc3At = Vector3(fltEnd * FLT_SECOND_X, objNow.fltY - FLT_STOREY + 3.1, fltAt + FLT_SHAFT_HALF - 0.35)
 		objEye.fltYaw = 0.35 * -fltEnd
 		objEye.fltSweep = 0.5
 		objNow.arrEyes.append(objEye)
@@ -753,7 +754,8 @@ func _thing(strOne: String, vc2At: Vector2, vc2Size: Vector2, fltAway: float, bo
 			_cabinet(vc2At, fltAway)
 		"O":
 			_stand(vc2At.x, vc2At.y, Vector3(1.6, 0.9, 0.8), Look.DARK)
-			_add(Vector3(vc2At.x, 1.25, vc2At.y - fltAway * 0.2), Vector3(1.2, 0.7, 0.08), Look.SCREEN, false)
+			_add(Vector3(vc2At.x, 1.25, vc2At.y - fltAway * 0.25), Vector3(1.26, 0.76, 0.08), Look.DARK, false)
+			_display(Vector3(vc2At.x, 1.25, vc2At.y - fltAway * 0.2), VC2_VAULT, fltAway, DisplayKind.DATA)
 			vc3Goal = Vector3(vc2At.x, objNow.fltY, vc2At.y + fltAway * 1.0)
 		"e":
 			if bolQuiet:
@@ -778,8 +780,9 @@ func _bench(vc2At: Vector2, bolTurn: bool, fltLong2: float, fltDeep2: float, flt
 ## The switch for this floor's cameras; you stand on its corridor side.
 func _cabinet(vc2At: Vector2, fltAway: float) -> void:
 	_add(Vector3(vc2At.x, 0.875, vc2At.y - fltAway * 0.2), Vector3(1.0, 1.75, 0.42), Look.METAL)
-	_add(Vector3(vc2At.x, 1.32, vc2At.y + fltAway * 0.01), Vector3(0.4, 0.25, 0.05), Look.SCREEN, false)
-	_add(Vector3(vc2At.x, 1.775, vc2At.y - fltAway * 0.2), Vector3(1.04, 0.05, 0.46), Look.ALARM, false)
+	var objDisplay: Display = _display(Vector3(vc2At.x, 1.32, vc2At.y + fltAway * 0.01), VC2_SWITCH, fltAway, DisplayKind.CAMERAS)
+	objDisplay.vc3Lamp = Vector3(0.0, 0.455, -0.21)
+	objDisplay.vc3LampSize = Vector3(1.04, 0.05, 0.46)
 	if bolQuiet:
 		objNow.vc3Switch = Vector3(vc2At.x, objNow.fltY, vc2At.y + fltAway * 0.85)
 

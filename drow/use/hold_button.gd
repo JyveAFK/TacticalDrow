@@ -2,7 +2,7 @@ class_name HoldButton
 extends Node3D
 ## A button on a wall that you hold the use key for: a ring fills up on your screen, and letting go before it is full cancels it. For lifts, blast doors, and whatever
 ## else a mission wants opened, called or switched. Its front is +z, its middle is at its origin. Put one anywhere in the scene; the mission finds it (nearest()),
-## works it (TowerMission._use_buttons) and the screen shows it (MissionView).
+## works it (TowerMission._use_buttons) and the screen shows it (MissionView). Green: it can be used; amber: you hold it, or what it started goes on; red: not now; dark: used up.
 ##
 ## To use one: set strWhat, listen to pressed. What takes a while to come (a lift you call, a slow blast door) gets fltTakes: then listen to finished instead, and hold out until then.
 
@@ -19,6 +19,7 @@ const FLT_LOOKED_AT: float = 0.6
 const COL_ON: Color = Color(0.3, 1.0, 0.55)
 const COL_OFF: Color = Color(0.9, 0.2, 0.15)
 const COL_BUSY: Color = Color(1.0, 0.7, 0.2)
+const COL_SPENT: Color = Color(0.03, 0.03, 0.035)
 
 ## What it does, for the screen, after "Hold E: ".
 @export var strWhat: String = "use"
@@ -30,6 +31,9 @@ const COL_BUSY: Color = Color(1.0, 0.7, 0.2)
 ## Whether it can be used now. It lights up when it can.
 @export var bolOn: bool = true
 
+## What it started is going on; and it has done all it will ever do: dark.
+var bolBusy: bool = false
+var bolSpent: bool = false
 ## How far you are, 0 to 1.
 var fltShare: float = 0.0
 ## What is left of fltTakes, or 0.
@@ -81,7 +85,13 @@ func _process(_fltDelta: float) -> void:
 
 func _show() -> void:
 	nodKnob.position.z = lerpf(0.06, 0.035, fltShare)
-	var colNow: Color = COL_BUSY if fltLeft > 0.0 else (COL_ON if bolOn else COL_OFF)
+	var colNow: Color = COL_OFF
+	if bolSpent:
+		colNow = COL_SPENT
+	elif bolBusy or fltLeft > 0.0 or fltShare > 0.0:
+		colNow = COL_BUSY
+	elif bolOn:
+		colNow = COL_ON
 	matKnob.albedo_color = colNow
 	matKnob.emission = colNow
 

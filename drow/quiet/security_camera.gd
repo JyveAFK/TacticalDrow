@@ -11,6 +11,9 @@ const FLT_EVERY: float = 0.1
 ## It looks down this much, radians, and turns after you this quickly, radians a second.
 const FLT_DOWN: float = 0.45
 const FLT_FOLLOWS: float = 0.9
+## Off, its head drops this far, radians, this quickly.
+const FLT_DROOPS: float = 1.15
+const FLT_DROOP_SPEED: float = 2.2
 
 var resQuiet: QuietSettings
 var nodFight: Fight
@@ -105,6 +108,7 @@ func _show_state() -> void:
 
 func _physics_process(fltDelta: float) -> void:
 	if not bolOn:
+		nodHead.rotation.x = move_toward(nodHead.rotation.x, -FLT_DROOPS, FLT_DROOP_SPEED * fltDelta)
 		return
 	fltWait -= fltDelta
 	if fltWait <= 0.0:

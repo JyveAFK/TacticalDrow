@@ -49,6 +49,9 @@ const STR_RAID: String = "res://drow/mission/raid.tres"
 @export var fltBleeds: float = 25.0
 ## Seconds in the air, on the way out, until it is over.
 @export var fltLeaves: float = 5.0
+## The mission gets down to street level. Off, for those high up on a building: no cars, no walkable map of the streets until you are near the ground, no glow of
+## the signs by the road, and only the buildings near you are solid (DrowWorld). The streets look empty then, if you look down.
+@export var bolStreets: bool = false
 ## Only the autopilot flies the gunship: you can't take the pilot's seat.
 @export var bolAutopilotOnly: bool = false
 

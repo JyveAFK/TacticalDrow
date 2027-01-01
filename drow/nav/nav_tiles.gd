@@ -12,6 +12,7 @@ const FLT_TILE: float = 40.0
 ## Tiles are made whose middle is within this of nodAround, and dropped this much further off, metres.
 const FLT_REACH: float = 100.0
 const FLT_SPARE: float = 50.0
+const FLT_HIGH_UP: float = 40.0
 ## Districts further away than this many cells are forgotten.
 const INT_CELLS: int = 2
 ## Tiles being baked at once.
@@ -53,6 +54,9 @@ var dicBaking: Dictionary[Vector2i, int] = {}
 ## Which districts each tile near you lies in (_districts_of).
 var dicDistricts: Dictionary[Vector2i, Array] = {}
 var dicPlaces: Dictionary[NavigationRegion3D, AABB] = {}
+## Off: no tiles while you are FLT_HIGH_UP or more over the ground. Every question to the map looks at all of it, so tiles far below make all who ask slower: the guards
+## looking for cover took five times as long.
+var bolStreets: bool = true
 var bolSorting: bool = false
 var fltWait: float = 0.0
 var bolDebug: bool = false
@@ -155,10 +159,16 @@ static func length_of(pckPath: PackedVector3Array) -> float:
 
 func _process(fltDelta: float) -> void:
 	fltWait -= fltDelta
-	if fltWait > 0.0 or nodAround == null or is_in_place(nodAround.global_position):
+	if fltWait > 0.0 or nodAround == null:
 		return
 	fltWait = FLT_EVERY
 	var vc2At: Vector2 = Vector2(nodOrigin.world_x(nodAround.global_position.x), nodOrigin.world_z(nodAround.global_position.z))
+	if not bolStreets and nodAround.global_position.y - CityGen.ground_height(vc2At.x, vc2At.y) > FLT_HIGH_UP:
+		for vc2iTile: Vector2i in dicTiles.keys() + dicBaking.keys():
+			_drop(vc2iTile)
+		return
+	if is_in_place(nodAround.global_position):
+		return
 	_look_at_districts(vc2At)
 	_drop_far(vc2At)
 	while dicBaking.size() < INT_AT_ONCE:

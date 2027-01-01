@@ -34,6 +34,8 @@ func mark() -> int:
 	for objChannel: NtChannel in arrChannels:
 		arrAll.append_array([objChannel.resPatch.get_instance_id(), objChannel.fltPan, objChannel.fltGain, objChannel.fltDetune, objChannel.pckNotes,
 			objChannel.pckVolumes, objChannel.pckFx, objChannel.pckValues])
+		if not objChannel.pckWobbles.is_empty():
+			arrAll.append(objChannel.pckWobbles)
 	return hash(arrAll)
 
 
