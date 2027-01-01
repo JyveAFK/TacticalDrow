@@ -120,26 +120,32 @@ func _check_pairs() -> void:
 
 ## One sees you, the other is round some corner: it comes over. Then you are gone, and they go on shooting at where you were.
 func _check_help() -> void:
-	var arrAt: Array[Vector3] = _pair(9.0)
-	_place_you(arrAt[0], arrAt[1])
-	var vc3Far: Vector3 = Vector3.INF
-	for intI: int in range(3000):
-		var vc3Try: Vector3 = nodWorld.nodTower.random_spot(mission().intHere)
-		if vc3Try != Vector3.INF and vc3Try.distance_to(arrAt[1]) > 11.0 and vc3Try.distance_to(arrAt[1]) < 28.0 \
-				and not nodWorld.nodFight.can_see(vc3Try + Vector3.UP * FLT_EYE, nodWorld.nodPlayer.nodBody):
-			vc3Far = vc3Try
-			break
-	if not _expect(vc3Far != Vector3.INF, "A spot out of sight"):
-		return
-	var nodOther: CorpGuard = _foe(CorpGuard.Kind.SECURITY, vc3Far)
-	var nodGuard: CorpGuard = _foe(CorpGuard.Kind.SECURITY, arrAt[1])
+	var arrAt: Array[Vector3] = []
+	var nodOther: CorpGuard = null
+	var nodGuard: CorpGuard = null
 	var bolCame: Array[bool] = [false]
-	await _until(func() -> bool:
-		bolCame[0] = bolCame[0] or nodOther.bolComes
-		return bolCame[0], 12.0)
+	for intTry: int in range(5): # Anew if the other came upon you by itself, or is beside the first already: then there is nobody to call.
+		_clear_floor()
+		await _seconds(0.2)
+		arrAt = _pair(9.0)
+		_place_you(arrAt[0], arrAt[1])
+		var vc3Far: Vector3 = _unseen_from(arrAt[1])
+		if not _expect(vc3Far != Vector3.INF, "A spot out of sight"):
+			return
+		nodOther = _foe(CorpGuard.Kind.SECURITY, vc3Far)
+		nodGuard = _foe(CorpGuard.Kind.SECURITY, arrAt[1])
+		var bolNeedless: Array[bool] = [false]
+		await _until(func() -> bool:
+			bolCame[0] = bolCame[0] or nodOther.bolComes
+			bolNeedless[0] = nodOther.bolSees or nodOther.global_position.distance_to(nodGuard.global_position) < CorpGuard.VC2_CALLS.x
+			return bolCame[0] or bolNeedless[0], 12.0)
+		if bolCame[0] or not bolNeedless[0]:
+			break
 	_expect(bolCame[0], "Security that sees you calls another over")
+	var fltFrom: float = nodOther.global_position.distance_to(nodOther.vc3Post)
 	await _until(func() -> bool: return not nodOther.bolComes, 15.0)
-	_expect(nodOther.global_position.distance_to(arrAt[1]) < 14.0 and not nodOther.bolComes, "Who comes, from %.0f m to %.0f m off" % [vc3Far.distance_to(arrAt[1]), nodOther.global_position.distance_to(arrAt[1])])
+	var fltTo: float = nodOther.global_position.distance_to(nodOther.vc3Post)
+	_expect(fltTo < 12.0 and not nodOther.bolComes, "Who comes, from %.0f m to %.0f m off" % [fltFrom, fltTo])
 	var intBlind: Array[int] = [0]
 	var cbShot: Callable = func(_vc3From: Vector3, _vc3To: Vector3, nodBy: HitBody, _fltLoud: float) -> void:
 		intBlind[0] += int((nodBy == nodGuard.nodBody and not nodGuard.bolSees) or (nodBy == nodOther.nodBody and not nodOther.bolSees))
@@ -172,3 +178,13 @@ func _check_looks() -> void:
 		intLooks += int(nodWorld.nodFight.intCoverTick != intWas)
 		intWas = nodWorld.nodFight.intCoverTick
 	_expect(intLooks <= 100, "Ten guards look for cover %.1f times a second between them" % (intLooks / 10.0))
+
+
+## A spot some way from another, where nobody sees you; INF: none.
+func _unseen_from(vc3Here: Vector3) -> Vector3:
+	for intI: int in range(3000):
+		var vc3Try: Vector3 = nodWorld.nodTower.random_spot(mission().intHere)
+		if vc3Try != Vector3.INF and vc3Try.distance_to(vc3Here) > 11.0 and vc3Try.distance_to(vc3Here) < 28.0 \
+				and not nodWorld.nodFight.can_see(vc3Try + Vector3.UP * FLT_EYE, nodWorld.nodPlayer.nodBody):
+			return vc3Try
+	return Vector3.INF
