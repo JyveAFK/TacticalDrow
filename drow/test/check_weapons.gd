@@ -13,6 +13,7 @@ func run() -> void:
 	await _seconds(3.0)
 	nodRifle = nodWorld.nodPlayer.nodRifle
 	nodGrenades = nodWorld.nodGrenades
+	await _check_wash()
 	nodRifle.nodDial.objList.reset()
 	nodGrenades.nodDial.objList.reset()
 	for nodGuard: CorpGuard in mission().dicGuards.get(0, []):
@@ -30,6 +31,41 @@ func run() -> void:
 	await _check_tear()
 	await _check_end()
 	nodRifle.nodDial.objList.reset()
+
+
+# ---------------------------------------------------------------- the gunship's wind
+
+## How long tear gas let out there can be felt somewhere near, seconds.
+func _gas_lasts(vc3At: Vector3) -> float:
+	_lay(Grenades.Kind.TEAR, vc3At)
+	var intFelt: int = 0
+	var intNot: int = 0
+	while intFelt < 60 * 30 and intNot < 60 * (4 if intFelt == 0 else 1):
+		await _seconds(1.0 / 60.0)
+		if nodGrenades.is_in_tear_gas(vc3At + Vector3.UP * 1.2):
+			intFelt += 1
+			intNot = 0
+		else:
+			intNot += 1
+	return float(intFelt) / 60.0
+
+
+func _check_wash() -> void:
+	var nodRide: GunshipRide = mission().nodRide
+	await _until(func() -> bool: return nodRide.enmPhase == GunshipRide.Phase.AROUND, 30.0)
+	nodRide.call_or_send()
+	if not _expect(await _until(func() -> bool: return nodRide.enmPhase == GunshipRide.Phase.WAITING, 90.0) < 90.0, "Called, the gunship stands on the roof"):
+		return
+	var vc3At: Vector3 = Vector3.INF
+	while vc3At == Vector3.INF or nodRide.wash_at(vc3At) <= 0.0: # Not in the stairs' hut.
+		vc3At = nodWorld.nodTower.random_spot(0, nodWorld.nodTower.pad().origin, 14.0)
+	_expect(nodRide.wash_at(nodWorld.nodTower.stairs_foot(0)) <= 0.0, "Its blades blow on the roof, not on the floor under it")
+	var fltLasts: float = await _gas_lasts(vc3At)
+	_expect(fltLasts < 1.0, "Tear gas beside it is gone after %.1f s" % fltLasts)
+	nodRide.call_or_send()
+	await _until(func() -> bool: return nodRide.enmPhase == GunshipRide.Phase.AROUND and nodRide.wash_at(vc3At) <= 0.0, 30.0)
+	fltLasts = await _gas_lasts(vc3At)
+	_expect(fltLasts > 8.0, "Once it has flown off it stays for %.1f s" % fltLasts)
 
 
 # ---------------------------------------------------------------- guns

@@ -70,6 +70,7 @@ func setup(objNewPlan: TowerPlan, nodNewNav: NavTiles, nodNewCamera: Node3D) -> 
 		var objLevel: TowerPlan.Level = objPlan.arrLevels[intLevel]
 		_draw_level(objLevel, ARR_RENDER_LAYERS[intLevel % 2])
 		_hang_lamps(intLevel, self)
+		hang_fans(intLevel, self)
 		nodDoors.make_floor(intLevel)
 		for objPart: TowerPlan.Part in objLevel.arrParts:
 			if objPart.bolSolid:
@@ -334,6 +335,13 @@ func _hang_lamps(intLevel: int, nodIn: Node3D) -> void:
 		nodLamp.light_specular = 0.3
 		nodLamp.light_cull_mask = 1 | RifleModel.INT_RENDER_LAYER | intLayer
 		nodAll.add_child(nodLamp)
+
+
+func hang_fans(intLevel: int, nodIn: Node3D) -> void:
+	for objFan: TowerPlan.Fan in objPlan.arrLevels[intLevel].arrFans:
+		var nodFan: TowerFan = TowerFan.new()
+		nodFan.setup(objFan, arrLooks, ARR_RENDER_LAYERS[intLevel % 2])
+		nodIn.add_child(nodFan)
 
 
 func _make_looks() -> void:

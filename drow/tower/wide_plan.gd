@@ -25,6 +25,10 @@ const INT_STAIRS_PASS: int = 2
 const FLT_DOOR_WIDE: float = 1.8
 const FLT_HIGH: float = FLT_STOREY - FLT_SLAB
 const FLT_THIN: float = 0.07
+## Big fans, in the walls at the two ends of a floor: how many a floor has (one of these), how high their middle is, and how far from the middle of the building.
+const ARR_FANS: Array[int] = [0, 1, 1, 2]
+const FLT_FAN_HIGH: float = 2.45
+const FLT_FAN_X: float = 29.62
 
 
 ## A way down: at which end (-1, 1), in which row (-1: along -z, 1: along +z).
@@ -75,6 +79,7 @@ static func build(intSeed: int, intNewFloors: int, bolNewQuiet: bool) -> WidePla
 	objOut._choose()
 	for intLevel: int in range(objOut.intFloors + 1):
 		objOut._level(intLevel)
+	objOut._hang_fans(intSeed, 1)
 	return objOut
 
 
@@ -290,6 +295,46 @@ func _way_in(objLink: Link) -> void:
 ## A strip of light over a lift you can take.
 func _mark(vc2Cabin: Vector2) -> void:
 	_add(Vector3(vc2Cabin.x, FLT_DOOR_HIGH + 0.35, vc2Cabin.y - FLT_LIFT_HALF - 0.21), Vector3(1.6, 0.16, 0.06), Look.LAMP, false)
+
+
+# ---------------------------------------------------------------- fans
+
+## Hangs the fans, once all floors are made, by a dice of their own: a building has the same rooms with them as without.
+func _hang_fans(intSeed: int, intFirst: int) -> void:
+	var objDice: RandomNumberGenerator = RandomNumberGenerator.new()
+	objDice.seed = hash([intSeed, "fans"])
+	for intLevel: int in range(intFirst, intFloors + 1):
+		var arrFree: Array[Fan] = []
+		for fltEnd: float in [-1.0, 1.0] as Array[float]:
+			for fltZ: float in [-FLT_SIDE_Z, -FLT_CORRIDOR, 0.0, FLT_CORRIDOR, FLT_SIDE_Z] as Array[float]:
+				if _has_fan_room(intLevel, fltEnd, fltZ):
+					var objFan: Fan = Fan.new()
+					objFan.vc3At = Vector3(fltEnd * FLT_FAN_X, height_of(intLevel) + FLT_FAN_HIGH, fltZ)
+					objFan.fltYaw = -fltEnd * PI * 0.5
+					arrFree.append(objFan)
+		for intI: int in range(ARR_FANS[objDice.randi_range(0, ARR_FANS.size() - 1)]):
+			if arrFree.is_empty():
+				break
+			var objOne: Fan = arrFree.pop_at(objDice.randi_range(0, arrFree.size() - 1))
+			arrLevels[intLevel].arrFans.append(objOne)
+			# Not two that blow at each other.
+			arrFree = arrFree.filter(func(objOther: Fan) -> bool: return not is_equal_approx(objOther.vc3At.z, objOne.vc3At.z))
+
+
+## Whether nothing is in the way there: of its wind, of the button under it, and of you at that.
+func _has_fan_room(intLevel: int, fltEnd: float, fltZ: float) -> bool:
+	var fltY: float = height_of(intLevel)
+	for objArea: Area in arrLevels[intLevel].arrAreas:
+		if objArea.enmWhat != AreaKind.ROOM and objArea.enmWhat != AreaKind.HALL and objArea.rctAt.has_point(Vector2(fltEnd * 28.5, fltZ)):
+			return false
+	for objLink: Link in [arrLinks[intLevel - 1], arrLinks[intLevel] if intLevel < intFloors else null] as Array[Link]:
+		if objLink != null and objLink.fltEnd == fltEnd and is_equal_approx(objLink.fltRow * FLT_SIDE_Z, fltZ):
+			return false
+	var aabClear: AABB = AABB(Vector3(minf(fltEnd * 26.0, fltEnd * 29.5), fltY + 0.15, fltZ - 1.1), Vector3(3.5, 3.4, 2.2))
+	for objPart: Part in arrLevels[intLevel].arrParts:
+		if aabClear.intersects(AABB(objPart.vc3At - objPart.vc3Size * 0.5, objPart.vc3Size)):
+			return false
+	return true
 
 
 # ---------------------------------------------------------------- the rooms on a floor

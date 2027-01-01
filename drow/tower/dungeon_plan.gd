@@ -85,6 +85,7 @@ static func raid(intSeed: int, intNewTop: int, intNewFloors: int, bolNewQuiet: b
 	objOut._choose()
 	for intLevel: int in range(objOut.intFloors + 1):
 		objOut._level(intLevel)
+	objOut._hang_fans(intSeed, objOut.intTop + 1)
 	return objOut
 
 

@@ -22,6 +22,7 @@ const SCN_SHIP: PackedScene = preload("res://drow/gunship/gunship.tscn")
 ## How far off it starts, and how high over the circle, metres.
 const FLT_FAR: float = 240.0
 const ARR_HIGH: Array[float] = [25.0, 60.0, 110.0]
+const ARR_OUT_HIGH: Array[float] = [40.0, 70.0, 110.0]
 const FLT_FAST: float = 34.0
 ## How it meets its circle on the way in, best first: PI / 2 is right along it, 0 straight at the middle.
 const ARR_ALONG: Array[float] = [1.45, 1.2, 0.9]
@@ -52,6 +53,13 @@ const FLT_BOARD: float = 3.6
 const FLT_HARDER: float = 2.5
 ## Nobody goes down in it: this much of their health stays.
 const FLT_LEAST: float = 25.0
+## The way home, metres: out to the side first, then on and up; how steeply, as a share of how far.
+const FLT_OUT_NEAR: float = 90.0
+const FLT_OUT_FAR: float = 620.0
+const FLT_OUT_CLIMB: float = 0.5
+## Its wind: full up to so far from it, and gone at so far, metres. Waiting for your call (ARR_SAFE_FAR) it is further off than that.
+const FLT_WASH_FULL: float = 32.0
+const FLT_WASH_ENDS: float = 48.0
 ## Where the team sits: two on your side.
 const ARR_MATE_SEATS: Array[int] = [0, 2, 1]
 const RES_GUN: RifleSettings = preload("res://drow/gunship/door_gun.tres")
@@ -88,6 +96,8 @@ var bolHome: bool = false
 ## Only the autopilot flies.
 var bolLocked: bool = false
 var bolCrashing: bool = false
+## Out of sight for good (go_dark).
+var bolGone: bool = false
 var fltLook: float = 0.0
 var fltWaited: float = 0.0
 var vc2LastView: Vector2 = Vector2.ZERO
@@ -131,6 +141,7 @@ func clear() -> void:
 	bolHome = false
 	bolLands = true
 	bolCrashing = false
+	bolGone = false
 	fltNote = 0.0
 
 
@@ -255,8 +266,8 @@ func _swap_seat() -> void:
 func _physics_process(fltDelta: float) -> void:
 	fltNote = maxf(fltNote - fltDelta, 0.0)
 	if nodShip != null:
-		nodShip.process_mode = Node.PROCESS_MODE_DISABLED if bolHolds else Node.PROCESS_MODE_INHERIT
-	if nodShip == null or bolHolds:
+		nodShip.process_mode = Node.PROCESS_MODE_DISABLED if bolHolds or bolGone else Node.PROCESS_MODE_INHERIT
+	if nodShip == null or bolHolds or bolGone:
 		_place_riders(0.0)
 		return
 	fltSince += fltDelta
@@ -707,15 +718,39 @@ func is_clear(vc3From: Vector3, vc3To: Vector3) -> bool:
 	return objSpace.intersect_shape(prmWay, 1).is_empty() and objSpace.cast_motion(prmWay)[0] >= 1.0
 
 
-## Up, and away over whatever is lowest.
+## Up, and away over whatever is lowest, climbing all the way: further than you get to see (go_dark).
 func _fly_out() -> void:
 	var vc3Up: Vector3 = nodShip.global_position + Vector3.UP * 16.0
-	for fltHigh: float in ARR_HIGH:
+	for fltHigh: float in ARR_OUT_HIGH:
 		for intWay: int in range(INT_WAYS):
 			# As it stands first, then more and more to either side.
 			var fltTurn: float = TAU * float((intWay + 1) >> 1) / float(INT_WAYS) * (1.0 if intWay % 2 == 0 else -1.0)
-			var vc3To: Vector3 = vc3Up + Vector3.FORWARD.rotated(Vector3.UP, nodShip.fltYaw + fltTurn) * FLT_FAR * 1.2 + Vector3.UP * fltHigh
-			if is_clear(vc3Up, vc3To):
-				nodShip.fly_along([vc3Up, vc3To] as Array[Vector3], FLT_FAST)
+			var vc3Away: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, nodShip.fltYaw + fltTurn)
+			var vc3To: Vector3 = vc3Up + vc3Away * FLT_OUT_NEAR + Vector3.UP * fltHigh
+			var vc3Far: Vector3 = vc3To + vc3Away * FLT_OUT_FAR + Vector3.UP * maxf(FLT_OUT_FAR * FLT_OUT_CLIMB, fltHigh)
+			if is_clear(vc3Up, vc3To) and is_clear(vc3To, vc3Far):
+				nodShip.fly_along([vc3Up, vc3To, vc3Far] as Array[Vector3], FLT_FAST)
 				return
-	nodShip.fly_to(vc3Up + Vector3.UP * 300.0, FLT_FAST)
+	nodShip.fly_to(vc3Up + Vector3.UP * 600.0, FLT_FAST)
+
+
+## Won, and the picture fades: 0 as it was, 1 all black. It flies on and its rotor dies away; in the dark it stops, or the city would be built on and on after it.
+func go_dark(fltDark: float) -> void:
+	if nodShip == null:
+		return
+	nodRotor.volume_db = linear_to_db(maxf(1.0 - fltDark, 0.0001))
+	bolGone = fltDark >= 1.0
+
+
+# ---------------------------------------------------------------- its wind
+
+## How hard its blades blow on a spot: 0 not at all, 1 so that no smoke or gas stays there. Not under a roof, and not once it is off.
+func wash_at(vc3At: Vector3) -> float:
+	if nodShip == null or nodShip.is_down() or nodShip.fltRotor < 0.2:
+		return 0.0
+	var fltShare: float = clampf(inverse_lerp(FLT_WASH_ENDS, FLT_WASH_FULL, nodShip.global_position.distance_to(vc3At)), 0.0, 1.0)
+	if fltShare <= 0.0:
+		return 0.0
+	var vc3From: Vector3 = vc3At + Vector3.UP * 0.3
+	var dicOver: Dictionary = get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(vc3From, vc3From + Vector3.UP * 30.0, 1 | Tower.INT_GLASS_LAYER))
+	return fltShare if dicOver.is_empty() or nodShip.is_ancestor_of(dicOver["collider"] as Node) else 0.0

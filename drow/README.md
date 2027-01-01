@@ -130,6 +130,12 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   for any way out as wide as a person (there was no other). Whoever gets outside all the same is put back where they last stood. Going again leaves no bullet holes, sparks or explosion smoke of the last go. What you use shows it: the cameras'
   switch and the data vault have a screen (ready, how far you are, done, then dark), with sounds; switched off, the cameras hang their heads; a lift's button is amber while it goes and dark after; the light over a locked door turns green
   once it is open. Run in Godot 4.8 in the cloud: parts of their own in the checks, and looked at in pictures. Not tested: how the two new sounds sound.
+- **The way home, and wind** (2027-01-01): once the mission is won the gunship goes on climbing away while the picture fades to black, with "Mission complete" over it, instead of stopping in the air
+  (`FLT_FADES` in `mission/tower_mission.gd`). Under its turning blades smoke and tear gas are blown away at once, for as long as it is within about 40 m; once it has flown off they work as before.
+  And big fans hang in walls at the ends of floors of the raid and the wide building, none to two on a floor: nothing stays in the air right before one, and gas let out in its wind goes down the wind, not against it,
+  and lasts half as long, so throw from the fan's side. While you aim a gas grenade it says what the wind will do. Three rifle rounds break a fan, loudly; the button under it (hold E) stops it without a sound, and starts it again.
+  Rooms and guards are where they were. The first tower has no fans. Run in Godot 4.8 in the cloud: parts of their own in the check, and looked at in pictures. Not tested: how it feels or sounds, what the fans
+  cost on a real machine. The fans and their sound are placeholders.
 - Next, after Jyve has tried the raid: a second building and a skybridge; then landing at the car park, and basements; then sites of up to four buildings that remember what you did.
 - Next: 5 more kinds of mission and the way in and out made richer, 6 a city that reacts, 7 breadth.
 - **Bodies of their own** (2027-01-01): a model with blend shapes gives everybody another body, within limits set in the Characters tab: for all, and for a class
@@ -161,7 +167,7 @@ godot --headless --path . --fixed-fps 60 res://drow/test/check_mission.tscn
 ```
 
 It takes about two minutes and must end in "ALL GOOD". Run it before every pull request, with `tools/check_warnings.gd`, with `-- wide quick` (the wide building, two minutes; also takes `seed=`), with `-- raid` (the raid, two minutes; also takes `quick` and `seed=`), and with `drow/tools/check_overlaps.gd`
-and `drow/tools/check_rooms.gd` (`godot --headless --path . -s drow/tools/check_rooms.gd`) after changing the Tower, the wide building or a room. `-- seed=5` plays another tower, `-- dream quick` a mission jumping from body to body all the way, `-- quiet` only the quiet way in, `-- weapons` only the guns and grenades, `-- pace` only how you move, `-- guards` only how gung-ho the guards are, `-- music` only the sound of the music (40 seconds, and without `--fixed-fps`, with nothing else running), `-- measure` how easily you are noticed on each floor (two minutes); the start of `drow/test/check_mission.gd` says what is checked. To watch it play, open the scene and
+and `drow/tools/check_rooms.gd` (`godot --headless --path . -s drow/tools/check_rooms.gd`) after changing the Tower, the wide building or a room. `-- seed=5` plays another tower, `-- dream quick` a mission jumping from body to body all the way, `-- quiet` only the quiet way in, `-- weapons` only the guns and grenades (and the gunship's wind), `-- fans` only the big fans, `-- pace` only how you move, `-- guards` only how gung-ho the guards are, `-- music` only the sound of the music (40 seconds, and without `--fixed-fps`, with nothing else running), `-- measure` how easily you are noticed on each floor (two minutes); the start of `drow/test/check_mission.gd` says what is checked. To watch it play, open the scene and
 press F6. A milestone that adds something to the mission adds its part to this check.
 
 The people's movements have a check of their own, half a minute: `godot --headless --path . --fixed-fps 60 res://drow/test/people.tscn -- --check`.
@@ -204,6 +210,8 @@ others: a whole character too, of whom only the arms are shown. Without a model,
 - `tower/tower_rooms.gd` (`TowerRooms`): **the hand-made rooms**, drawn in letters, one letter a square metre. To add one, copy one and change its letters (what each means is at the
   top of the file), then run `check_rooms.gd`. `tower/wide_plan.gd` (`WidePlan`, a `TowerPlan`): the wide building from them: which floors, which rooms, corridors, doors, ways down.
   `tower/wide_map.gd` (`WideMap`): its walkable map, floor by floor. `tower/tower_doors.gd` (`TowerDoors`): the sliding doors.
+- `tower/tower_fan.gd` (`TowerFan`): **a big fan in a wall**: how far it blows, how strong it is, its button. `tower/fan_stream.gd` (`FanStream`): the air before it, where no gas stays. Where they hang and how many: `WidePlan._hang_fans()`, `ARR_FANS`.
+  What wind does to gas is in `grenades/gas_cloud.gd`; the gunship's is `GunshipRide.wash_at()`.
 - `tower/dungeon_plan.gd` (`DungeonPlan`, a `WidePlan`): **the raid's building**, all of it from a number: what is sealed, blocked and locked, where the card lies, and that all of it can be
   reached. How often each happens is at its top. It knows nothing of where it stands, so more buildings can join it later.
   `tower/tower_floors.gd` (`TowerFloors`, `Tower.nodFloors`): makes its floors as you come near, and takes them away behind you.
@@ -265,7 +273,7 @@ others: a whole character too, of whom only the arms are shown. Without a model,
   The model is a placeholder. The script is the same file as in JyveAFK/VehicleControllers: make any fix in both.
 - `test/range.tscn` (+ `range.gd`, `range_player.gd`): the test range. Open it and press F6; it loads at once, without the city. Tab has the movement sliders here too.
 - `test/check_mission.tscn` (+ `check_mission.gd`): plays a whole mission by itself; see "Checking a change". `test/check_quiet.gd` (`CheckQuiet`): its part for the quiet way in.
-  `test/check_weapons.gd` (`CheckWeapons`): the guns and grenades. `test/check_pace.gd` (`CheckPace`): how you move. `test/check_guards.gd` (`CheckGuards`): how gung-ho the guards are.
+  `test/check_weapons.gd` (`CheckWeapons`): the guns and grenades. `test/check_fans.gd` (`CheckFans`): the big fans. `test/check_pace.gd` (`CheckPace`): how you move. `test/check_guards.gd` (`CheckGuards`): how gung-ho the guards are.
   `test/check_streets.gd` (`CheckStreets`): watches, in every run, that nothing of the streets is made high up.
   `test/check_wide.gd` (`CheckWide`): the wide building. `test/check_raid.gd` (`CheckRaid`): the raid. `test/check_lift.gd` (`CheckLift`): the lift and its button, for both.
 - `test/people.tscn` (+ `people.gd`): all the people do, side by side, and its check (your own arms too).
