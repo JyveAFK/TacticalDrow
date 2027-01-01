@@ -12,6 +12,8 @@ extends Node3D
 ## frame rate, F4 for where bots can walk, F to fly over the city and back.
 
 const STR_TITLE_SCENE: String = "res://drow/title/drow_title.tscn"
+## In a mission high up (TowerMissionSettings.bolStreets off) buildings are solid this far from you, metres.
+const FLT_SOLID_HIGH_UP: float = 500.0
 
 @export var resCitySettings: CitySettings
 @export var nodSun: DirectionalLight3D
@@ -78,6 +80,8 @@ func _enter_tree() -> void:
 	DrowControls.ensure()
 	resCitySettings = LandSurvey.settings_now(resCitySettings) # A copy.
 	resCitySettings.fltRingRadius -= _closer()
+	if not TowerMissionSettings.chosen().bolStreets:
+		resCitySettings.fltCollisionRadius = minf(resCitySettings.fltCollisionRadius, FLT_SOLID_HIGH_UP)
 	CityChunk.fltRangeShare = 1.0
 
 
@@ -237,6 +241,13 @@ func _make_life() -> void:
 	var nodBlimps: Blimps = Blimps.new()
 	_add(nodBlimps, "Blimps")
 	nodBlimps.setup(BlimpSettings.load_shared(), nodAir, objLayout)
+	nodNav.bolStreets = resMission.bolStreets
+	if not resMission.bolStreets:
+		# Stopped, not left out: what flies goes by the cars' clock and amount, and has their look.
+		for strStill: String in ["Traffic", "SignLights"] as Array[String]:
+			var nodStill: Node3D = get_node(strStill) as Node3D
+			nodStill.process_mode = Node.PROCESS_MODE_DISABLED
+			nodStill.hide()
 
 
 func _make_ui() -> void:
@@ -403,13 +414,20 @@ func _update_look() -> void:
 	var fltReach: float = nodStreamer.fltRing / resCitySettings.fltRingRadius if nodStreamer.fltRing > 0.0 else 1.0
 	CityNight.set_fog(resEnv, fltHaze * nodWeather.haze(), fltReach)
 	FarLook.follow(resEnv.fog_light_color, fltHaze * nodWeather.haze())
-	if intShownReflections != GameSettings.intReflections:
-		intShownReflections = GameSettings.intReflections
+	# Puddles are out of doors. Off behind the cover until you are put there, so that both ways have been drawn once before you play.
+	var intReflections: int = GameSettings.intReflections if bolDeployed and not _is_indoors() else int(GameSettings.Reflections.OFF)
+	if intShownReflections != intReflections:
+		intShownReflections = intReflections
 		CityNight.set_reflections(resEnv, intShownReflections)
 	if intShownSheet != GameSettings.intSheet:
 		intShownSheet = GameSettings.intSheet
 		SharedSheet.follow()
 		SheetParts.follow()
+
+
+## The camera is on a floor under the roof.
+func _is_indoors() -> bool:
+	return nodTower != null and nodTower.level_of(nodCamera.global_position) > 0
 
 
 ## A lamp while you are underground, where the city's own light does not reach.

@@ -19,6 +19,8 @@ const FLT_LOW: float = 190.0
 const FLT_HIGH: float = 300.0
 ## Its roof has to have room for the Tower and this much more on every side, metres.
 const FLT_ROOM: float = 0.8
+## What hangs on a wall is this near to it, metres.
+const FLT_ON_WALL: float = 0.3
 ## Districts this near are there before you play, metres; but the cover waits no longer for them than this after the city's own first ring, seconds.
 const FLT_AHEAD: float = 1400.0
 const FLT_AHEAD_WAIT: float = 40.0
@@ -237,6 +239,7 @@ func _work(vc2iCell: Vector2i, intGeneration: int) -> void:
 	if resSettings.bolTaskTerrainCopy:
 		CityGen.use_task_terrain()
 	var objData: CityCellData = objLayout.make_cell(vc2iCell)
+	var pckWalls: PackedVector2Array = PackedVector2Array()
 	for objBlock: CityCellData.Block in objData.arrBlocks:
 		if objBlock.vc2iBlock != objSite.vc2iBlock or objBlock.intPiece != objSite.intPiece:
 			continue
@@ -244,7 +247,9 @@ func _work(vc2iCell: Vector2i, intGeneration: int) -> void:
 			if objLot.intIndex == objSite.intLot:
 				objLot.fltHeight = objSite.fltHeight - fltTowerHigh
 				objLot.intType = CityCellData.LotType.MIDRISE # A skyscraper's roof has masts, which would stick through the Tower.
+				pckWalls = objLot.pckPolygon
 	var dicMade: Dictionary = CityBlockout.build(objData)
+	_take_off_escapes(objData, pckWalls)
 	# No craft land in the Tower.
 	for intI: int in range(objData.arrRoofPads.size() - 1, -1, -1):
 		var objPad: RoofPads.Pad = objData.arrRoofPads[intI]
@@ -257,6 +262,30 @@ func _work(vc2iCell: Vector2i, intGeneration: int) -> void:
 	objMutex.lock()
 	dicResults[vc2iCell] = [objData, dicMade, intGeneration, "with the Tower"]
 	objMutex.unlock()
+
+
+## Made a mid-rise, the building gets a mid-rise's fire escapes, and the raid's floors are not where they hang. Those on other buildings stay, also across a narrow gap.
+static func _take_off_escapes(objData: CityCellData, pckWalls: PackedVector2Array) -> void:
+	for vc2iSquare: Vector2i in objData.dicStreet:
+		var dicSquare: Dictionary = objData.dicStreet[vc2iSquare]
+		if not dicSquare.has(StreetKinds.FIRE_ESCAPE):
+			continue
+		var pckAll: PackedFloat32Array = dicSquare[StreetKinds.FIRE_ESCAPE]
+		var pckKept: PackedFloat32Array = PackedFloat32Array()
+		for intI: int in range(0, pckAll.size(), CityInstances.INT_FLOATS):
+			if _from_walls(Vector2(pckAll[intI + 3], pckAll[intI + 11]), pckWalls) > FLT_ON_WALL:
+				pckKept.append_array(pckAll.slice(intI, intI + CityInstances.INT_FLOATS))
+		if pckKept.is_empty():
+			dicSquare.erase(StreetKinds.FIRE_ESCAPE)
+		else:
+			dicSquare[StreetKinds.FIRE_ESCAPE] = pckKept
+
+
+static func _from_walls(vc2At: Vector2, pckWalls: PackedVector2Array) -> float:
+	var fltOut: float = INF
+	for intI: int in range(pckWalls.size()):
+		fltOut = minf(fltOut, vc2At.distance_to(Geometry2D.get_closest_point_to_segment(vc2At, pckWalls[intI], pckWalls[(intI + 1) % pckWalls.size()])))
+	return fltOut
 
 
 ## What flies keeps clear of the Tower too.
