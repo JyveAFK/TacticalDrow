@@ -114,6 +114,11 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   Darksynth on the way out. The parts follow what happens: drums and lead come in when the guards know where one of you is and leave again after it; on the quiet way in all but the bass drops out when a guard
   wonders, and the alarm cuts to Cyberpunk. Duller in the lift and while you are down. Another song each time. The volume is "Music" in Options. Run in Godot 4.8 in the cloud: whole missions, and the sound itself in real
   time there: no gap while the city loads, under half a second of silence between two styles. Not tested: how it sounds, how loud it is beside the shots and steps, a real machine.
+- **More careful guards** (2027-01-01): each kind of guard has a value for how gung-ho it is, 0 to 1 (`fltGungHo`). Ordinary security has 0.2: it runs at 3.8 m/s (it was 4.6) and walks when you are near, keeps to cover
+  about where it stood and further off from you, calls one or two others over, goes on shooting for a moment at where it last saw you, and falls back once when it has lost about half of its health. It looks for you no further than 13 m from there; only those sent after you
+  (the late ones on the roof, the chase) come all the way. Veterans (0.5) push from cover to cover by twos, one shooting while the other goes; zealots (0.9) rush you. Neither is in a mission yet: `fltVeterans` and
+  `fltZealots` in `mission/raid.tres` (or `wide.tres`, `mission.tres`) say how many of the guards are, as a share; they look like the others. Guards also look for cover less often, which costs time.
+  Run in Godot 4.8 in the cloud: a part of its own in the check, and missions in the first tower, the wide building and the raid. Not tested: how hard it is now and how it feels to a person.
 - **Nothing of the streets for missions high up** (2027-01-01): `bolStreets` in a mission's settings (off in all three so far) says whether it gets down to street level. Off: no cars, no walkable map of the
   streets until you are within 40 m of the ground, no glow of the signs by the road, and buildings are solid within 500 m instead of 900. What flies, the rain and the sounds are as they were. Road reflections are drawn
   outside only. The mission's own building has no fire escapes any more: they hung in mid-air beside the raid's floors. The walkable map was also why the raid went down to 25 frames a second once you had the data:
@@ -156,7 +161,7 @@ godot --headless --path . --fixed-fps 60 res://drow/test/check_mission.tscn
 ```
 
 It takes about two minutes and must end in "ALL GOOD". Run it before every pull request, with `tools/check_warnings.gd`, with `-- wide quick` (the wide building, two minutes; also takes `seed=`), with `-- raid` (the raid, two minutes; also takes `quick` and `seed=`), and with `drow/tools/check_overlaps.gd`
-and `drow/tools/check_rooms.gd` (`godot --headless --path . -s drow/tools/check_rooms.gd`) after changing the Tower, the wide building or a room. `-- seed=5` plays another tower, `-- dream quick` a mission jumping from body to body all the way, `-- quiet` only the quiet way in, `-- weapons` only the guns and grenades, `-- pace` only how you move, `-- music` only the sound of the music (40 seconds, and without `--fixed-fps`, with nothing else running), `-- measure` how easily you are noticed on each floor (two minutes); the start of `drow/test/check_mission.gd` says what is checked. To watch it play, open the scene and
+and `drow/tools/check_rooms.gd` (`godot --headless --path . -s drow/tools/check_rooms.gd`) after changing the Tower, the wide building or a room. `-- seed=5` plays another tower, `-- dream quick` a mission jumping from body to body all the way, `-- quiet` only the quiet way in, `-- weapons` only the guns and grenades, `-- pace` only how you move, `-- guards` only how gung-ho the guards are, `-- music` only the sound of the music (40 seconds, and without `--fixed-fps`, with nothing else running), `-- measure` how easily you are noticed on each floor (two minutes); the start of `drow/test/check_mission.gd` says what is checked. To watch it play, open the scene and
 press F6. A milestone that adds something to the mission adds its part to this check.
 
 The people's movements have a check of their own, half a minute: `godot --headless --path . --fixed-fps 60 res://drow/test/people.tscn -- --check`.
@@ -237,7 +242,8 @@ others: a whole character too, of whom only the arms are shown. Without a model,
   the bones of any humanoid skeleton. `people/mannequin.gd` (`Mannequin`): the dark elf and the guard the game comes with, made in code.
 - `people/own_arms.gd` (`OwnArms`): your arms, on the camera: cut out of a whole character, put on the Rifle each frame, reloading and signalling. Where the hands go in
   each signal is in `_signal_hand()`.
-- `guards/corp_guard.gd` (`CorpGuard`): a corporate security guard.
+- `guards/corp_guard.gd` (`CorpGuard`): a corporate security guard. **How gung-ho** each kind is: `fltGungHo` in `guards/guard.tres`, `veteran.tres` and `zealot.tres`; what that does is in the pairs of numbers at the top of the
+  script. Another kind: a `.tres`, and a line in `Kind` and `DIC_KINDS`.
 - `quiet/quiet.tres` (`QuietSettings`, `quiet_settings.gd`): **how easily you are noticed** on the quiet way in, the alarm and the cameras.
   `quiet/quiet_way.gd` (`QuietWay`, `TowerMission.nodQuiet`): what the mission does differently then: the alarm, the switch, taking guards down.
   `quiet/security_camera.gd` (`SecurityCamera`): a camera. How a guard notices you is in `guards/corp_guard.gd`; where cameras and switches are in `tower/tower_plan.gd`.
@@ -259,7 +265,7 @@ others: a whole character too, of whom only the arms are shown. Without a model,
   The model is a placeholder. The script is the same file as in JyveAFK/VehicleControllers: make any fix in both.
 - `test/range.tscn` (+ `range.gd`, `range_player.gd`): the test range. Open it and press F6; it loads at once, without the city. Tab has the movement sliders here too.
 - `test/check_mission.tscn` (+ `check_mission.gd`): plays a whole mission by itself; see "Checking a change". `test/check_quiet.gd` (`CheckQuiet`): its part for the quiet way in.
-  `test/check_weapons.gd` (`CheckWeapons`): the guns and grenades. `test/check_pace.gd` (`CheckPace`): how you move.
+  `test/check_weapons.gd` (`CheckWeapons`): the guns and grenades. `test/check_pace.gd` (`CheckPace`): how you move. `test/check_guards.gd` (`CheckGuards`): how gung-ho the guards are.
   `test/check_streets.gd` (`CheckStreets`): watches, in every run, that nothing of the streets is made high up.
   `test/check_wide.gd` (`CheckWide`): the wide building. `test/check_raid.gd` (`CheckRaid`): the raid. `test/check_lift.gd` (`CheckLift`): the lift and its button, for both.
 - `test/people.tscn` (+ `people.gd`): all the people do, side by side, and its check (your own arms too).

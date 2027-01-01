@@ -6,3 +6,6 @@
 [resource]
 script = ExtResource("1_set")
 resRifle = ExtResource("2_rifle")
+fltGungHo = 0.2
+fltInLeast = 1.0
+fltInMost = 2.4

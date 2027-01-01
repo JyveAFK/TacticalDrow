@@ -219,7 +219,7 @@ func _put(intLevel: int, intMany: int, vc3From: Vector3, fltLeast: float, fltMos
 			continue
 		arrAt.append(vc3At)
 		var nodGuard: CorpGuard = CorpGuard.new()
-		nodGuard.setup_guard(nodTower, intLevel, nodFight, nodNav)
+		nodGuard.setup_guard(nodTower, intLevel, nodFight, nodNav, resSettings.guard_kind())
 		add_child(nodGuard)
 		nodGuard.put_at(vc3At, randf() * TAU)
 		nodGuard.nodBody.downed.connect(func(_objHit: ShotHit) -> void: intKilled += 1)
