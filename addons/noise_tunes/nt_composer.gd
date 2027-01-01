@@ -14,6 +14,12 @@ const INT_LOWEST: int = 33
 const VC2_BPM: Vector2 = Vector2(40.0, 240.0)
 ## Where each of arrDrums sits, left to right.
 const FLT_DRUM_PANS: Array[float] = [0.0, 0.0, 0.25, 0.3, -0.15, -0.3, -0.25]
+## The ticks between the strokes of a roll.
+const DIC_ROLLS: Dictionary[String, int] = {"d": 3, "t": 2, "q": 1}
+## How long the bass takes to slide, ticks.
+const INT_SLIDE: int = 9
+## A build-up falls silent for its last beat, from this row on.
+const INT_HUSH: int = INT_ROWS - 4
 const STR_BELOW: String = "abcdefg"
 const STR_KEYS: Array[String] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 const STR_FIRST: Array[String] = ["Neon", "Chrome", "Midnight", "Rain", "Static", "Ghost", "Black", "Electric", "Hollow", "Velvet", "Cobalt",
@@ -36,8 +42,10 @@ var dicBass: Dictionary[String, String] = {}
 var dicArps: Dictionary[String, String] = {}
 var dicMotifs: Dictionary[String, Motif] = {}
 var dicPatterns: Dictionary[String, NtPattern] = {}
+var dicWobbles: Dictionary[String, String] = {}
 var strPadRhythm: String = ""
 var resBass: NtPatch
+var resDropBass: NtPatch
 var resPad: NtPatch
 var resArp: NtPatch
 var resLead: NtPatch
@@ -114,6 +122,11 @@ func _compose(resNewStyle: NtStyle, intSeed: int, fltGloom: float, fltCalm: floa
 	resArp = _pick_patch(resStyle.arrArp)
 	resLead = _pick_patch(resStyle.arrLead)
 	resBell = _pick_patch(resStyle.arrBell)
+	# Only rolled where there is a choice, so that the songs of other styles stay as they are.
+	resDropBass = resBass if resStyle.arrDropBass.is_empty() else _pick_patch(resStyle.arrDropBass)
+	dicWobbles = {"V": "" if resStyle.strVerseWobbles.is_empty() else _pick(resStyle.strVerseWobbles), "C": "" if resStyle.strChorusWobbles.is_empty() else _pick(resStyle.strChorusWobbles)}
+	dicWobbles["B"] = dicWobbles["V"]
+	resDropBass = _with_wav(resDropBass, NtStyle.Slot.BASS) as NtPatch
 	resBass = _with_wav(resBass, NtStyle.Slot.BASS) as NtPatch
 	resPad = _with_wav(resPad, NtStyle.Slot.PAD) as NtPatch
 	resArp = _with_wav(resArp, NtStyle.Slot.ARP) as NtPatch
@@ -208,10 +221,13 @@ func _lay_out(strForm: PackedStringArray) -> void:
 		var bolFirst: bool = intLine == 0 or not strForm[intLine - 1].begins_with(pckWords[0])
 		var bolLast: bool = intLine == strForm.size() - 1 or not strForm[intLine + 1].begins_with(pckWords[0])
 		intInSection = 0 if bolFirst else intInSection + 1
-		var bolDrums: bool = strParts.contains("d")
+		var bolBuild: bool = strParts.contains("r")
+		var bolDrums: bool = strParts.contains("d") and not bolBuild
 		var strKick: String = strKind if bolDrums else ""
 		var arrEntry: Array[NtPattern] = []
 		arrEntry.resize(NtSong.INT_PARTS)
+		if bolBuild:
+			arrEntry[NtSong.Part.DRUMS] = _once("Build", _build)
 		if bolDrums:
 			var strDrumKey: String = "D%s%s%s" % [strKind, "+" if bolFirst else "", "!" if bolLast else ""]
 			arrEntry[NtSong.Part.DRUMS] = _once(strDrumKey, _drums.bind(strKind, bolFirst, bolLast))
@@ -226,6 +242,10 @@ func _lay_out(strForm: PackedStringArray) -> void:
 			var bolSecond: bool = strParts.contains("h")
 			var strLeadKey: String = "L%s%s%s" % [strKind, "b" if bolClosed else "a", "2" if bolSecond else ""]
 			arrEntry[NtSong.Part.LEAD] = _once(strLeadKey, _lead.bind(strKind, bolClosed, bolSecond))
+		if bolBuild:
+			for intPart: int in range(NtSong.Part.BASS, NtSong.INT_PARTS):
+				if arrEntry[intPart] != null:
+					arrEntry[intPart] = _once(arrEntry[intPart].strName + "~", _hushed.bind(arrEntry[intPart]))
 		objSong.arrOrder.append(arrEntry)
 		objSong.arrSections.append(pckWords[0])
 
@@ -289,7 +309,7 @@ func _drums(strKind: String, bolFirst: bool, bolLast: bool) -> NtPattern:
 		for intRow: int in INT_ROWS:
 			var intStep: int = intRow % INT_BAR
 			var bolFill: bool = bolLast and intRow >= INT_ROWS - INT_BAR
-			var strStep: String = strLine[intStep] if strLine.length() == INT_BAR else "."
+			var strStep: String = strLine[intRow % strLine.length()] if strLine.length() >= INT_BAR and strLine.length() % INT_BAR == 0 else "."
 			var intNote: int = 60
 			if bolFill and intStep >= 4:
 				if intDrum == 1 and pckFill[0].contains("x"):
@@ -302,13 +322,15 @@ func _drums(strKind: String, bolFirst: bool, bolLast: bool) -> NtPattern:
 			if intDrum == 5 and strStep.is_valid_int():
 				intNote = 58 + int(strStep) * 2
 				strStep = "x"
-			var fltLoud: float = {"X": 1.0, "x": 0.8, "o": 0.45}.get(strStep, 0.0)
+			var fltLoud: float = {"X": 1.0, "x": 0.8, "o": 0.45, "d": 0.7, "t": 0.65, "q": 0.55}.get(strStep, 0.0)
 			if fltLoud <= 0.0:
 				continue
 			# Nobody hits a hat twice the same.
 			if intDrum == 2:
 				fltLoud *= objDice.randf_range(0.8, 1.0)
 			objChannel.put(intRow, intNote, fltLoud)
+			if DIC_ROLLS.has(strStep):
+				objChannel.put_fx(intRow, NtChannel.Fx.RETRIGGER, DIC_ROLLS[strStep])
 			if intDrum == 2 and intRow == INT_ROWS - 2 and objDice.randf() < 0.5:
 				objChannel.put_fx(intRow, NtChannel.Fx.RETRIGGER, 2)
 		if intDrum == 6 and bolFirst:
@@ -318,6 +340,39 @@ func _drums(strKind: String, bolFirst: bool, bolLast: bool) -> NtPattern:
 	return objPattern
 
 
+## What leads up to a drop, in place of the drums: the snare twice as often each time, the kick under it, and the riser.
+func _build() -> NtPattern:
+	var objPattern: NtPattern = NtPattern.new()
+	for intDrum: int in [0, 1] as Array[int]:
+		if arrDrums[intDrum] == null:
+			continue
+		var objChannel: NtChannel = _drum_channel(intDrum)
+		for intRow: int in INT_HUSH:
+			var intEvery: int = 4 if intRow < 32 or intDrum == 0 else (2 if intRow < 48 else 1)
+			if intRow % intEvery == 0 and (intDrum == 1 or intRow < 48):
+				objChannel.put(intRow, 60 + (floori(float(intRow - 32) / 8.0) if intDrum == 1 and intRow >= 32 else 0), lerpf(0.3, 0.9, float(intRow) / float(INT_HUSH)))
+				if intDrum == 1 and intRow >= 56:
+					objChannel.put_fx(intRow, NtChannel.Fx.RETRIGGER, 3)
+		objPattern.arrChannels.append(objChannel)
+	if resStyle.resRiser != null:
+		var objRiser: NtChannel = NtChannel.new(resStyle.resRiser, INT_ROWS, 0.0, resStyle.resRiser.fltGain)
+		# So that it is at its highest when it stops.
+		objRiser.put(maxi(INT_HUSH - roundi(resStyle.resRiser.fltSeconds * objSong.fltBpm / 15.0), 0), 60)
+		objRiser.put(INT_HUSH, NtChannel.INT_OFF)
+		objPattern.arrChannels.append(objRiser)
+	return objPattern
+
+
+## A part as it is in a build-up: silent for the last beat.
+func _hushed(objOf: NtPattern) -> NtPattern:
+	var objOut: NtPattern = objOf.copy()
+	for objChannel: NtChannel in objOut.arrChannels:
+		for intRow: int in range(INT_HUSH, INT_ROWS):
+			objChannel.put(intRow, NtChannel.INT_OFF if intRow == INT_HUSH else NtChannel.INT_EMPTY)
+			objChannel.put_fx(intRow, NtChannel.Fx.NONE, 0)
+	return objOut
+
+
 ## Ducks a part under the kicks of the drums it plays with.
 func _pump(objPattern: NtPattern, strKick: String, fltShare: float) -> void:
 	if strKick == "" or resStyle.fltPump <= 0.0:
@@ -325,14 +380,21 @@ func _pump(objPattern: NtPattern, strKick: String, fltShare: float) -> void:
 	objPattern.fltPump = resStyle.fltPump * fltShare
 	var strLine: String = dicDrums[strKick].get_slice("|", 0)
 	for intRow: int in INT_ROWS:
-		if strLine[intRow % INT_BAR] != ".":
+		if strLine[intRow % strLine.length()] != ".":
 			objPattern.pckKicks.append(intRow)
 
 
 func _bass(strKind: String, strKick: String) -> NtPattern:
 	var objPattern: NtPattern = NtPattern.new()
-	var objChannel: NtChannel = NtChannel.new(resBass, INT_ROWS, 0.0, resBass.fltGain * db_to_linear(resStyle.fltBassDb))
+	var resPlays: NtPatch = resDropBass if strKind == "C" else resBass
+	var objChannel: NtChannel = NtChannel.new(resPlays, INT_ROWS, 0.0, resPlays.fltGain * db_to_linear(resStyle.fltBassDb))
 	objChannel.intSlot = NtStyle.Slot.BASS
+	var strLine: String = dicBass[strKind]
+	var strWobbles: String = dicWobbles[strKind]
+	if not strWobbles.is_empty():
+		objChannel.pckWobbles.resize(INT_ROWS)
+		for intRow: int in INT_ROWS:
+			objChannel.pckWobbles[intRow] = int(strWobbles[intRow % strWobbles.length()])
 	var pckChords: PackedInt32Array = dicChords[strKind]
 	for intRow: int in INT_ROWS:
 		var intBar: int = floori(float(intRow) / float(INT_BAR))
@@ -342,14 +404,15 @@ func _bass(strKind: String, strKick: String) -> NtPattern:
 		# Chords from the fifth step up sit below the key, so the line stays low.
 		var intBase: int = intChord - (7 if intChord >= 4 and intRoot >= 38 else 0)
 		var intSteps: int = intBase
-		match dicBass[strKind][intStep]:
+		var strStep: String = strLine[intRow % strLine.length()]
+		match strStep:
 			".":
-				if intStep == 0 or dicBass[strKind][intStep - 1] != ".":
+				if intStep == 0 or strLine[intRow % strLine.length() - 1] != ".":
 					objChannel.put(intRow, NtChannel.INT_OFF)
 				continue
 			"-":
 				continue
-			"R":
+			"R", "/":
 				intSteps += 7
 			"5":
 				intSteps += 4
@@ -362,6 +425,8 @@ func _bass(strKind: String, strKick: String) -> NtPattern:
 					intSteps = intNext - (7 if intNext >= 4 and intRoot >= 38 else 0)
 					intSteps += 1 if intSteps < intBase else -1
 		objChannel.put(intRow, intRoot + _semitones(intSteps, intChord), 1.0 if intStep % 4 == 0 else 0.84)
+		if strStep in ["/", "_"]:
+			objChannel.put_fx(intRow, NtChannel.Fx.SLIDE_TO, INT_SLIDE)
 	objPattern.arrChannels.append(objChannel)
 	if resStyle.resHum != null:
 		var objHum: NtChannel = NtChannel.new(resStyle.resHum, INT_ROWS, 0.0, resStyle.resHum.fltGain)

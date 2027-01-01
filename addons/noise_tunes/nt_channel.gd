@@ -35,6 +35,8 @@ enum Fx {
 @export var pckVolumes: PackedFloat32Array = PackedFloat32Array()
 @export var pckFx: PackedByteArray = PackedByteArray()
 @export var pckValues: PackedByteArray = PackedByteArray()
+## Swings a beat of the wobble from a row on, 0 where it goes on as before. Empty: always the instrument's own.
+@export var pckWobbles: PackedByteArray = PackedByteArray()
 
 
 func _init(resNewPatch: Resource = null, intRows: int = NtPattern.INT_ROWS, fltNewPan: float = 0.0, fltNewGain: float = 1.0) -> void:
@@ -69,6 +71,7 @@ func copy() -> NtChannel:
 	objOut.pckVolumes = pckVolumes.duplicate()
 	objOut.pckFx = pckFx.duplicate()
 	objOut.pckValues = pckValues.duplicate()
+	objOut.pckWobbles = pckWobbles.duplicate()
 	return objOut
 
 

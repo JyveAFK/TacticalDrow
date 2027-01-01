@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+strName = "Bass Wobble"
+fltGain = 0.29
+fltSaw = 1.0
+fltPulse = 0.4
+fltSub = 0.7
+intUnison = 3
+fltDetune = 18.0
+fltCutoffHz = 7000.0
+fltRelease = 0.05
+fltSeconds = 1.6
+bolLoop = true
+fltWobble = 4.5
+fltWobbleSpeed = 2.0
+fltWobbleHz = 5200.0
+fltWobbleResonance = 0.55
+strVowels = "ua"
+fltMouth = 0.35
+fltBite = 1.2

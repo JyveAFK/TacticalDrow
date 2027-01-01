@@ -1,11 +1,11 @@
 [gd_resource type="Resource" script_class="MusicSettings" format=3]
 
 [ext_resource type="Script" path="res://drow/music/music_settings.gd" id="1_set"]
-[ext_resource type="Script" path="res://drow/music/music_track.gd" id="2_trk"]
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_track.gd" id="2_trk"]
 [ext_resource type="Resource" path="res://addons/noise_tunes/styles/darkwave.tres" id="darkwave"]
-[ext_resource type="Resource" path="res://addons/noise_tunes/styles/cyberpunk.tres" id="cyberpunk"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/clans/ilvaren.tres" id="ilvaren"]
 [ext_resource type="Resource" path="res://addons/noise_tunes/styles/black_ice.tres" id="black_ice"]
-[ext_resource type="Resource" path="res://addons/noise_tunes/styles/darksynth.tres" id="darksynth"]
+[ext_resource type="Resource" path="res://addons/noise_tunes/styles/clans/xyrathil.tres" id="xyrathil"]
 
 [sub_resource type="Resource" id="Title"]
 script = ExtResource("2_trk")
@@ -14,13 +14,17 @@ fltDb = -2.0
 
 [sub_resource type="Resource" id="Flight"]
 script = ExtResource("2_trk")
-resStyle = ExtResource("cyberpunk")
+resStyle = ExtResource("ilvaren")
 fltDb = -4.0
+strAction = "Drop"
+strCalm = "Verse,Break,Verse2"
 
 [sub_resource type="Resource" id="Fight"]
 script = ExtResource("2_trk")
-resStyle = ExtResource("cyberpunk")
+resStyle = ExtResource("ilvaren")
 fltDb = -4.0
+strAction = "Drop"
+strCalm = "Verse,Break,Verse2"
 
 [sub_resource type="Resource" id="Sneak"]
 script = ExtResource("2_trk")
@@ -29,8 +33,10 @@ fltDb = -8.0
 
 [sub_resource type="Resource" id="Evac"]
 script = ExtResource("2_trk")
-resStyle = ExtResource("darksynth")
+resStyle = ExtResource("xyrathil")
 fltDb = -4.0
+strAction = "Drop"
+strCalm = "Verse,Break,Verse2"
 
 [resource]
 script = ExtResource("1_set")

@@ -33,6 +33,8 @@ class Playing:
 	var bolReleased: bool = false
 	var fltRelease: float = 0.0
 	var intAge: int = 0
+	## Its wobble and mouth, or null.
+	var objMotion: NtMotion
 
 
 func _init(objNewSong: NtSong, objNewPattern: NtPattern, fltNewRate: float, dicNewSamples: Dictionary[Resource, Dictionary]) -> void:
@@ -44,6 +46,8 @@ func _init(objNewSong: NtSong, objNewPattern: NtPattern, fltNewRate: float, dicN
 	pckOut.resize(intFrames + int(FLT_TAIL * fltRate))
 	for objChannel: NtChannel in objPattern.arrChannels:
 		arrPlaying.append(Playing.new())
+		if objChannel.resPatch is NtPatch and NtMotion.is_wanted(objChannel.resPatch as NtPatch):
+			arrPlaying[-1].objMotion = NtMotion.new(objChannel.resPatch as NtPatch, fltRate, fltRate * 60.0 / objSong.fltBpm)
 		if not dicSamples.has(objChannel.resPatch):
 			dicSamples[objChannel.resPatch] = {}
 		var dicSeen: Dictionary[int, bool] = {}
@@ -133,6 +137,8 @@ func _read_row(objChannel: NtChannel, objPlaying: Playing, intRow: int, intPart:
 	var intFx: NtChannel.Fx = objChannel.pckFx[intRow] as NtChannel.Fx
 	var intValue: int = objChannel.pckValues[intRow]
 	if intPart == 0:
+		if objPlaying.objMotion != null and intRow < objChannel.pckWobbles.size() and objChannel.pckWobbles[intRow] > 0:
+			objPlaying.objMotion.set_speed(float(objChannel.pckWobbles[intRow]))
 		if intNote == NtChannel.INT_OFF:
 			_release(objChannel, objPlaying)
 		elif intNote >= 0:
@@ -158,6 +164,8 @@ func _strike(objChannel: NtChannel, objPlaying: Playing) -> void:
 	objPlaying.fltRelease = 1.0
 	objPlaying.fltHeard = -1.0
 	objPlaying.intAge = 0
+	if objPlaying.objMotion != null:
+		objPlaying.objMotion.strike()
 
 
 func _release(objChannel: NtChannel, objPlaying: Playing) -> void:
@@ -212,6 +220,9 @@ func _mix(objChannel: NtChannel, objPlaying: Playing, intRow: int, intPart: int,
 	var vc2Pan: Vector2 = Vector2(cos((objChannel.fltPan + 1.0) * PI * 0.25), sin((objChannel.fltPan + 1.0) * PI * 0.25))
 	var vc2Loud: Vector2 = vc2Pan * fltLoud
 	var vc2LoudStep: Vector2 = vc2Pan * ((fltGoal - fltLoud) / float(intTo - intFrom))
+	if objPlaying.objMotion != null:
+		_mix_moving(objPlaying, fltStep, intFrom, intTo, vc2Loud, vc2LoudStep)
+		return
 	var pckData: PackedFloat32Array = objSample.pckData
 	var pckTo: PackedVector2Array = pckOut
 	var fltAt: float = objPlaying.fltPosition
@@ -232,5 +243,34 @@ func _mix(objChannel: NtChannel, objPlaying: Playing, intRow: int, intPart: int,
 				return
 			fltAt -= float(objSample.intEnd - objSample.intLoopStart)
 	objPlaying.fltPosition = fltAt
+	if objPlaying.fltRelease <= 0.0:
+		objPlaying.objSample = null
+
+
+## The same for a channel that wobbles or talks: its sound goes through that first, and gets its loudness after it.
+func _mix_moving(objPlaying: Playing, fltStep: float, intFrom: int, intTo: int, vc2Loud: Vector2, vc2LoudStep: Vector2) -> void:
+	var objSample: NtSample = objPlaying.objSample
+	var pckData: PackedFloat32Array = objSample.pckData
+	var pckMono: PackedFloat32Array = PackedFloat32Array()
+	pckMono.resize(intTo - intFrom)
+	var fltAt: float = objPlaying.fltPosition
+	for intOut: int in pckMono.size():
+		if fltAt >= float(objSample.intEnd):
+			if objSample.intLoopStart < 0:
+				objPlaying.objSample = null
+				break
+			fltAt -= float(objSample.intEnd - objSample.intLoopStart)
+		var intIndex: int = int(fltAt)
+		var fltHere: float = pckData[intIndex]
+		pckMono[intOut] = (fltHere + (pckData[intIndex + 1] - fltHere) * (fltAt - intIndex)) * objSample.fltLevel
+		fltAt += fltStep
+	objPlaying.fltPosition = fltAt
+	pckMono = objPlaying.objMotion.run(pckMono)
+	# The sample's level is in both.
+	vc2Loud /= objSample.fltLevel
+	vc2LoudStep /= objSample.fltLevel
+	for intOut: int in pckMono.size():
+		vc2Loud += vc2LoudStep
+		pckOut[intFrom + intOut] += vc2Loud * pckMono[intOut]
 	if objPlaying.fltRelease <= 0.0:
 		objPlaying.objSample = null

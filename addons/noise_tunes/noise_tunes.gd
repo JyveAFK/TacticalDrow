@@ -17,6 +17,7 @@ signal song_started(objNewSong: NtSong)
 
 const STR_STYLES: String = "res://addons/noise_tunes/styles/"
 const STR_FACTIONS: String = "res://addons/noise_tunes/styles/factions/"
+const STR_CLANS: String = "res://addons/noise_tunes/styles/clans/"
 const STR_TRAIN: String = "res://addons/noise_tunes/styles/train/"
 const STR_AMBIENCES: String = "res://addons/noise_tunes/ambiences/"
 const STR_SONGS: String = "res://addons/noise_tunes/songs/"
@@ -123,6 +124,8 @@ var intEntry: int = 0
 ## Where the game has asked to jump to, or -1, and the same song written anew. Both wait for the end of the four bars.
 var intJump: int = -1
 var objRewrite: NtSong
+## An entry of the song that is kept ready, or -1.
+var intPrepared: int = -1
 var intSongSeed: int = 1
 ## Frames into the current four bars, and whether anything is playing or still waiting for its first sound.
 var intAt: int = 0
@@ -231,6 +234,11 @@ static func all_styles() -> Array[NtStyle]:
 ## The styles in styles/factions/, which are not picked unless you ask for them.
 static func faction_styles() -> Array[NtStyle]:
 	return _styles_in(STR_FACTIONS)
+
+
+## The styles in styles/clans/, of the clans of Tactical Drow. Not picked unless you ask for them either.
+static func clan_styles() -> Array[NtStyle]:
+	return _styles_in(STR_CLANS)
 
 
 ## The styles in styles/train/, for a train journey through the snow. Not picked unless you ask for them either.
@@ -365,6 +373,16 @@ func jump_to(intTo: int, bolNow: bool = false) -> void:
 		_take_cue()
 
 
+## Has an entry of the song (a drop) made now and kept, so that jump_to() can go there at any moment without a silence. It counts for this song only. is_prepared()
+## tells when it is there. -1: none.
+func prepare(intTo: int) -> void:
+	intPrepared = intTo if objSong != null and intTo < objSong.arrOrder.size() else -1
+
+
+func is_prepared() -> bool:
+	return _is_song_on() and intPrepared >= 0 and not _is_cued() and _is_ready(objSong, intPrepared)
+
+
 ## Goes this many entries on or back (below 0) at once. Before the start is the start, and past the end is the next song, or the start of one that goes
 ## round.
 func skip(intBy: int) -> void:
@@ -408,7 +426,7 @@ func save_style(resFrom: NtStyle, strNewName: String) -> NtStyle:
 	if strFile == ".tres":
 		return null
 	var strPath: String = STR_STYLES + strFile
-	for strFolder: String in [STR_STYLES, STR_FACTIONS, STR_TRAIN]:
+	for strFolder: String in [STR_STYLES, STR_FACTIONS, STR_CLANS, STR_TRAIN]:
 		if ResourceLoader.exists(strFolder + strFile):
 			return null
 		if resFrom.resource_path.get_base_dir() + "/" == strFolder:
@@ -668,6 +686,7 @@ func _begin() -> void:
 	intEntry = intWaitingEntry if objWaitingSong != null else 0
 	objWaitingSong = null
 	objNextSong = null
+	intPrepared = -1
 	_drop_cue()
 	intEntryBefore = intEntry
 	intAt = 0
@@ -729,7 +748,13 @@ func _next_job() -> NtRenderJob:
 		return objHere if objHere != null else _job_in(_coming_song(), _coming_entry(), INT_MAKE_AHEAD)
 	if objNextSong != null and _is_early() and not _is_ready(objNextSong, 0):
 		return _job_in(objNextSong, 0, 1)
-	var objFound: NtRenderJob = _job_in(objSong, intEntry, INT_MAKE_AHEAD)
+	var objFound: NtRenderJob = null
+	if intPrepared >= 0:
+		objFound = _job_in(objSong, intEntry, 2)
+		if objFound == null:
+			objFound = _job_in(objSong, intPrepared, 1)
+	if objFound == null:
+		objFound = _job_in(objSong, intEntry, INT_MAKE_AHEAD)
 	if objFound == null and objNextSong != null:
 		objFound = _job_in(objNextSong, 0, 2 if _is_early() else INT_MAKE_AHEAD - (objSong.arrOrder.size() - intEntry))
 	return objFound
@@ -906,6 +931,7 @@ func _change_song() -> void:
 	var bolRound: bool = objNextSong == objSong
 	objSong = objNextSong
 	objNextSong = null
+	intPrepared = -1
 	intSongSeed = objSong.intSeed
 	intEntry = 0
 	_drop_cue()
@@ -963,6 +989,10 @@ func _forget() -> void:
 		for objPattern: NtPattern in objSong.arrOrder[intOf]:
 			if objPattern != null:
 				dicNeeded[objPattern] = true
+	if intPrepared >= 0 and intPrepared < objSong.arrOrder.size():
+		for objPattern: NtPattern in objSong.arrOrder[intPrepared]:
+			if objPattern != null:
+				dicNeeded[objPattern] = true
 	# A song that goes round needs its start again.
 	for intOf: int in (mini(INT_MAKE_AHEAD, objSong.arrOrder.size()) if objNextSong == objSong else 0):
 		for objPattern: NtPattern in objSong.arrOrder[intOf]:
@@ -989,9 +1019,19 @@ func _part_db(intPart: int) -> float:
 	return maxf(linear_to_db(fltShare) + fltMoodDb, FLT_SILENT_DB)
 
 
+## Only when it changes, and never while the sound is being mixed: Godot 4.8 can otherwise free the volumes that the mixer is reading, which crashes the game
+## (github.com/godotengine/godot/issues/124217).
+static func set_player_db(nodPlayer: AudioStreamPlayer, fltTo: float) -> void:
+	if nodPlayer.volume_db == fltTo:
+		return
+	AudioServer.lock()
+	nodPlayer.volume_db = fltTo
+	AudioServer.unlock()
+
+
 func _mix_parts(fltDelta: float) -> void:
 	for intPart: int in NtSong.INT_PARTS:
-		arrPlayers[intPart].volume_db = move_toward(arrPlayers[intPart].volume_db, _part_db(intPart), fltDelta * 40.0)
+		set_player_db(arrPlayers[intPart], move_toward(arrPlayers[intPart].volume_db, _part_db(intPart), fltDelta * 40.0))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(STR_BUS), fltVolumeDb + FLT_GLOOM_TRIM_DB * fltGloomNow + maxf(linear_to_db(fltFade * fltTuneShare), FLT_SILENT_DB))
 	AudioServer.set_bus_effect_enabled(AudioServer.get_bus_index(STR_BUS), 0, fltMuffled > 0.001 or fltGloomNow > 0.001)
 	fxLow.cutoff_hz = FLT_OPEN_HZ * pow(400.0 / FLT_OPEN_HZ, fltMuffled) * pow(FLT_GLOOM_HZ / FLT_OPEN_HZ, fltGloomNow * (1.0 - fltMuffled))
