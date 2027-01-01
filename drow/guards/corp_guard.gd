@@ -405,6 +405,8 @@ func spot_cost(vc3At: Vector3, vc3Foe: Vector3) -> float:
 func _stand(vc3Foe: Vector3) -> Vector3:
 	if bolFallsBack:
 		return vc3Back
+	if bolComes:
+		return vc3Post
 	if bolPush and fltGungHo >= FLT_ALONE:
 		return vc3Foe - Vector3.UP * 1.5
 	return super(vc3Foe)
