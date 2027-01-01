@@ -280,5 +280,5 @@ After an update, look whether `game/world/world.gd` starts something new that be
 - `CLAUDE.md`, `README.md`: a part of ours at the top.
 - `addons/model_override/`: version 1.1 from JyveAFK/ModelOverride, with the Characters tab. BubbleCity has 1.0; once it has 1.1 too, this is no change of ours any more.
 - `addons/web_gas/`, `addons/web_shared/`: smoke and gas, copied from JyveAFK/WebSDFCloud (MIT; its licence is beside them). Only the paths in them differ: make fixes there.
-- `addons/noise_tunes/`: the music, copied as it is from JyveAFK/NoiseTunes (pull request 17). Make changes there, and copy the folder again.
+- `addons/noise_tunes/`: the music, copied as it is from JyveAFK/NoiseTunes (pull requests 17 and 18). Make changes there, and copy the folder again.
 - `model_characters.cfg`: ours, but it has to be in the project's top folder.
