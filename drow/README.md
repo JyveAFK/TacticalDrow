@@ -114,6 +114,8 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   Darksynth on the way out. The parts follow what happens: drums and lead come in when the guards know where one of you is and leave again after it; on the quiet way in all but the bass drops out when a guard
   wonders, and the alarm cuts to Cyberpunk. Duller in the lift and while you are down. Another song each time. The volume is "Music" in Options. Run in Godot 4.8 in the cloud: whole missions, and the sound itself in real
   time there: no gap while the city loads, under half a second of silence between two styles. Not tested: how it sounds, how loud it is beside the shots and steps, a real machine.
+- **The clans' music** (2027-01-01): flying in and storming the building is now Ilvaren's own, your clan: trip-hop, and when the guards know where you are it breaks into hybrid trap on the next beat. The way out is
+  Xyrathil's, until that clan is in the game: an elven choir, and a drop with talking basses. Darkwave on the title and Black Ice for sneaking are as they were. Run in Godot 4.8 in the cloud. Not tested: how it sounds.
 - Next, after Jyve has tried the raid: a second building and a skybridge; then landing at the car park, and basements; then sites of up to four buildings that remember what you did.
 - Next: 5 more kinds of mission and the way in and out made richer, 6 a city that reacts, 7 breadth.
 - **Bodies of their own** (2027-01-01): a model with blend shapes gives everybody another body, within limits set in the Characters tab: for all, and for a class
@@ -191,7 +193,7 @@ others: a whole character too, of whom only the arms are shown. Without a model,
 - `tower/dungeon_plan.gd` (`DungeonPlan`, a `WidePlan`): **the raid's building**, all of it from a number: what is sealed, blocked and locked, where the card lies, and that all of it can be
   reached. How often each happens is at its top. It knows nothing of where it stands, so more buildings can join it later.
   `tower/tower_floors.gd` (`TowerFloors`, `Tower.nodFloors`): makes its floors as you come near, and takes them away behind you.
-- `music/music.tres` (`MusicSettings`, `music_settings.gd`): **which music plays when**, how loud, and how much of it. Each track (`MusicTrack`) is a style of NoiseTunes and a song number: 0 is another each time, and a number
+- `music/music.tres` (`MusicSettings`, `music_settings.gd`): **which music plays when**, how loud, and how much of it. Each track (`NtTrack`) is a style of NoiseTunes and a song number: 0 is another each time, and a number
   from the NoiseTunes demo always that one. `music/drow_music.gd` (`DrowMusic`): plays it, from the title on, and watches the mission.
 - `use/hold_button.gd` (`HoldButton`): **a button you hold E for**. Put one on a wall (front is +z), set `strWhat`, and listen to `pressed`; with `fltTakes` seconds of waiting, listen to `finished`.
   The mission works whichever you look at (`TowerMission._use_buttons()`); the screen shows it by itself.
@@ -278,5 +280,5 @@ After an update, look whether `game/world/world.gd` starts something new that be
 - `CLAUDE.md`, `README.md`: a part of ours at the top.
 - `addons/model_override/`: version 1.1 from JyveAFK/ModelOverride, with the Characters tab. BubbleCity has 1.0; once it has 1.1 too, this is no change of ours any more.
 - `addons/web_gas/`, `addons/web_shared/`: smoke and gas, copied from JyveAFK/WebSDFCloud (MIT; its licence is beside them). Only the paths in them differ: make fixes there.
-- `addons/noise_tunes/`: the music, copied as it is from JyveAFK/NoiseTunes (commit dfdc2bf). Make changes there, and copy the folder again.
+- `addons/noise_tunes/`: the music, copied as it is from JyveAFK/NoiseTunes (pull requests 17 and 18). Make changes there, and copy the folder again.
 - `model_characters.cfg`: ours, but it has to be in the project's top folder.

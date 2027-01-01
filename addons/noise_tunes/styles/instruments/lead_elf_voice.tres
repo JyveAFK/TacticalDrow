@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+strName = "Lead Elf Voice"
+fltGain = 0.34
+fltSaw = 0.8
+fltNoise = 0.05
+intUnison = 2
+fltDetune = 9.0
+fltCutoffHz = 6000.0
+fltAttack = 0.07
+fltRelease = 0.4
+fltSeconds = 2.4
+bolLoop = true
+strVowels = "aoua"
+fltMouth = 0.92
+enmTalk = 1
+fltThroat = 1.22

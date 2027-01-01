@@ -219,4 +219,4 @@ func _mix(fltDelta: float) -> void:
 			arrHeard.erase(objOne)
 			continue
 		for intLayer: int in objOne.arrPlayers.size():
-			objOne.arrPlayers[intLayer].volume_db = maxf(objOne.pckDb[intLayer] + linear_to_db(sin(objOne.fltShare * PI * 0.5)), FLT_SILENT_DB)
+			NoiseTunes.set_player_db(objOne.arrPlayers[intLayer], maxf(objOne.pckDb[intLayer] + linear_to_db(sin(objOne.fltShare * PI * 0.5)), FLT_SILENT_DB))

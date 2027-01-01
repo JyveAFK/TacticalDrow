@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="NtPatch" format=3]
+
+[ext_resource type="Script" path="res://addons/noise_tunes/nt_patch.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+strName = "Bass Talk"
+fltGain = 0.31
+fltSaw = 0.9
+fltPulse = 0.6
+fltSub = 0.6
+intUnison = 3
+fltDetune = 22.0
+fltPulseWidth = 0.35
+fltPulseMove = 0.2
+fltPulseMoveHz = 3.0
+fltCutoffHz = 8000.0
+fltDrive = 2.0
+fltRelease = 0.04
+fltSeconds = 1.6
+bolLoop = true
+fltWobble = 2.5
+fltWobbleSpeed = 2.0
+fltWobbleHz = 7000.0
+fltWobbleResonance = 0.2
+strVowels = "aoieu"
+fltMouth = 0.85
+enmTalk = 1
+fltThroat = 0.9
+fltBite = 2.0

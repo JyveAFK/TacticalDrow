@@ -4,6 +4,9 @@ extends Resource
 ## plays it once per few keys into a sample, and the tracker plays the sample at other pitches, as an
 ## Amiga would.
 
+## When the mouth goes on to its next vowel: through all of them and back in each swing of the wobble, or one further with each note.
+enum Talk { EACH_SWING, EACH_NOTE }
+
 @export var strName: String = ""
 ## Loudness in the mix.
 @export var fltGain: float = 0.5
@@ -48,6 +51,26 @@ extends Resource
 ## Length of the sample, seconds. With bolLoop its last part goes round for as long as the note is held.
 @export var fltSeconds: float = 1.0
 @export var bolLoop: bool = false
+
+@export_group("Wobble")
+## How far a filter closes and opens in time with the beat, octaves. 0: there is none.
+@export_range(0.0, 8.0) var fltWobble: float = 0.0
+## Swings a beat: 1 a quarter note, 2 an eighth, 3 triplets, 0.25 once a bar. A style can give each step another.
+@export_range(0.03, 8.0) var fltWobbleSpeed: float = 2.0
+## How high it opens.
+@export var fltWobbleHz: float = 4000.0
+@export_range(0.0, 0.95) var fltWobbleResonance: float = 0.3
+
+@export_group("Mouth")
+## The vowels it says, from a, e, i, o and u. Empty: none.
+@export var strVowels: String = ""
+## How much of the sound goes through the mouth.
+@export_range(0.0, 1.0) var fltMouth: float = 0.0
+@export var enmTalk: Talk = Talk.EACH_SWING
+## 1 is a man's throat, 1.2 a woman's or an elf's; below 1 is something big.
+@export_range(0.5, 2.0) var fltThroat: float = 1.0
+## Distortion after the wobble and the mouth, which makes them growl.
+@export_range(0.0, 5.0) var fltBite: float = 0.0
 
 @export_group("Old hardware")
 ## 8 is an Amiga sample; 0 leaves it clean.
