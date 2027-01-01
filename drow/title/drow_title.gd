@@ -14,6 +14,7 @@ var nodBriefing: Briefing
 func _ready() -> void:
 	GameSettings.setup()
 	CityControls.ensure()
+	DrowMusic.shared(self).at_title()
 	theme = Ui.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var nodBack: ColorRect = ColorRect.new()

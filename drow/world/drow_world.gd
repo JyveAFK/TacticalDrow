@@ -353,6 +353,7 @@ func _make_tower() -> bool:
 	_add(nodMission, "Mission")
 	nodMission.setup(resMission, nodTower, nodPlayer, nodSquad, nodFight, nodNav)
 	nodOrigin.origin_shifted.connect(nodMission.shift)
+	DrowMusic.shared(self).follow(nodMission)
 	nodView = MissionView.new()
 	nodView.name = "Mission"
 	nodUi.add_child(nodView)
