@@ -83,6 +83,7 @@ func _box(nodTo: Node3D, vc3Size: Vector3, vc3At: Vector3, matLook: Material, in
 	nodBox.mesh = mshBox
 	nodBox.position = vc3At
 	nodBox.layers = intLayer
+	nodBox.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	nodTo.add_child(nodBox)
 
 

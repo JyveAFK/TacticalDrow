@@ -24,6 +24,10 @@ const FLT_OUTSIDE: float = 0.6
 const FLT_FALLS_LONG: float = 0.8
 const FLT_FALLS_DEEP: float = 5.0
 const FLT_NOTE: float = 4.0
+## Indoors you see guards on other floors only with you this near the stairs, or with them this near, metres. Looked at this often, seconds.
+const FLT_SEES_STAIRS: float = 16.0
+const FLT_ON_STAIRS: float = 8.0
+const FLT_SEEN_EVERY: float = 0.1
 
 var resSettings: TowerMissionSettings
 var nodTower: Tower
@@ -60,6 +64,7 @@ var nodVault: UseScreen
 ## Something to tell you, for a moment.
 var strNote: String = ""
 var fltNote: float = 0.0
+var fltSeenWait: float = 0.0
 ## The last good place each of you stood at, in the Tower, and for how long they have had nothing under their feet, seconds.
 var dicStood: Dictionary[WalkController, Vector3] = {}
 var dicAloft: Dictionary[WalkController, float] = {}
@@ -271,6 +276,33 @@ func _forget_above(intLevel: int) -> void:
 
 func _process(fltDelta: float) -> void:
 	fltNote = maxf(fltNote - fltDelta, 0.0)
+	fltSeenWait -= fltDelta
+	if fltSeenWait <= 0.0:
+		fltSeenWait = FLT_SEEN_EVERY
+		_show_guards()
+
+
+## Guards on other floors than yours are not drawn where you couldn't see them anyway: nothing else leaves out what is behind floors and walls. Only their figures (Fighter.nodPerson) are
+## hidden; they go on as ever.
+func _show_guards() -> void:
+	var vc3Eye: Vector3 = nodTower.nodCamera.global_position
+	var intEye: int = nodTower.level_of(vc3Eye)
+	nodRide.show_shadow(intEye <= 0)
+	var bolAll: bool = intEye <= 0 or _is_by_stairs(vc3Eye, intEye, FLT_SEES_STAIRS)
+	for intLevel: int in dicGuards:
+		for nodGuard: CorpGuard in dicGuards[intLevel]:
+			if nodGuard.nodPerson == null:
+				continue
+			var vc3At: Vector3 = nodGuard.global_position
+			nodGuard.nodPerson.visible = bolAll or nodTower.level_of(vc3At) in [-1, intEye] or _is_by_stairs(vc3At, intEye, FLT_ON_STAIRS)
+
+
+## Whether a spot is this near the stairs up or down from a floor.
+func _is_by_stairs(vc3At: Vector3, intLevel: int, fltNear: float) -> bool:
+	for intFrom: int in range(maxi(intLevel - 1, 0), mini(intLevel + 1, nodTower.objPlan.intFloors)):
+		if minf(vc3At.distance_to(nodTower.stairs_top(intFrom)), vc3At.distance_to(nodTower.stairs_foot(intFrom))) < fltNear:
+			return true
+	return false
 
 
 func _physics_process(fltDelta: float) -> void:

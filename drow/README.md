@@ -183,6 +183,11 @@ M the raid's map, H call the gunship or send it off, T subway train, Esc menu, F
 The team: 2 follow me; hold 2 move there; hold 2 and scroll: cover (by twos; how they start), stick close, hold where you look, attack where you look, fall back behind you. Tab: what is on the keys, which two guns you carry, which class each mate has, and how strong magic is.
 In the gunship: right mouse zooms at the gun, P the gun or the pilot's seat, G the other door, L land on the roof. Flying: W S A D, Q E sideways, Space up, C down, mouse to look, V view.
 Puddles, reflections and how much rooms shine: Esc, Options.
+- **Less to draw indoors** (2027-01-02): Jyve saw 37 frames a second on the raid's floor 10, and about as many more milliseconds as there were draw calls. Three things, none of which changes the
+  picture: guards on other floors are not drawn, except near the stairs (`TowerMission._show_guards()`; they go on as ever); doors throw one shadow a floor together (`TowerDoors._shade()`), and the
+  small parts of lifts, buttons, screens and cameras none, nor the gunship while you are indoors (`GunshipRide.show_shadow()`); and each gun is one mesh but for what moves (`RifleModel.make()`).
+  Counted in Godot 4.8 in the cloud, looking all round from one spot, the worst view: floor 10 from 1574 draw calls to 757. Not tested: the frame rate on a real machine.
+  Anything new that is small and near many others should have `cast_shadow` off: the moon's shadows draw it up to four times more.
 
 ## Your texture sheet
 
@@ -266,7 +271,7 @@ others: a whole character too, of whom only the arms are shown. Without a model,
   the menu and the screen show it by themselves. The orders' is `Squad.orders_list()`.
 - `combat/rifle.tres` and `combat/weapons/*.tres` (`RifleSettings`, `rifle_settings.gd`): **every number of each gun's feel**, for the Inspector.
 - `combat/rifle.gd` (`Rifle`): your guns, on the camera: which two you carry and their dial, firing, spread, recoil, aiming, reloading, how they move in your hands. Another gun: a `.tres` and a line in `DIC_GUNS`, or `DIC_CLASS_GUNS` for a class's. In a mate's body: their two.
-  `combat/rifle_model.gd` (`RifleModel`): their boxes, and where the hands go on each and how it is loaded (`hold_of()`; `Loads.BELOW` is the magazine from underneath, for an auto crossbow later).
+  `combat/rifle_model.gd` (`RifleModel`): their boxes, joined into one mesh but for what moves (`make_boxes()`: each on its own), and where the hands go on each and how it is loaded (`hold_of()`; `Loads.BELOW` is the magazine from underneath, for an auto crossbow later).
 - `classes/heavy.tres`, `scout.tres`, `healer.tres`, `suppressor.tres` (`TeamClass`, `team_class.gd`): **each class's numbers**: health, guns, how they fight by themselves, their skill, how long it lasts and takes to come back. Also who has which class (`user://drow_team.cfg`).
 - `classes/class_abilities.gd` (`ClassAbilities`): what the four skills do, on 3, and the healing hand. A child of the Squad. In whoever casts, 3 belongs to `Spells`, which has the skill on its dial.
 - `magic/magic.tres` (`MagicSettings`, `magic_settings.gd`): **what magic costs and does**, what there is a slider or a switch for, and keeping yours (`user://drow_magic.cfg`).
