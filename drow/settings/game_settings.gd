@@ -18,8 +18,8 @@ const DIC_ACTIONS: Dictionary[String, String] = {
 	"fly_forward": "Fly forward", "fly_back": "Fly back", "fly_left": "Fly left", "fly_right": "Fly right",
 	"fly_up": "Fly up", "fly_down": "Fly down", "fly_fast": "Fly fast", "city_hud": "Show / hide the frame rate",
 }
-## Of those, flying over the city: only while testing (bolDebug).
-const ARR_FLYING: Array[String] = ["city_play", "fly_forward", "fly_back", "fly_left", "fly_right", "fly_up", "fly_down", "fly_fast"]
+## Of those, starting over at a touch and flying over the city: only while testing (bolDebug).
+const ARR_TESTING: Array[String] = ["city_unstick", "city_play", "fly_forward", "fly_back", "fly_left", "fly_right", "fly_up", "fly_down", "fly_fast"]
 const STR_BUSES: Array[String] = ["Music", "Effects"]
 const STR_PATH: String = "user://settings.cfg"
 ## As it was when this game still had the pizza game's settings, so nothing that was saved then is lost.
