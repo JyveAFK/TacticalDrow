@@ -365,8 +365,11 @@ func _check_flash() -> void:
 	var bolSaw: bool = nodGuard.bolSees
 	var fltTook: float = await _until(func() -> bool: return nodGuard.fltBlind <= 0.0, 8.0)
 	_expect(not bolSaw and intShots[0] == 0 and nodGrenades.fltWhite <= 0.0, "For those %.1f s it doesn't shoot, and you see again before it does" % fltTook)
-	await _until(func() -> bool: return nodGuard.bolSees or intShots[0] > 0, 10.0)
-	_expect(nodGuard.bolSees or intShots[0] > 0, "Then it goes on")
+	# It fights, or goes to cover and waits for you there, as a careful one does: for longer than anybody wants to wait here.
+	var vc3Was: Vector3 = nodGuard.global_position
+	var cbActs: Callable = func() -> bool: return nodGuard.bolSees or intShots[0] > 0 or nodGuard.global_position.distance_to(vc3Was) > 1.5
+	await _until(cbActs, 10.0)
+	_expect(nodGuard.bolAlert and bool(cbActs.call()), "Then it goes on")
 	nodWorld.nodCombat.flew.disconnect(cbShot)
 	_clear_floor()
 	await _seconds(0.5)

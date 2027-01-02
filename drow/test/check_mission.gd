@@ -615,12 +615,14 @@ func _check_orders() -> void:
 		if enmWant == Squad.Order.MOVE:
 			continue # _check_move()
 		await _dial(intI)
-		await _seconds(0.1)
+		var bolSigned: bool = false # At any time: a shot, or a spell, breaks it off at once.
+		for intTick: int in range(6):
+			bolSigned = bolSigned or nodSquad.arrMates.any(func(nodMate: TeamMate) -> bool: return nodMate.nodPerson != null and nodMate.nodPerson.enmSign == Squad.DIC_SIGNS[enmWant])
+			await get_tree().physics_frame
 		var strOrder: String = objList.arrChoices[intI].strName
 		if not _expect(nodSquad.enmOrder == enmWant, "%s: %s" % ["A tap" if intI == 0 else "Scrolled up by %d" % (intI - 1), strOrder]):
 			continue
-		_expect(nodSquad.arrMates.any(func(nodMate: TeamMate) -> bool: return nodMate.nodPerson != null and nodMate.nodPerson.enmSign == Squad.DIC_SIGNS[enmWant]),
-			"One of them gives the hand signal for it")
+		_expect(bolSigned, "One of them gives the hand signal for it")
 		_expect(nodWorld.nodPlayer.nodRifle.nodArms.enmSign == Squad.DIC_SIGNS[enmWant], "So does your own hand")
 		if enmWant == Squad.Order.FALL_BACK:
 			_find_room_behind()
