@@ -14,11 +14,16 @@ signal landed(objHit: ShotHit)
 ## A grenade or a can of gas left the barrel.
 signal launched(resGun: RifleSettings, vc3From: Vector3, vc3Way: Vector3)
 
-## Where the rifle is carried; the others: RifleModel.hold_of().
-const VC3_HIP: Vector3 = Vector3(0.17, -0.17, -0.42)
 ## Reloading: how far it moves, and turns.
 const VC3_RELOAD: Vector3 = Vector3(-0.05, 0.05, -0.03)
 const VC3_RELOAD_TURN: Vector3 = Vector3(0.3, 0.3, -0.5)
+## The same for one that is loaded on top, and for one that goes down out of sight for it.
+const VC3_TOP: Vector3 = Vector3(-0.06, 0.03, -0.02)
+const VC3_TOP_TURN: Vector3 = Vector3(0.05, 0.3, 0.35)
+const VC3_LOWER: Vector3 = Vector3(0.02, -0.5, 0.1)
+const VC3_LOWER_TURN: Vector3 = Vector3(-0.8, 0.2, 0.0)
+## Left-handed: everything you see of the gun and your arms the other way round.
+const VC3_MIRROR: Vector3 = Vector3(-1.0, 1.0, 1.0)
 ## Changing guns, or throwing something: how far down it goes, and turns.
 const VC3_AWAY: Vector3 = Vector3(0.05, -0.34, 0.08)
 const VC3_AWAY_TURN: Vector3 = Vector3(-0.7, 0.25, 0.0)
@@ -530,9 +535,25 @@ func _process(fltDelta: float) -> void:
 	if objNext != null:
 		fltGone = maxf(fltGone, 1.0 - absf(2.0 * fltChange / objNext.resGun.fltDraw - 1.0))
 	fltGone = smoothstep(0.0, 1.0, fltGone)
-	position = objHold.vc3Hip.lerp(Vector3(0.0, -objHold.fltSight, -objHold.fltAimed), smoothstep(0.0, 1.0, fltAim)) + VC3_RELOAD * fltUp + VC3_AWAY * fltGone \
+	var vc3Up: Vector3 = VC3_RELOAD
+	var vc3UpTurn: Vector3 = VC3_RELOAD_TURN
+	match objHold.enmLoads:
+		RifleModel.Loads.ON_TOP:
+			vc3Up = VC3_TOP
+			vc3UpTurn = VC3_TOP_TURN
+		RifleModel.Loads.OUT_OF_SIGHT:
+			vc3Up = VC3_LOWER
+			vc3UpTurn = VC3_LOWER_TURN
+			fltTap = 0.0
+	var bolLeft: bool = GameSettings.bolLeftHanded
+	var vc3At: Vector3 = objHold.vc3Hip.lerp(Vector3(0.0, -objHold.fltSight, -objHold.fltAimed), smoothstep(0.0, 1.0, fltAim)) + vc3Up * fltUp + VC3_AWAY * fltGone \
 			+ Vector3(0.0, 0.012 * fltTap, fltShove + fltWallShove)
-	rotation = Vector3(-vc2Lag.y * fltLoose + fltShove * 0.6 * fltLoose, -vc2Lag.x * fltLoose, 0.0) + VC3_RELOAD_TURN * fltUp + VC3_AWAY_TURN * fltGone + Vector3(0.05 * fltTap, 0.0, 0.0)
+	var vc3Turn: Vector3 = Vector3(-vc2Lag.y * fltLoose + fltShove * 0.6 * fltLoose, (vc2Lag.x if bolLeft else -vc2Lag.x) * fltLoose, 0.0) + vc3UpTurn * fltUp + VC3_AWAY_TURN * fltGone + Vector3(0.05 * fltTap, 0.0, 0.0)
+	var trnHeld: Transform3D = Transform3D(Basis.from_euler(vc3Turn), vc3At)
+	var trnSide: Transform3D = Transform3D(Basis.from_scale(VC3_MIRROR if bolLeft else Vector3.ONE), Vector3.ZERO)
+	transform = trnSide * trnHeld
+	nodArms.transform = trnSide
+	nodArms.bolSpent = intRounds <= 0
 	nodArms.fltPump = 0.0
 	fltTurned = fmod(fltTurned + fltSpin * FLT_TURNS * TAU * fltDelta, TAU)
 	if nodBarrels != null:
@@ -547,7 +568,7 @@ func _process(fltDelta: float) -> void:
 		nodPump.position = vc3Pump + Vector3(0.0, 0.0, nodArms.fltPump)
 	if resSettings.bolSingly:
 		nodArms.load_one(fltThrough if is_reloading() else -1.0, fltDelta)
-	nodArms.hold(transform, fltThrough if is_reloading() and not resSettings.bolSingly else -1.0, fltDelta)
+	nodArms.hold(trnHeld, fltThrough if is_reloading() and not resSettings.bolSingly else -1.0, fltDelta)
 
 
 ## A jolt at fltAt that is gone soon after.

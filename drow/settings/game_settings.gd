@@ -26,6 +26,8 @@ const INT_MAX_SEED: int = 99999999
 
 static var dicVolume: Dictionary[String, float] = {"Master": 0.9, "Music": 0.6, "Effects": 0.8}
 static var bolFullscreen: bool = false
+## Your gun and arms the other way round (Rifle). The team stays right-handed.
+static var bolLeftHanded: bool = false
 static var dicDefaultEvents: Dictionary[String, Array] = {}
 static var bolSetUp: bool = false
 
@@ -79,6 +81,7 @@ static func save_settings() -> void:
 	objConfig.set_value("fly", "mouse_sensitivity", fltMouseSensitivity)
 	objConfig.set_value("fly", "invert_y", bolInvertY)
 	objConfig.set_value("fly", "speed", fltFlySpeed)
+	objConfig.set_value("play", "left_handed", bolLeftHanded)
 	objConfig.set_value("city", "seed", intCitySeed)
 	objConfig.set_value("city", "weather", intWeather)
 	objConfig.set_value("city", "region_preset", intRegionPreset)
@@ -111,6 +114,7 @@ static func load_settings() -> void:
 	bolDetailPicked = bool(objConfig.get_value("view", "detail_picked", bolDetailPicked))
 	fltMouseSensitivity = clampf(float(objConfig.get_value("fly", "mouse_sensitivity", fltMouseSensitivity)), 0.2, 3.0)
 	bolInvertY = bool(objConfig.get_value("fly", "invert_y", bolInvertY))
+	bolLeftHanded = bool(objConfig.get_value("play", "left_handed", bolLeftHanded))
 	fltFlySpeed = float(objConfig.get_value("fly", "speed", fltFlySpeed))
 	intCitySeed = clampi(int(objConfig.get_value("city", "seed", intCitySeed)), 0, INT_MAX_SEED)
 	intWeather = clampi(int(objConfig.get_value("city", "weather", intWeather)), 0, CityWeather.STR_CHOICE_NAMES.size() - 1)

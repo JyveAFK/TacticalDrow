@@ -144,6 +144,11 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   are on 1. By themselves the mates fight with the first gun of their class and never use the skill; a scout is noticed later, a healer gets people up twice as fast.
   Run in Godot 4.8 in the cloud: a part of its own in the mission check, whole missions in all three buildings, and looked at in pictures. Not tested: how any of it feels or sounds, how strong each class is for
   a person, a real gamepad. The guns and sounds are placeholders. Later: other clans' versions of the guns, to steal.
+- **Hands that hold the guns** (2027-01-02): on all twelve, in your hands and the team's, each palm lies on the gun and the fingers go round the grip; the grips lean back now, and have a trigger. The silenced burst rifle is held on its hand guard,
+  behind the silencer; the minigun by a bar at its side, with the drum under it; both launchers by a grip in front. The compact SMG is for one hand: the other is free, for the team too. The launchers go down out of sight to
+  load. The crossbow's bow is 62 cm wide (it was 37); you draw its string, and lay the bolt in on top. Options, Controls, "Gun in your": left hand turns your gun and arms round; shots go where they did, and the team, and your own body
+  while you are out of it, stay right-handed. Over the rounds it says which gun you hold, on the range too. How they shoot is as it was.
+  Run in Godot 4.8 in the cloud: the people check, which has a part for every gun, the mission check, and looked at in pictures, all with the mannequin. Not tested: your own model's hands, how the crossbow sounds now.
 - Next, after Jyve has tried the raid: a second building and a skybridge; then landing at the car park, and basements; then sites of up to four buildings that remember what you did.
 - Next: 5 more kinds of mission and the way in and out made richer, 6 a city that reacts, 7 breadth.
 - **Bodies of their own** (2027-01-01): a model with blend shapes gives everybody another body, within limits set in the Characters tab: for all, and for a class
@@ -247,7 +252,7 @@ others: a whole character too, of whom only the arms are shown. Without a model,
   the menu and the screen show it by themselves. The orders' is `Squad.orders_list()`.
 - `combat/rifle.tres` and `combat/weapons/*.tres` (`RifleSettings`, `rifle_settings.gd`): **every number of each gun's feel**, for the Inspector.
 - `combat/rifle.gd` (`Rifle`): your guns, on the camera: which two you carry and their dial, firing, spread, recoil, aiming, reloading, how they move in your hands. Another gun: a `.tres` and a line in `DIC_GUNS`, or `DIC_CLASS_GUNS` for a class's. In a mate's body: their two.
-  `combat/rifle_model.gd` (`RifleModel`): their boxes, and where the hands go on each (`hold_of()`).
+  `combat/rifle_model.gd` (`RifleModel`): their boxes, and where the hands go on each and how it is loaded (`hold_of()`; `Loads.BELOW` is the magazine from underneath, for an auto crossbow later).
 - `classes/heavy.tres`, `scout.tres`, `healer.tres`, `suppressor.tres` (`TeamClass`, `team_class.gd`): **each class's numbers**: health, guns, how they fight by themselves, their skill, how long it lasts and takes to come back. Also who has which class (`user://drow_team.cfg`).
 - `classes/class_abilities.gd` (`ClassAbilities`): what the four skills do, on 3, and the healing hand. A child of the Squad.
 - `combat/arc_bolt.gd` (`ArcBolt`): a jagged line of light: the arc gun's, the shockwave's and the healing hand's.
@@ -294,6 +299,7 @@ others: a whole character too, of whom only the arms are shown. Without a model,
   `test/check_streets.gd` (`CheckStreets`): watches, in every run, that nothing of the streets is made high up.
   `test/check_wide.gd` (`CheckWide`): the wide building. `test/check_raid.gd` (`CheckRaid`): the raid. `test/check_lift.gd` (`CheckLift`): the lift and its button, for both.
 - `test/people.tscn` (+ `people.gd`): all the people do, side by side, and its check (your own arms too).
+- `test/guns.tscn` (+ `guns.gd`): pictures of every gun in your hands and a team mate's, and of loading it: `godot --path . res://drow/test/guns.tscn -- --out=FOLDER` (also `--only=crossbow`, `--left`).
 - `looks/sheet_parts.gd` (`SheetParts`, + `sheet_parts.gdshader`): paints the Tower, the lift and the gunship from the city's texture sheet, with one material that shows the
   buildings' own pictures. `looks/sheet_looks.gd` (`SheetLooks`), `sheet_looks.tres`: **which area goes where**.
 - `sound/`: placeholder sounds, made by `tools/make_sounds.py`.

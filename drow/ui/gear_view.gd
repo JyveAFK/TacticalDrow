@@ -1,6 +1,6 @@
 class_name GearView
 extends Control
-## What is on your weapons' and grenades' keys, over the rounds at the bottom right: the tap, what press and hold gives, and how many grenades are left. Over
+## The gun in your hands, in yellow, and what is on your weapons' and grenades' keys, over the rounds at the bottom right: the tap, what press and hold gives, and how many grenades are left. Over
 ## the crosshair which grenade you are about to throw. And the white of a flashbang, over everything.
 
 const FLT_MARGIN: float = 24.0
@@ -44,6 +44,9 @@ func _draw_guns(fltY: float) -> void:
 	for intI: int in range(mini(arrAll.size(), 2)):
 		arrWords.append("%s  %s" % [_key("drow_weapons") if intI == 0 else "hold", arrAll[intI].strName])
 		arrColours.append(COL_ON if arrAll[intI].strKey == strNow else Ui.COL_SOFT)
+	if not COL_ON in arrColours: # One of the many further on, on the test range.
+		arrWords.push_front(Rifle.settings_of(strNow).strName)
+		arrColours.push_front(COL_ON)
 	_row(arrWords, arrColours, fltY)
 
 

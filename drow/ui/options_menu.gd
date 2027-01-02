@@ -135,6 +135,11 @@ func _make_controls(nodColumn: VBoxContainer) -> void:
 	nodRest.add_child(Ui.check("Invert up / down", GameSettings.bolInvertY, func(bolOn: bool) -> void:
 		GameSettings.bolInvertY = bolOn
 		_changed()))
+	nodRest.add_child(Ui.text("Hands", 26))
+	nodRest.add_child(Ui.row("Gun in your", Ui.options(["Right hand", "Left hand"], int(GameSettings.bolLeftHanded),
+		func(intIndex: int) -> void:
+			GameSettings.bolLeftHanded = intIndex == 1
+			_changed()), 130.0))
 	nodRest.add_child(Ui.soft("How fast you walk, and what is on 1, 2 and 4: Tab, in the game."))
 
 

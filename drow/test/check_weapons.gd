@@ -22,6 +22,7 @@ func run() -> void:
 	await _check_dial()
 	await _check_each()
 	await _check_body()
+	await _check_left()
 	await _go_to_floor(1)
 	await _check_hearing()
 	await _check_throw()
@@ -69,6 +70,21 @@ func _check_wash() -> void:
 
 
 # ---------------------------------------------------------------- guns
+
+## Left-handed: what you see of it is the other way round, and it shoots where it did.
+func _check_left() -> void:
+	var nodCamera: Camera3D = nodWorld.nodPlayer.nodCamera
+	var bolWas: bool = GameSettings.bolLeftHanded
+	var arrGrips: Array[Vector3] = []
+	for bolLeft: bool in [false, true] as Array[bool]:
+		GameSettings.bolLeftHanded = bolLeft
+		await _seconds(1.0)
+		arrGrips.append(nodCamera.to_local(nodRifle.global_position))
+		_expect((-nodRifle.global_basis.z).angle_to(-nodCamera.global_basis.z) < 0.05 and (nodRifle.nodArms.basis.determinant() < 0.0) == bolLeft, "%s-handed it points ahead" % ("Left" if bolLeft else "Right"))
+	_expect((arrGrips[0] * Rifle.VC3_MIRROR).distance_to(arrGrips[1]) < 0.02 and arrGrips[1].x < -0.05, "Left-handed the gun is on the other side")
+	GameSettings.bolLeftHanded = bolWas
+
+
 
 ## A tap (intTo 0), or press and hold, and then so many more with the wheel.
 func _dial(strAction: String, intTo: int) -> void:

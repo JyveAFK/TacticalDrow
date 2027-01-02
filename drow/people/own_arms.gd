@@ -13,8 +13,7 @@ const STR_YOU: String = "You"
 const ARR_SHOULDERS: Array[Vector3] = [Vector3(-0.17, -0.3, 0.02), Vector3(0.2, -0.27, 0.06)]
 const FLT_STRETCH: float = 0.955
 const ARR_ELBOWS: Array[Vector3] = [Vector3(-0.75, -1.0, 0.1), Vector3(0.75, -1.0, 0.25)]
-## The left wrist on the rifle: at the bolt; and at the belt, from the eyes, out of sight.
-const VC3_AT_BOLT: Vector3 = Vector3(-0.095, 0.02, 0.055)
+## The left wrist at the belt, from the eyes, out of sight.
 const VC3_BELT: Vector3 = Vector3(-0.2, -0.56, -0.2)
 ## How quickly a signal begins and ends.
 const FLT_SIGN_EASE: float = 9.0
@@ -27,6 +26,8 @@ var enmSign: PersonAnimator.Sign = PersonAnimator.Sign.NONE
 ## How the gun in them is held, and how far back its pump is now, metres (Rifle).
 var objHold: RifleModel.Hold = RifleModel.Hold.new()
 var fltPump: float = 0.0
+## Nothing in it (Rifle): a crossbow shows it.
+var bolSpent: bool = false
 ## Loading one at a time: how far the left hand has left the gun for that, and how far it is with this shell, 0 to 1.
 var fltLoads: float = 0.0
 var fltShell: float = 1.0
@@ -112,7 +113,7 @@ func mend(bolOn: bool, fltDelta: float) -> void:
 
 ## Where the left palm is, from the eyes.
 func palm() -> Vector3:
-	return objBones.at(HumanBones.Bone.L_HAND) + Vector3(0.0, 0.0, -0.1)
+	return transform * (objBones.at(HumanBones.Bone.L_HAND) + Vector3(0.0, 0.0, -0.1))
 
 
 ## A hand signal of your own. Not while the hand is needed (Rifle knows).
@@ -138,24 +139,25 @@ func is_signing() -> bool:
 ## Puts the hands where they belong. trnRifle: the rifle as it is now, from the eyes. fltReload: 0 to 1 through a reload; below 0: none.
 func hold(trnRifle: Transform3D, fltReload: float, fltDelta: float) -> void:
 	_ease(fltDelta)
-	_arm(1, _on_rifle(trnRifle, PersonAnimator.VC3_GRIP, Vector3(-0.1, -0.35, -0.9), Vector3(-1.0, 0.0, 0.0), Vector2(0.55, 0.85)))
-	var objFore: Hand = _on_rifle(trnRifle, objHold.vc3Fore + Vector3(0.0, 0.0, fltPump), objHold.vc3ForeAlong, objHold.vc3ForeFaces, Vector2(0.55, 0.6))
+	_arm(1, _on_rifle(trnRifle, objHold.objGrip))
+	var objFore: Hand = _free_hand() if objHold.bolOneHand else _on_rifle(trnRifle, objHold.objFore, Vector3(0.0, 0.0, fltPump))
 	var objLeft: Hand = objFore
 	var fltAway: float = 0.0
-	if fltReload >= 0.0:
+	if objHold.enmLoads == RifleModel.Loads.ON_TOP:
+		objLeft = _load_on_top(trnRifle, fltReload, objFore)
+	if fltReload >= 0.0 and objHold.enmLoads == RifleModel.Loads.BELOW:
 		# In time with the sound: out at 0.1, in at 0.53, the bolt back and forth at 0.76 and 0.82.
 		fltAway = smoothstep(0.11, 0.27, fltReload) - smoothstep(0.35, 0.525, fltReload)
-		var objMagazine: Hand = _on_rifle(trnRifle, objHold.vc3AtMagazine, Vector3(0.7, 0.4, -0.6), Vector3(0.6, 0.6, 0.5), Vector2(0.5, 0.6))
-		objMagazine = objMagazine.toward(Hand.new(VC3_BELT, Vector3(0.2, -0.9, -0.2), Vector3(1.0, 0.0, 0.1), Vector2(0.5, 0.6)), fltAway)
+		var objMagazine: Hand = _on_rifle(trnRifle, objHold.objMagazine).toward(_at_belt(), fltAway)
 		var fltPull: float = smoothstep(0.7, 0.765, fltReload) - smoothstep(0.785, 0.825, fltReload)
-		var objBolt: Hand = _on_rifle(trnRifle, VC3_AT_BOLT + Vector3(0.0, 0.0, 0.06 * fltPull), Vector3(0.55, 0.2, -0.8), Vector3(0.8, -0.2, 0.5), Vector2(0.45, 0.8))
+		var objBolt: Hand = _on_rifle(trnRifle, objHold.objBolt, Vector3(0.0, 0.0, 0.06 * fltPull))
 		objLeft = objLeft.toward(objMagazine, smoothstep(0.0, 0.095, fltReload))
 		objLeft = objLeft.toward(objBolt, smoothstep(0.56, 0.7, fltReload))
 		objLeft = objLeft.toward(objFore, smoothstep(0.84, 0.98, fltReload))
 	elif fltLoads > 0.001:
 		fltAway = smoothstep(0.0, 0.42, fltShell) - smoothstep(0.5, 0.92, fltShell)
-		var objShell: Hand = _on_rifle(trnRifle, objHold.vc3AtMagazine, Vector3(0.5, 0.5, -0.7), Vector3(0.5, 0.8, 0.2), Vector2(0.4, 0.5))
-		objLeft = objLeft.toward(objShell.toward(Hand.new(VC3_BELT, Vector3(0.2, -0.9, -0.2), Vector3(1.0, 0.0, 0.1), Vector2(0.5, 0.6)), fltAway), smoothstep(0.0, 1.0, fltLoads))
+		var objShell: Hand = _on_rifle(trnRifle, objHold.objMagazine)
+		objLeft = objLeft.toward(objShell.toward(_at_belt(), fltAway), smoothstep(0.0, 1.0, fltLoads))
 		if fltShell < 0.45: # Empty on its way down.
 			fltAway = 1.0 if fltAway > 0.02 else 0.0
 	elif fltSigning > 0.001:
@@ -170,7 +172,44 @@ func hold(trnRifle: Transform3D, fltReload: float, fltDelta: float) -> void:
 	_arm(0, objLeft)
 	if nodInHand != null:
 		nodInHand.transform = Transform3D(_held_in(objLeft), objBones.at(HumanBones.Bone.L_HAND) + objLeft.vc3Point * 0.09 + objLeft.vc3Palm * 0.035)
-	_carry_magazine(trnRifle, fltAway)
+	if objHold.enmLoads != RifleModel.Loads.ON_TOP:
+		_carry_magazine(trnRifle, fltAway)
+
+
+## A crossbow: the hand draws the string back to the catch, fetches a bolt from the belt and lays it in on top. In time with the sound: the catch at
+## 0.45, the bolt at 0.83.
+func _load_on_top(trnRifle: Transform3D, fltReload: float, objFore: Hand) -> Hand:
+	var bolLoads: bool = fltReload >= 0.0
+	var fltDraws: float = smoothstep(0.17, 0.43, fltReload) if bolLoads else (0.0 if bolSpent else 1.0)
+	RifleModel.draw_string(nodRifle, fltDraws)
+	nodMagazine.visible = fltReload > 0.6 if bolLoads else not bolSpent
+	nodMagazine.transform = _trnMagazine
+	if not bolLoads:
+		return objFore
+	var vc3Hook: Vector3 = Vector3(-0.004, RifleModel.VC2_STRING.y + 0.014, lerpf(RifleModel.VC2_STRING_Z.x, RifleModel.VC2_STRING_Z.y, fltDraws) + 0.03)
+	var objString: Hand = _on_rifle(trnRifle, HumanBones.Grasp.new(vc3Hook, Vector3(0.62, -0.25, -0.75), Vector3(0.0, -1.0, 0.2), Vector2(0.7, 0.7)))
+	# Down to the belt and up again in a bow, over the gun, and then the bolt straight down.
+	var fltBack: float = smoothstep(0.62, 0.79, fltReload)
+	var vc3Over: Vector3 = Vector3(0.0, 0.05 * (1.0 - smoothstep(0.79, 0.83, fltReload)), 0.0)
+	var objBolt: Hand = _at_belt().toward(_on_rifle(trnRifle, objHold.objMagazine, vc3Over), fltBack)
+	objBolt.vc3At.y += 0.1 * sin(PI * fltBack)
+	var objOut: Hand = objFore.toward(objString, smoothstep(0.0, 0.15, fltReload))
+	objOut = objOut.toward(objBolt, smoothstep(0.45, 0.6, fltReload))
+	objOut = objOut.toward(objFore, smoothstep(0.86, 0.98, fltReload))
+	if fltReload > 0.6 and fltReload < 0.83:
+		var trnHand: Transform3D = Transform3D(_held_in(objOut), objOut.vc3At)
+		var objLaid: Hand = _on_rifle(Transform3D.IDENTITY, objHold.objMagazine)
+		nodMagazine.transform = trnRifle.affine_inverse() * trnHand * Transform3D(_held_in(objLaid), objLaid.vc3At).affine_inverse() * _trnMagazine
+	return objOut
+
+
+## Nothing to hold: low at your side, half open, in reach of whatever it has to do next.
+static func _free_hand() -> Hand:
+	return Hand.new(Vector3(-0.25, -0.285, -0.36), Vector3(0.3, 0.3, -0.9), Vector3(0.75, -0.6, 0.0), Vector2(0.3, 0.4))
+
+
+static func _at_belt() -> Hand:
+	return Hand.new(VC3_BELT, Vector3(0.2, -0.9, -0.2), Vector3(1.0, 0.0, 0.1), Vector2(0.5, 0.6))
 
 
 ## Out of the rifle the magazine goes with the hand, down to the belt, where another one comes from.
@@ -180,7 +219,7 @@ func _carry_magazine(trnRifle: Transform3D, fltAway: float) -> void:
 	nodMagazine.visible = fltAway < 0.97
 	nodMagazine.transform = _trnMagazine
 	if fltAway > 0.001:
-		var vc3Mag: Vector3 = objBones.at(HumanBones.Bone.L_HAND) + trnRifle.basis * (_trnMagazine.origin - objHold.vc3AtMagazine)
+		var vc3Mag: Vector3 = objBones.at(HumanBones.Bone.L_HAND) + trnRifle.basis * (_trnMagazine.origin - objBones.wrist(objHold.objMagazine))
 		nodMagazine.position = trnRifle.affine_inverse() * vc3Mag
 
 
@@ -235,9 +274,9 @@ static func _held_in(objHand: Hand) -> Basis:
 	return Basis.looking_at(objHand.vc3Palm, objHand.vc3Point) if absf(objHand.vc3Palm.dot(objHand.vc3Point)) < 0.98 else Basis.IDENTITY
 
 
-## A hand on the rifle: the wrist, fingers and palm in the rifle's own space.
-static func _on_rifle(trnRifle: Transform3D, vc3Wrist: Vector3, vc3Along: Vector3, vc3Faces: Vector3, vc2Close: Vector2) -> Hand:
-	return Hand.new(trnRifle * vc3Wrist, trnRifle.basis * vc3Along, trnRifle.basis * vc3Faces, vc2Close)
+## A hand on the rifle, moved by vc3By along it.
+func _on_rifle(trnRifle: Transform3D, objGrasp: HumanBones.Grasp, vc3By: Vector3 = Vector3.ZERO) -> Hand:
+	return Hand.new(trnRifle * (objBones.wrist(objGrasp) + vc3By), trnRifle.basis * objGrasp.vc3Along, trnRifle.basis * objGrasp.vc3Faces, objGrasp.vc2Curl)
 
 
 func _arm(intSide: int, objHand: Hand) -> void:

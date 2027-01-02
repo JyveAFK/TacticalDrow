@@ -30,6 +30,26 @@ const FLT_FIST_TWO: float = 1.68
 const FLT_THUMB: float = 1.5
 ## How high the head bone of somebody 1.8 m tall is, metres.
 const FLT_USUAL_HEAD: float = 1.56
+## From the wrist to where the fingers begin; to the middle of the palm; and from the bones to the palm's skin, metres, for a hand of the usual size.
+const FLT_USUAL_HAND: float = 0.088
+const FLT_TO_PALM: float = 0.062
+const FLT_PALM_THICK: float = 0.021
+
+
+## How a hand holds something: the spot the middle of the palm touches, which way the fingers point and the palm faces, and how far they close.
+class Grasp:
+	extends RefCounted
+	var vc3Touch: Vector3 = Vector3.ZERO
+	var vc3Along: Vector3 = Vector3.FORWARD
+	var vc3Faces: Vector3 = Vector3.RIGHT
+	var vc2Curl: Vector2 = Vector2(0.5, 0.6)
+
+
+	func _init(vc3NewTouch: Vector3, vc3NewAlong: Vector3, vc3NewFaces: Vector3, vc2NewCurl: Vector2) -> void:
+		vc3Touch = vc3NewTouch
+		vc3Along = vc3NewAlong.normalized()
+		vc3Faces = vc3NewFaces.slide(vc3Along).normalized()
+		vc2Curl = vc2NewCurl
 
 
 ## One joint of a finger.
@@ -51,6 +71,8 @@ var basRest: Basis = Basis.IDENTITY
 ## From make()'s node into the skeleton, and only the turn of it.
 var trnTo: Transform3D = Transform3D.IDENTITY
 var basTo: Basis = Basis.IDENTITY
+## From the wrist to where the fingers begin, metres.
+var fltHand: float = FLT_USUAL_HAND
 ## Metres: hip to ankle, shoulder to wrist, the ankle above the sole, and from the ankle to the ball of the foot.
 var fltLeg: float = 0.89
 var fltArm: float = 0.55
@@ -164,6 +186,12 @@ func reach(enmFirst: Bone, vc3To: Vector3, vc3Way: Vector3, bolLeg: bool) -> voi
 func point_hand(intSide: int, vc3Along: Vector3, vc3Palm: Vector3) -> void:
 	var intHand: int = pckAt[Bone.L_HAND + intSide * INT_RIGHT]
 	_turn(intHand, _frame(basTo * vc3Along, basTo * vc3Palm) * _frame(_rest_along(intSide), _rest_palm(intSide)).inverse())
+
+
+## Where the wrist has to be for the palm to touch where it should, for a hand of this size.
+func wrist(objGrasp: Grasp) -> Vector3:
+	var fltBig: float = fltHand / FLT_USUAL_HAND
+	return objGrasp.vc3Touch - (objGrasp.vc3Along * FLT_TO_PALM + objGrasp.vc3Faces * FLT_PALM_THICK) * fltBig
 
 
 ## 0 straight to 1 a fist: the first finger, and the others.
@@ -290,8 +318,20 @@ func _measure(nodModel: Node3D) -> void:
 			break
 	if has(Bone.L_TOES):
 		fltBall = clampf(-(_arrRest[pckAt[Bone.L_TOES]].origin - vc3Ankle).dot(basRest.z) * fltSize, 0.06, 0.2)
+	fltHand = _hand_long() * fltSize
 	_link()
 	_find_fingers()
+
+
+## To the first joint of the first finger that is not the thumb; of the usual size if there are no fingers.
+func _hand_long() -> float:
+	var fltMost: float = 0.0
+	for intBone: int in nodBones.get_bone_children(pckAt[Bone.L_HAND]):
+		if not nodBones.get_bone_name(intBone).to_lower().contains("thumb"):
+			fltMost = maxf(fltMost, _arrRest[intBone].origin.distance_to(_arrRest[pckAt[Bone.L_HAND]].origin))
+	# Some rigs have the bones inside the palm first: those begin close to the wrist.
+	var fltUsual: float = FLT_USUAL_HAND * _long(Bone.L_FOREARM) / 0.255
+	return fltMost if fltMost > fltUsual * 0.7 and fltMost < fltUsual * 1.5 else fltUsual
 
 
 func _long(enmFrom: Bone) -> float:
