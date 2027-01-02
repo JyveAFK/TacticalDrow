@@ -89,7 +89,7 @@ func _stage() -> void:
 	var mshFlat: BoxMesh = BoxMesh.new()
 	mshFlat.size = shpFlat.size
 	var matGrid: ShaderMaterial = ShaderMaterial.new()
-	matGrid.shader = load("res://game/player/test/test_grid.gdshader") as Shader
+	matGrid.shader = load("res://neon_vehicles/player/test/test_grid.gdshader") as Shader
 	mshFlat.material = matGrid
 	var nodFlat: MeshInstance3D = MeshInstance3D.new()
 	nodFlat.mesh = mshFlat

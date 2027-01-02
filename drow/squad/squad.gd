@@ -748,7 +748,7 @@ func _is_free(vc3At: Vector3) -> bool:
 	var prmBody: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
 	prmBody.shape = shpBody
 	prmBody.transform.origin = vc3At + Vector3.UP * 1.15
-	prmBody.collision_mask = 1 | TrafficDraw.INT_LAYER
+	prmBody.collision_mask = 1 | CarLook.INT_LAYER
 	return get_world_3d().direct_space_state.intersect_shape(prmBody, 1).is_empty()
 
 

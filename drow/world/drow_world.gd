@@ -1,10 +1,10 @@
 class_name DrowWorld
 extends Node3D
-## The city with you in it, and none of the courier game: no pizza place, phone, orders, shop, news, garages or shifts.
+## The city with you in it.
 ##
-## The start-up follows BubbleCity's game/world/world.gd step by step, with the courier's steps left out, and changes nothing there, so
-## city updates merge in cleanly. When BubbleCity's world.gd gains a new part of the city, add it to _make_city() too. For the desktop: the
-## lighter picture for web and phones, and touch controls, are not set up here.
+## The start-up follows the city's own bubble_city/world/city_world.gd step by step, with this game's put in between, where that has no place for it
+## (the streamer, the cover). When city_world.gd gains a new part of the city, add it to _make_city() too. For the desktop: the lighter picture for web
+## and phones is not set up here.
 ##
 ## The city is built round a skyscraper near vc3Start (DrowStreamer finds it) with the Tower on top (and for the raid also inside it), and you come in on the gunship, in the middle
 ## of a night that never ends; what happens there is TowerMission's. Keys: W A S D, mouse, Shift to run while your stamina lasts, Space to jump, C or Ctrl to crouch,
@@ -18,7 +18,7 @@ const FLT_SOLID_HIGH_UP: float = 500.0
 @export var resCitySettings: CitySettings
 @export var nodSun: DirectionalLight3D
 @export var nodEnvironment: WorldEnvironment
-## Which of CityNight's times it is. One of the frozen ones: a full night has the courier's shifts.
+## Which of CityNight's times it is. One of the frozen ones: a full night has shifts, and ends.
 @export var enmTime: CityNight.TimeOfNight = CityNight.TimeOfNight.MIDNIGHT
 ## The skyscraper is looked for from here outwards.
 @export var vc3Start: Vector3 = LandSurvey.VC3_START
@@ -241,6 +241,7 @@ func _make_life() -> void:
 	var nodBlimps: Blimps = Blimps.new()
 	_add(nodBlimps, "Blimps")
 	nodBlimps.setup(BlimpSettings.load_shared(), nodAir, objLayout)
+	nodBlimps.nodDeck.fell.connect(func() -> void: nodPlayer._respawn("You fell off the blimp"))
 	nodNav.bolStreets = resMission.bolStreets
 	if not resMission.bolStreets:
 		# Stopped, not left out: what flies goes by the cars' clock and amount, and has their look.
@@ -309,7 +310,8 @@ func _make_ui() -> void:
 	nodCover = DrowCover.new()
 	nodCover.name = "Cover"
 	nodLoading = CityLoading.new()
-	nodLoading.setup(self, nodCover, nodStreamer, objLayout, nodOrigin.world_x(vc3Start.x), nodOrigin.world_z(vc3Start.z), nodSound, null)
+	nodLoading.setup(self, nodCover, nodStreamer, objLayout, nodOrigin.world_x(vc3Start.x), nodOrigin.world_z(vc3Start.z), nodSound, null,
+		[nodAir.nodDraw.make_next, nodAirports.nodDraw.make_next.bind(true)], func() -> int: return nodAir.nodDraw.arrTodo.size() + nodAirports.nodDraw.arrTodo.size())
 	nodCover.cbIsReady = _is_ready
 	# Then until the frames are steady: what the graphics card does for the first time is done behind the cover too.
 	nodCover.fltSettle = 0.5
@@ -317,18 +319,6 @@ func _make_ui() -> void:
 	nodCover.cleared.connect(nodClock.start)
 	nodCoverLayer.add_child(nodCover)
 	_add(nodLoading, "Loading")
-
-
-## Makes the next model of what flies or stands about the streets. BubbleCity makes them one a frame once you play; the craft take up to a
-## tenth of a second each, and there are dozens, so the first seconds stuttered. False once all are made.
-func _make_next() -> bool:
-	if nodAir.nodDraw.make_next():
-		return true
-	if not nodAirports.nodDraw.arrTodo.is_empty():
-		nodAirports.nodDraw.make_next(true)
-		return true
-	nodThings.make_ready()
-	return false
 
 
 ## The skyscraper is known: the city is built round it.
@@ -387,9 +377,9 @@ func _drop_tower() -> void:
 ## For the cover: the city is built, and you stand in it.
 func _is_ready() -> bool:
 	if not bolDeployed:
-		# One a call, while the districts are being built on other threads.
-		if _make_next() or not nodLoading.is_ready():
+		if not nodLoading.is_ready():
 			return false
+		nodThings.make_ready() # Behind the cover, or the first seconds of play would stutter.
 		if nodTower == null:
 			_make_tower()
 			return false

@@ -1,8 +1,7 @@
 class_name DrowPlayer
-extends CityPlayer
-## You, on foot and in first person. BubbleCity's CityPlayer does the walking, swimming, manholes, being put on a road and being caught
-## when you fall through the world, and is what the traffic and the craft in the air know you by; this changes what you see and leaves out
-## the courier's vehicles, which are made but never called.
+extends StreetWalker
+## You, in first person and armed. StreetWalker does the walking, swimming, manholes, being put on a road and being caught when you fall through the
+## world, and is what the traffic and the craft in the air know you by.
 ##
 ## The view is the world's FlyCamera, at the eyes: the city follows it. F flies off with it and comes down again, for looking the city over.
 
@@ -71,6 +70,8 @@ func arm(nodCombat: Combat) -> void:
 
 
 func make_bodies() -> void:
+	if nodWalker != null:
+		return
 	super()
 	nodWalker.collision_mask |= Tower.INT_GLASS_LAYER
 	nodBody.setup(HitBody.Party.TEAM, fltHealth, fltRestores)
@@ -80,37 +81,21 @@ func make_bodies() -> void:
 		(nodPart as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
 
-## The prompt line, without the courier's first hint.
-func make_ui(nodLayer: CanvasLayer) -> void:
-	super(nodLayer)
-	fltMessage = 0.0
-
-
 ## Puts you at world x, z on the first floor under height fltY, once the city there is solid. bolWaiting until then.
 func deploy(fltX: float, fltZ: float, fltY: float) -> void:
 	if not bolPlaying:
 		_take_over()
-	_use(Mode.FOOT)
+	_use_feet()
 	objPace.rest()
 	bolCrouch = false # Not as you, or whoever you came home from, ended the last go.
 	fltLow = 0.0
 	place_at(fltX, fltZ, fltY, false)
 
 
-func toggle_play() -> void:
-	super()
-	bolPlaceHint = false # It is about the courier's phone.
-
-
-## None of the courier's vehicles.
-func owns(_intWhich: int) -> bool:
-	return false
-
-
 ## Not on the city's own layer: bullets hit your HitBody, team mates walk through you, and nobody's look is blocked by you.
-func _solid(intWhich: int, bolSolid: bool) -> void:
-	super(intWhich, bolSolid)
-	if intWhich == Mode.FOOT and bolSolid:
+func _solid(bolSolid: bool) -> void:
+	super(bolSolid)
+	if bolSolid:
 		nodWalker.collision_layer = Bot.INT_LAYER
 
 
@@ -126,7 +111,7 @@ func back_to_road() -> void:
 
 ## Out in the world as somebody on foot, down or not.
 func is_afoot() -> bool:
-	return bolPlaying and bolInputEnabled and intMode == Mode.FOOT and not (bolRiding or bolWaiting or bolHeld or nodWalker.bolSwimming or nodWalker.bolClimbing)
+	return bolPlaying and bolInputEnabled and not (bolRiding or bolWaiting or bolHeld or nodWalker.bolSwimming or nodWalker.bolClimbing)
 
 
 func _process(fltDelta: float) -> void:
@@ -182,11 +167,6 @@ func _look(fltYaw: float, fltPitch: float) -> void:
 	var fltShare: float = nodRifle.look_share() if nodRifle != null else 1.0
 	fltCamYaw = wrapf(fltCamYaw + fltYaw * fltShare, -PI, PI)
 	fltCamPitch = clampf(fltCamPitch + fltPitch * fltShare * (-1.0 if GameSettings.bolInvertY else 1.0), -FLT_LOOK_LIMIT, FLT_LOOK_LIMIT)
-
-
-func _set_view(fltHeading: float) -> void:
-	super(fltHeading)
-	fltCamPitch = 0.0
 
 
 ## The view from your eyes.

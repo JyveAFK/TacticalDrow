@@ -9,7 +9,7 @@ signal flew(vc3From: Vector3, vc3To: Vector3, nodBy: HitBody, fltLoud: float)
 ## The physics layers of whoever can be shot: targets and enemies; you and your team. Bullets of either side pass through their own.
 const INT_LAYER: int = 1 << 4
 const INT_TEAM_LAYER: int = 1 << 6
-## What bullets stop at: the city, the traffic (TrafficDraw.INT_LAYER), and the other side. Not Tower.INT_GLASS_LAYER.
+## What bullets stop at: the city, the traffic (CarLook.INT_LAYER), and the other side. Not Tower.INT_GLASS_LAYER.
 const INT_SHOT_MASK: int = 1 | 4 | INT_LAYER
 const INT_GUARD_MASK: int = 1 | 4 | INT_TEAM_LAYER
 const INT_TRACERS: int = 48

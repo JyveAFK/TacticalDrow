@@ -65,7 +65,7 @@ const ARR_MATE_SEATS: Array[int] = [0, 2, 1]
 const RES_GUN: RifleSettings = preload("res://drow/gunship/door_gun.tres")
 
 
-class Rider:
+class Passenger:
 	extends RefCounted
 	var nodWho: WalkController
 	## Yours is -1: at the gun or the stick.
@@ -82,7 +82,7 @@ var nodPlayer: DrowPlayer
 var nodSquad: Squad
 var nodShip: HelicopterController
 var enmPhase: Phase = Phase.AWAY
-var arrRiders: Array[Rider] = []
+var arrRiders: Array[Passenger] = []
 ## It holds still until this is off (while the loading cover is up).
 var bolHolds: bool = false
 var enmStep: Step = Step.NONE
@@ -129,7 +129,7 @@ func shift(vc3Offset: Vector3) -> void:
 
 ## Everybody out of it, and it is gone at once.
 func clear() -> void:
-	for objRider: Rider in arrRiders:
+	for objRider: Passenger in arrRiders:
 		_seat(objRider.nodWho, false)
 	arrRiders.clear()
 	nodSquad.bolSeated = false
@@ -163,7 +163,7 @@ func bring() -> void:
 	_make_ship()
 	_add_riders()
 	_place_riders(0.0)
-	for objRider: Rider in arrRiders:
+	for objRider: Passenger in arrRiders:
 		objRider.nodWho.reset_physics_interpolation()
 	_look_ahead()
 	enmPhase = Phase.IN
@@ -298,7 +298,7 @@ func _physics_process(fltDelta: float) -> void:
 				_board()
 		Phase.BOARDING:
 			var bolAll: bool = true
-			for objRider: Rider in arrRiders:
+			for objRider: Passenger in arrRiders:
 				bolAll = bolAll and objRider.fltHop >= 1.0
 			if bolAll:
 				_all_in()
@@ -522,7 +522,7 @@ func _landed() -> void:
 	enmPhase = Phase.OFF
 	enmStep = Step.NONE
 	for intI: int in range(arrRiders.size()):
-		var objRider: Rider = arrRiders[intI]
+		var objRider: Passenger = arrRiders[intI]
 		var vc3Seat: Vector3 = _seat_at(objRider)
 		var fltSide: float = signf(vc3Seat.x) if objRider.intSeat >= 0 else (1.0 if nodShip.strSide == "right" else -1.0)
 		var vc3To: Vector3 = Vector3(fltSide * (2.7 if intI < 2 else 3.2), 0.05, vc3Seat.z * 1.25)
@@ -539,7 +539,7 @@ func _add_riders() -> void:
 	for nodMate: TeamMate in nodSquad.arrMates:
 		arrAll.append(nodMate)
 	for intI: int in range(mini(arrAll.size(), ARR_MATE_SEATS.size() + 1)):
-		var objRider: Rider = Rider.new()
+		var objRider: Passenger = Passenger.new()
 		objRider.nodWho = arrAll[intI]
 		objRider.intSeat = -1 if intI == 0 else ARR_MATE_SEATS[intI - 1]
 		arrRiders.append(objRider)
@@ -547,7 +547,7 @@ func _add_riders() -> void:
 
 
 ## Where a rider's feet are, as the gunship sees it.
-func _seat_at(objRider: Rider) -> Vector3:
+func _seat_at(objRider: Passenger) -> Vector3:
 	if objRider.intSeat >= 0:
 		return nodShip.arrSeats[objRider.intSeat]
 	if nodShip.enmSeat == HelicopterController.Seat.PILOT:
@@ -555,7 +555,7 @@ func _seat_at(objRider: Rider) -> Vector3:
 	return Vector3(1.0 if nodShip.strSide == "right" else -1.0, 0.79, 0.0)
 
 
-func _hop(objRider: Rider, vc3From: Vector3, vc3To: Vector3, fltWait: float) -> void:
+func _hop(objRider: Passenger, vc3From: Vector3, vc3To: Vector3, fltWait: float) -> void:
 	objRider.vc3From = vc3From
 	objRider.vc3To = vc3To
 	objRider.fltWait = fltWait
@@ -572,7 +572,7 @@ func _board() -> void:
 		nodMate.nodBody.get_up(0.4)
 	_add_riders()
 	for intI: int in range(arrRiders.size()):
-		var objRider: Rider = arrRiders[intI]
+		var objRider: Passenger = arrRiders[intI]
 		var vc3Seat: Vector3 = _seat_at(objRider)
 		var vc3From: Vector3 = nodShip.to_local(objRider.nodWho.global_position)
 		if vc3From.length() > 7.0 or signf(vc3From.x) != signf(vc3Seat.x):
@@ -606,7 +606,7 @@ func _place_riders(fltDelta: float) -> void:
 	nodPlayer.nodRifle.bolMounted = is_gunner()
 	nodPlayer.nodRifle.fltMountedSpread = nodShip.spread_deg() if nodShip != null else 0.0
 	for intI: int in range(arrRiders.size() - 1, -1, -1):
-		var objRider: Rider = arrRiders[intI]
+		var objRider: Passenger = arrRiders[intI]
 		var vc3Seat: Vector3 = _seat_at(objRider)
 		var fltSeatYaw: float = nodShip.fltYaw - signf(vc3Seat.x) * PI * 0.5
 		var vc3At: Vector3 = vc3Seat

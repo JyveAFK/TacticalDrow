@@ -88,7 +88,7 @@ func _block(vc3Size: Vector3, vc3At: Vector3) -> void:
 	nodShape.shape = shpBox
 	nodBody.add_child(nodShape)
 	var matGrid: ShaderMaterial = ShaderMaterial.new()
-	matGrid.shader = load("res://game/player/test/test_grid.gdshader") as Shader
+	matGrid.shader = load("res://neon_vehicles/player/test/test_grid.gdshader") as Shader
 	matGrid.set_shader_parameter("base_colour", Color(0.1, 0.09, 0.13))
 	matGrid.set_shader_parameter("line_colour", Color(0.3, 0.16, 0.45))
 	var mshBox: BoxMesh = BoxMesh.new()
