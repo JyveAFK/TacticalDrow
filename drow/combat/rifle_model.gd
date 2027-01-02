@@ -12,6 +12,8 @@ const COL_ARC: Color = Color(0.3, 0.7, 1.0)
 const COL_GAS: Color = Color(0.95, 0.6, 0.2)
 ## The render layer it is on, for the muzzle flash to leave it out.
 const INT_RENDER_LAYER: int = 1 << 2
+## The boxes that move, by name.
+const ARR_MOVING: Array[String] = ["Magazine", "Pump", "StringLeft", "StringRight"]
 
 
 ## How the magazine gets in: from below, with the gun up in front of you; out of sight, the gun lowered; or a bolt on top, once the string is drawn.
@@ -159,8 +161,54 @@ static func hold_of(enmLook: RifleSettings.Look) -> Hold:
 	return objOut
 
 
+## Each gun as make() hands it out, once it has been made.
+static var _dicJoined: Dictionary[RifleSettings.Look, PackedScene] = {}
+
+
 ## intLayers: the render layers it is on. What is called Magazine comes out to reload, Pump goes back and forth after a shot, and Barrels turn (Rifle, OwnArms).
+## All that stays in place is one mesh, with a surface for each material: twenty boxes in the hands of each guard are as many draw calls.
 static func make(intLayers: int = INT_RENDER_LAYER, enmLook: RifleSettings.Look = RifleSettings.Look.RIFLE) -> Node3D:
+	if not _dicJoined.has(enmLook):
+		var nodFirst: Node3D = make_boxes(intLayers, enmLook)
+		for nodIn: Node in nodFirst.find_children("Barrels", "", false, false) + [nodFirst]:
+			_join(nodIn as Node3D)
+		for nodPart: Node in nodFirst.find_children("*", "", true, false):
+			nodPart.owner = nodFirst
+		var pscGun: PackedScene = PackedScene.new()
+		pscGun.pack(nodFirst)
+		nodFirst.free()
+		_dicJoined[enmLook] = pscGun
+	var nodOut: Node3D = _dicJoined[enmLook].instantiate() as Node3D
+	for nodPart: Node in nodOut.find_children("*", "MeshInstance3D", true, false):
+		(nodPart as MeshInstance3D).layers = intLayers
+	return nodOut
+
+
+## Puts the boxes right under nodIn together, but for those that move.
+static func _join(nodIn: Node3D) -> void:
+	var dicTools: Dictionary[Material, SurfaceTool] = {}
+	for nodPart: Node in nodIn.find_children("*", "MeshInstance3D", false, false):
+		if String(nodPart.name) in ARR_MOVING:
+			continue
+		var nodBox: MeshInstance3D = nodPart as MeshInstance3D
+		var matLook: Material = (nodBox.mesh as BoxMesh).material
+		if not dicTools.has(matLook):
+			dicTools[matLook] = SurfaceTool.new()
+		dicTools[matLook].append_from(nodBox.mesh, 0, nodBox.transform)
+		nodBox.free()
+	var mshAll: ArrayMesh = ArrayMesh.new()
+	for matLook: Material in dicTools:
+		dicTools[matLook].commit(mshAll)
+		mshAll.surface_set_material(mshAll.get_surface_count() - 1, matLook)
+	var nodAll: MeshInstance3D = MeshInstance3D.new()
+	nodAll.name = "Body"
+	nodAll.mesh = mshAll
+	nodAll.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	nodIn.add_child(nodAll)
+
+
+## The same gun with every box on its own, for the checks.
+static func make_boxes(intLayers: int = INT_RENDER_LAYER, enmLook: RifleSettings.Look = RifleSettings.Look.RIFLE) -> Node3D:
 	var nodOut: Node3D = Node3D.new()
 	nodOut.name = "Model"
 	var matSteel: StandardMaterial3D = _metal(COL_STEEL, 0.35)

@@ -203,6 +203,13 @@ func find_cover(nodFor: Fighter, vc3Foe: Vector3, vc3Round: Vector3, fltRoam: fl
 	if intCoverTick == Engine.get_physics_frames():
 		return null
 	intCoverTick = Engine.get_physics_frames()
+	var intFrom: int = Time.get_ticks_usec()
+	var objOut: Cover = _best_cover(nodFor, vc3Foe, vc3Round, fltRoam)
+	LagRecorder.add(DrowLag.intCover, Time.get_ticks_usec() - intFrom)
+	return objOut
+
+
+func _best_cover(nodFor: Fighter, vc3Foe: Vector3, vc3Round: Vector3, fltRoam: float) -> Cover:
 	var objOut: Cover = null
 	var fltBest: float = -INF
 	for intI: int in range(INT_TRIES):

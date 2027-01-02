@@ -367,7 +367,7 @@ func _check_guns() -> void:
 	var nodWho: PersonAnimator = arrPeople[ARR_DOES.find("ready")]
 	for strKey: String in Rifle.DIC_GUNS.keys() + Rifle.DIC_CLASS_GUNS.keys():
 		var resGun: RifleSettings = Rifle.settings_of(strKey)
-		var nodGun: Node3D = RifleModel.make(RifleModel.INT_RENDER_LAYER, resGun.enmLook)
+		var nodGun: Node3D = RifleModel.make_boxes(RifleModel.INT_RENDER_LAYER, resGun.enmLook)
 		nodCamera.add_child(nodGun)
 		var objHold: RifleModel.Hold = RifleModel.hold_of(resGun.enmLook)
 		_worst("palm off the grip, " + strKey, strKey, _off(nodGun, objHold.objGrip.vc3Touch), FLT_PALM_OFF)

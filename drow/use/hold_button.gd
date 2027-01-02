@@ -68,6 +68,7 @@ func _ready() -> void:
 func _add_part(mshPart: Mesh) -> MeshInstance3D:
 	var nodPart: MeshInstance3D = MeshInstance3D.new()
 	nodPart.mesh = mshPart
+	nodPart.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(nodPart)
 	return nodPart
 

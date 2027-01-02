@@ -185,7 +185,7 @@ func alarm() -> void:
 	super()
 
 
-func _physics_process(fltDelta: float) -> void:
+func _tick(fltDelta: float) -> void:
 	if fltShout > 0.0:
 		fltShout -= fltDelta
 		if fltShout <= 0.0 and not nodBody.bolDown:

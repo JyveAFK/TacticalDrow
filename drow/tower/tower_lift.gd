@@ -300,6 +300,8 @@ static func _box(nodIn: Node3D, vc3Size: Vector3, vc3At: Vector3, matLook: Mater
 		var mshSheet: ArrayMesh = ArrayMesh.new()
 		objSheet.put(mshSheet)
 		nodBox.mesh = mshSheet
+	else:
+		nodBox.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # Each would be drawn up to four times more, for the moon.
 	nodBox.position = vc3At
 	nodIn.add_child(nodBox)
 	return nodBox
