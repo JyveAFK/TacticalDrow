@@ -1,7 +1,7 @@
 class_name FrameLabel
 extends Label
 ## F3: how fast the game runs here, and where you are. The slowest frame matters as much as the usual one: that is what a stutter feels like.
-## F3 again: a fuller page, from the recorder's numbers (DrowLag): the graphics card against the processor, what the processor does, and what is drawn.
+## F3 again: a fuller page, from the recorder's numbers (DrowLag): the graphics card against the processor, what the processor does, and what is drawn. Only while that runs.
 
 enum Page { OFF, SHORT, FULL }
 const FLT_EVERY: float = 0.5
@@ -35,6 +35,8 @@ func setup(nodNewOrigin: CityOrigin, nodNewStreamer: CityStreamer, nodNewCamera:
 
 func next_page() -> void:
 	enmPage = ((int(enmPage) + 1) % Page.size()) as Page
+	if enmPage == Page.FULL and nodLag.nodRecorder == null:
+		enmPage = Page.OFF
 	visible = enmPage != Page.OFF
 	position.y = 60.0 if enmPage == Page.FULL else 12.0 # It is wide: under what the mission says.
 	fltWait = 0.0
@@ -54,7 +56,7 @@ func _process(fltDelta: float) -> void:
 		Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000000.0,
 		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
 		nodStreamer.loaded_count(), nodStreamer.pending_count(), intSeed, nodOrigin.world_x(vc3At.x), nodOrigin.world_z(vc3At.z)]
-	if enmPage == Page.FULL:
+	if enmPage == Page.FULL and nodLag.nodRecorder != null:
 		text += _full()
 	reset_size()
 	fltWait = FLT_EVERY
