@@ -249,6 +249,10 @@ func _check_mix() -> void:
 	resSettings.fltVeterans = 0.0
 	resSettings.fltArmoured = 0.0
 	_expect(not resSettings.kinds_for(9).has(CorpGuard.Kind.VETERAN) and not resSettings.armoured_of(9).has(true), "A mission without tougher guards has none")
+	var intTried: int = GameSettings.intTryGuards
+	GameSettings.intTryGuards = 3
+	_expect(resSettings.kinds_for(8).count(CorpGuard.Kind.VETERAN) == 4 and resSettings.armoured_of(8).count(true) == 4, "Unless the Debug tab asks for them")
+	GameSettings.intTryGuards = intTried
 	resSettings.fltVeterans = 0.5
 	resSettings.fltArmoured = 0.5
 	var intPairs: int = 0

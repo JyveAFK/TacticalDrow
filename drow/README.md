@@ -116,8 +116,8 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   time there: no gap while the city loads, under half a second of silence between two styles. Not tested: how it sounds, how loud it is beside the shots and steps, a real machine.
 - **More careful guards** (2027-01-01): each kind of guard has a value for how gung-ho it is, 0 to 1 (`fltGungHo`). Ordinary security has 0.2: it runs at 3.8 m/s (it was 4.6) and walks when you are near, keeps to cover
   about where it stood and further off from you, calls one or two others over, goes on shooting for a moment at where it last saw you, and falls back once when it has lost about half of its health. It looks for you no further than 13 m from there; only those sent after you
-  (the late ones on the roof, the chase) come all the way. Veterans (0.5) push from cover to cover by twos, one shooting while the other goes; zealots (0.9) rush you. Neither is in a mission yet: `fltVeterans` and
-  `fltZealots` in `mission/raid.tres` (or `wide.tres`, `mission.tres`) say how many of the guards are, as a share; they look like the others. Guards also look for cover less often, which costs time.
+  (the late ones on the roof, the chase) come all the way. Veterans (0.5) push from cover to cover by twos, one shooting while the other goes; zealots (0.9) rush you. `fltVeterans` and
+  `fltZealots` in `mission/raid.tres` (or `wide.tres`, `mission.tres`) say how many of the guards are, as a share (0 in all three so far). Guards also look for cover less often, which costs time.
   Run in Godot 4.8 in the cloud: a part of its own in the check, and missions in the first tower, the wide building and the raid. Not tested: how hard it is now and how it feels to a person.
 - **Nothing of the streets for missions high up** (2027-01-01): `bolStreets` in a mission's settings (off in all three so far) says whether it gets down to street level. Off: no cars, no walkable map of the
   streets until you are within 40 m of the ground, no glow of the signs by the road, and buildings are solid within 500 m instead of 900. What flies, the rain and the sounds are as they were. Road reflections are drawn
@@ -183,6 +183,11 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   knew of you stares at where you were for 1.5 s (veterans 1 s), then looks to both sides and behind (veterans behind first). Lost any other way, they watch where you went for 5 s (veterans 2.5, zealots 3) first. A shot, or
   steps behind them (running 5 m, walking 2 m, crouched none), brings them round sooner. One who finds you still tells all the others. The team sees and turns as before.
   Run in Godot 4.8 in the cloud: 3 m behind a guard after a blink, standing still, security found you after 3.5 to 4.2 s, a veteran after 1.3 s; whole raids won as before. Not tested: how it feels, how much easier it makes a fight for a person.
+- **Body armour, and veterans in pairs** (2027-01-02), for later and harder missions: in the three there are, nothing changes (`fltArmoured` and `fltVeterans` are 0). To try them in any of them: Options, Debug, "Guards", then start the mission anew.
+  **Body armour**: dark plates and a collar with a yellow line on chest and back. It takes three quarters of each hit to the body until it has had 90 damage; then it cracks and falls off. The head isn't covered. To the body, in armour and without: the rifle 5 shots and 3,
+  a mate's rifle 11 and 7, the SMG 8 and 5, the machine gun 4 and 4, the crossbow 1 and 1. A fire bolt cracks it but no longer downs them, a grenade close by does; gas goes round it, and the arc gun stuns them as ever. The hit mark is yellow while it holds, with a clank. They go a tenth slower. Any kind of guard can wear it.
+  **Veterans**: a red visor and red shoulder lights. They stand, walk and fight in twos: one shoots while the other moves up, they stay about 7 m from each other, and come at you from two sides if there is cover for it. Take one down and the other holds back for 8 s and teams up with another who is left alone.
+  Run in Godot 4.8 in the cloud: a part of its own in the check, a whole raid won with half of the guards veterans and half in armour, whole missions as before in all three buildings, and looked at in a picture. Not tested: how hard it is for a person, how it sounds, the frame rate on a real machine, your own guard model.
 - **From dial to dial** (2027-01-02): with one dial's key held, pressing another (1, 2, 3, 4, Q; the pad's D-pad) goes straight to that dial, with its menu up at once. Only the last key counts: letting go of it picks, letting go
   of the earlier ones does nothing. A grenade you only aimed is put back. On the pad the left shoulder turns the dial that is held, so it doesn't go on to the dreamwalk from one. Run in Godot 4.8 in the cloud: a part of its own in the
   check of the guns and grenades. Not tested: how it feels, a real gamepad.
@@ -326,7 +331,7 @@ others: a whole character too, of whom only the arms are shown. Without a model,
 - `ui/gear_view.gd` (`GearView`): the guns' and grenades' lines over the rounds, and the white of a flashbang.
 - `combat/combat.gd` (`Combat`): where bullets go: the ray, tracers, sparks, marks. Whoever can be shot is on `Combat.INT_LAYER` and has
   `take_hit(ShotHit)` (`combat/shot_hit.gd`).
-- `combat/hit_body.gd` (`HitBody`): what bullets hit of you, a mate or a guard, and their health; down and up again.
+- `combat/hit_body.gd` (`HitBody`): what bullets hit of you, a mate or a guard, their health and body armour; down and up again.
 - `combat/shooting_target.gd`: a target, on the test range. `combat/guard_rifle.tres`, `combat/mate_rifle.tres`: their rifles.
 - `bots/bot.gd` (`Bot`): somebody who finds their own way (it was `squad/team_mate.gd`). `bots/fighter.gd` (`Fighter`): a Bot that notices, takes cover and
   shoots. `bots/fighter_settings.gd`: **how well**: `guards/guard.tres` and `squad/mate.tres`. What guards see and hear in a fight, how fast they turn and how long a blink fools them: its group "In a fight". `bots/fight.gd` (`Fight`): who is where, what each side
@@ -339,6 +344,8 @@ others: a whole character too, of whom only the arms are shown. Without a model,
   each signal is in `_signal_hand()`.
 - `guards/corp_guard.gd` (`CorpGuard`): a corporate security guard. **How gung-ho** each kind is: `fltGungHo` in `guards/guard.tres`, `veteran.tres` and `zealot.tres`; what that does is in the pairs of numbers at the top of the
   script. Another kind: a `.tres`, and a line in `Kind` and `DIC_KINDS`.
+- `guards/body_armour.tres` (`PlateSettings`, `combat/plate_settings.gd`): **how much body armour takes**. Who wears it: `fltArmoured` in the mission's settings, or `resPlates` in a kind's own `.tres`. How hard a gun or a grenade hits it: `fltBreaks` in theirs.
+  What gets through a hit: `Fighter.gets_through()`, for somebody with armour of their own to override. `guards/guard_kit.gd` (`GuardKit`): what armour and veterans look like, and hanging things on anybody's chest or head.
 - `quiet/quiet.tres` (`QuietSettings`, `quiet_settings.gd`): **how easily you are noticed** on the quiet way in, the alarm and the cameras.
   `quiet/quiet_way.gd` (`QuietWay`, `TowerMission.nodQuiet`): what the mission does differently then: the alarm, the switch, taking guards down.
   `quiet/security_camera.gd` (`SecurityCamera`): a camera. How a guard notices you is in `guards/corp_guard.gd`; where cameras and switches are in `tower/tower_plan.gd`.
