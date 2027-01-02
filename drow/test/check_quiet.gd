@@ -175,9 +175,9 @@ func _check_eyes() -> void:
 		_place_you(arrAt[0], arrAt[1])
 		var nodGuard: CorpGuard = _guard(arrAt[1], arrAt[0])
 		var arrWondered: Array[bool] = [false]
-		nodGuard.wondered.connect(func() -> void: arrWondered[0] = true)
+		nodGuard.wondered.connect(func() -> void: arrWondered[0] = nodGuard.bolSaw)
 		arrTook.append(await _until(func() -> bool: return nodGuard.bolAlert, 15.0))
-		_expect(nodGuard.bolAlert and arrWondered[0], "Seen at 7 m%s: it wonders, and knows after %.1f s" % [", crouched" if bolLow else "", arrTook[-1]])
+		_expect(nodGuard.bolAlert and arrWondered[0], "Seen at 7 m%s: it saw something, and knows after %.1f s" % [", crouched" if bolLow else "", arrTook[-1]])
 		_clear_floor()
 	_expect(arrTook[1] > arrTook[0] * 1.3, "Crouched it takes longer")
 	await _crouch(false)
@@ -201,10 +201,12 @@ func _check_ears() -> void:
 		nodYou.fltSpeed = fltSpeed
 		arrHeard.append(nodGuard.is_heard())
 	_expect(arrHeard[0] and not arrHeard[1], "At 7 m it hears you run, not walk")
+	_check_walls(nodGuard, arrAt)
 	nodYou.fltSpeed = nodWorld.nodPlayer.objPace.run_speed()
 	await _until(func() -> bool: return nodGuard.vc3Odd != Vector3.INF, 3.0)
 	nodYou.fltSpeed = 0.0
 	_expect(nodGuard.is_unaware() and nodGuard.vc3Odd.distance_to(arrAt[0]) < 0.5, "It wonders about the noise")
+	_expect(quiet().mood() == QuietWay.Mood.WONDERS and not quiet().is_glimpsed(), "The screen says that it heard you")
 	_hide() # Off before it comes.
 	nodYou.set_physics_process(true)
 	await _until(func() -> bool: return nodGuard.global_position.distance_to(arrAt[0]) < 2.0, 12.0)
@@ -212,6 +214,38 @@ func _check_ears() -> void:
 	await _until(func() -> bool: return nodGuard.vc3Odd == Vector3.INF, 10.0)
 	_expect(nodGuard.vc3Odd == Vector3.INF and nodGuard.is_unaware(), "And lets it be")
 	_clear_floor()
+
+
+## Steps through a wall, and round one. nodGuard at arrAt[1], 7 m from you at arrAt[0] with nothing between.
+func _check_walls(nodGuard: CorpGuard, arrAt: Array[Vector3]) -> void:
+	var nodFight: Fight = nodWorld.nodFight
+	var fltRun: float = quiet().resQuiet.fltHearsRun
+	var nodWall: StaticBody3D = _wall(arrAt[0].lerp(arrAt[1], 0.8), arrAt[1])
+	_expect(not nodFight.hears_steps(arrAt[1], arrAt[0], fltRun) and not nodGuard.is_heard(), "Not with a wall between, or a shut door")
+	var vc3Near: Vector3 = arrAt[1].lerp(arrAt[0], 3.0 / arrAt[0].distance_to(arrAt[1]))
+	_expect(nodFight.hears_steps(arrAt[1], vc3Near, fltRun) and not nodFight.hears_steps(arrAt[1], vc3Near, quiet().resQuiet.fltHearsWalk), "From 3 m it hears you run through it, not walk")
+	nodWall.free()
+	for intI: int in range(4000):
+		var vc3A: Vector3 = nodWorld.nodTower.random_spot(mission().intHere)
+		var vc3B: Vector3 = nodWorld.nodTower.random_spot(mission().intHere, vc3A, 8.0) if vc3A != Vector3.INF else Vector3.INF
+		if vc3B != Vector3.INF and vc3A.distance_to(vc3B) > fltRun * 0.5 and nodWorld.nodNav.walk(vc3A, vc3B, fltRun) < INF and not nodFight.is_clear(vc3A + Vector3.UP * Fight.FLT_EARS, vc3B + Vector3.UP * Fight.FLT_EARS):
+			_expect(nodFight.hears_steps(vc3A, vc3B, fltRun), "Round a corner, %.1f m off, it hears you as ever" % vc3A.distance_to(vc3B))
+			return
+	_expect(false, "There is a corner to be heard round")
+
+
+## Something solid across the whole floor there, for whoever looks at vc3Look. Free it again.
+func _wall(vc3At: Vector3, vc3Look: Vector3) -> StaticBody3D:
+	var shpWall: BoxShape3D = BoxShape3D.new()
+	shpWall.size = Vector3(60.0, 6.0, 0.1)
+	var nodShape: CollisionShape3D = CollisionShape3D.new()
+	nodShape.shape = shpWall
+	var nodWall: StaticBody3D = StaticBody3D.new()
+	nodWall.add_child(nodShape)
+	mission().add_child(nodWall)
+	nodWall.look_at_from_position(vc3At, Vector3(vc3Look.x, vc3At.y, vc3Look.z))
+	nodWall.force_update_transform()
+	return nodWall
 
 
 func _check_behind() -> void:

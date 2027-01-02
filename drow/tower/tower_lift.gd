@@ -274,7 +274,7 @@ func _make_cabin(vc3At: Vector3) -> Cabin:
 		var nodShape: CollisionShape3D = CollisionShape3D.new()
 		nodShape.shape = shpDoor
 		nodDoor.add_child(nodShape)
-		_box(nodDoor, vc3Size, Vector3.ZERO, matMetal)
+		_box(nodDoor, vc3Size, Vector3.ZERO, matMetal).layers = 1 | TowerDoors.INT_TORCH_LAYER # Torches don't shine through.
 		_box(nodDoor, Vector3(0.04, TowerPlan.FLT_DOOR_HIGH, 0.09), Vector3(-fltSide * (vc3Size.x * 0.5 - 0.03), 0.0, 0.0), matGlow)
 		objOut.nodAt.add_child(nodDoor)
 		objOut.arrDoors.append(nodDoor)

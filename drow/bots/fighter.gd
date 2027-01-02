@@ -467,7 +467,8 @@ func _listen() -> void:
 		if nodWalks == null or nodWalks.fltSpeed < FLT_WALKS or nodWho.bolUnseen or nodWho.fltHigh < FLT_LOW_DOWN:
 			continue
 		var vc3Off: Vector3 = nodWho.global_position - global_position
-		if absf(vc3Off.y) < Fight.FLT_FLOOR and vc3Off.length() < (resFighter.fltHearsRun if nodWalks.fltSpeed > FLT_RUNS else resFighter.fltHearsWalk):
+		var fltFar: float = resFighter.fltHearsRun if nodWalks.fltSpeed > FLT_RUNS else resFighter.fltHearsWalk
+		if absf(vc3Off.y) < Fight.FLT_FLOOR and nodFight.hears_steps(global_position, nodWho.global_position, fltFar):
 			_found(nodWho)
 			nodFight.report(nodBody.enmSide, nodWho, nodWho.global_position)
 

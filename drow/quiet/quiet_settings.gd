@@ -17,7 +17,7 @@ extends Resource
 @export var fltForgets: float = 0.22
 
 @export_group("Guards' ears")
-## How far off they hear you run and walk, metres. Crouched you make no noise.
+## How far off they hear you run and walk, metres; through a wall or a shut door a third of it (Fight.hears_steps). Crouched you make no noise.
 @export var fltHearsRun: float = 11.0
 @export var fltHearsWalk: float = 3.0
 ## How quickly noise makes them wonder, a second.

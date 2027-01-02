@@ -40,7 +40,7 @@ extends Resource
 @export_range(10.0, 180.0, 1.0) var fltSeesAsideAlert: float = 180.0
 ## The fastest they turn, degrees a second. 0: almost at once, as the team does.
 @export var fltTurns: float = 0.0
-## How near they hear somebody behind them run and walk, metres; crouched makes no noise. 0: not at all.
+## How near they hear somebody behind them run and walk, metres, and a third of it through a wall; crouched makes no noise. 0: not at all.
 @export var fltHearsRun: float = 0.0
 @export var fltHearsWalk: float = 0.0
 ## After a blink they stare at where you were for so long, seconds, and see you nowhere else unless you make a noise. Then they look about.
