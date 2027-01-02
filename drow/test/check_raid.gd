@@ -82,6 +82,20 @@ func _go_to(intLevel: int) -> void:
 		await _seconds(0.5)
 
 
+## Away from the stairs: TowerMission._show_guards().
+func _only_yours_drawn() -> bool:
+	var intSeen: int = 0
+	var intHidden: int = 0
+	for intLevel: int in mission().dicGuards:
+		for nodGuard: CorpGuard in mission().dicGuards[intLevel]:
+			var bolYours: bool = nodWorld.nodTower.level_of(nodGuard.global_position) == mission().intHere
+			if bolYours and not nodGuard.nodPerson.visible:
+				return false
+			intSeen += int(nodGuard.nodPerson.visible)
+			intHidden += int(not nodGuard.nodPerson.visible)
+	return intSeen > 0 and intHidden > 0
+
+
 func _until(cbTrue: Callable) -> bool:
 	for intI: int in range(600):
 		if cbTrue.call():
@@ -136,6 +150,7 @@ func _check_floors() -> void:
 	await _seconds(2.0)
 	if not _expect(not floors().is_ready(intBack), "Floor %d is gone again" % intBack):
 		return
+	_expect(_only_yours_drawn(), "Only the guards on your floor are drawn, and those by the stairs")
 	var arrWere: Array[Vector3] = []
 	for nodGuard: CorpGuard in mission().dicGuards[intBack]:
 		arrWere.append(nodTower.to_local(nodGuard.global_position))

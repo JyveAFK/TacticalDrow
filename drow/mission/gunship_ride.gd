@@ -63,6 +63,7 @@ const FLT_WASH_ENDS: float = 48.0
 ## Where the team sits: two on your side.
 const ARR_MATE_SEATS: Array[int] = [0, 2, 1]
 const RES_GUN: RifleSettings = preload("res://drow/gunship/door_gun.tres")
+const STR_SHADOWS: StringName = &"gunship_shadows"
 
 
 class Passenger:
@@ -81,6 +82,8 @@ var nodTower: Tower
 var nodPlayer: DrowPlayer
 var nodSquad: Squad
 var nodShip: HelicopterController
+## It throws a shadow (show_shadow()). The parts that did are in this group meanwhile.
+var bolShadow: bool = true
 var enmPhase: Phase = Phase.AWAY
 var arrRiders: Array[Passenger] = []
 ## It holds still until this is off (while the loading cover is up).
@@ -347,6 +350,21 @@ func _on_round_fired(vc3Muzzle: Vector3, vc3Way: Vector3) -> void:
 	var objHit: ShotHit = nodCombat.shoot(vc3Muzzle, vc3Way, vc3Muzzle, RES_GUN, [], Combat.INT_SHOT_MASK, nodPlayer.nodBody)
 	if objHit != null:
 		nodPlayer.nodRifle.landed.emit(objHit)
+
+
+## Whether the gunship throws a shadow: not while you are indoors, for its many parts are drawn again for it.
+func show_shadow(bolOn: bool) -> void:
+	if nodShip == null or bolOn == bolShadow:
+		return
+	bolShadow = bolOn
+	for nodPart: Node in nodShip.find_children("*", "GeometryInstance3D", true, false):
+		var nodSeen: GeometryInstance3D = nodPart as GeometryInstance3D
+		if not bolOn and nodSeen.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
+			nodSeen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			nodSeen.add_to_group(STR_SHADOWS)
+		elif bolOn and nodSeen.is_in_group(STR_SHADOWS):
+			nodSeen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			nodSeen.remove_from_group(STR_SHADOWS)
 
 
 ## You see through the gunner's or the pilot's eyes, and the view turns with the gunship.
@@ -647,6 +665,7 @@ func _make_ship() -> void:
 	var arrWay: Array[Vector3] = _find_way()
 	var vc3Start: Vector3 = arrWay[0]
 	nodShip = SCN_SHIP.instantiate() as HelicopterController
+	bolShadow = true
 	nodShip.name = "Gunship"
 	nodShip.bolStartFlying = true
 	nodShip.bolPlayerControlled = false
