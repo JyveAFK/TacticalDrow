@@ -336,7 +336,7 @@ others: a whole character too, of whom only the arms are shown. Without a model,
   `quiet/quiet_way.gd` (`QuietWay`, `TowerMission.nodQuiet`): what the mission does differently then: the alarm, the switch, taking guards down.
   `quiet/security_camera.gd` (`SecurityCamera`): a camera. How a guard notices you is in `guards/corp_guard.gd`; where cameras and switches are in `tower/tower_plan.gd`.
 - `nav/nav_tiles.gd` (`NavTiles`): the walkable map: 40 m tiles within 100 m of you, baked from the districts' own collision. `path()`, `walk()`,
-  `nearest()`, `has_tile()`. All of these look at the whole map, so what is in it makes each of them slower; `bolStreets` off: no tiles while you are high up. It knows nothing of moving cars. `add_place()`: somewhere with a map of its own (the Tower).
+  `nearest()`, `has_tile()`. Somebody on their way somewhere asks `path_on()`, never `path()` again and again: Godot's way changes from step to step, and they would go back and forth. All of these look at the whole map, so what is in it makes each of them slower; `bolStreets` off: no tiles while you are high up. It knows nothing of moving cars. `add_place()`: somewhere with a map of its own (the Tower).
 - `squad/squad.gd` (`Squad`): the team: the orders, what is on their dial (`orders_list()`), and hand signals (`DIC_SIGNS`), where each should be, who has to be fetched, who gets whom up.
   Following, you lead: they keep behind or beside you and out of your line of fire, and one at a time goes round the side of a group.
   The numbers are at the top of `squad.gd` and `team_mate.gd`.

@@ -105,10 +105,11 @@ func _check_blink() -> void:
 	_expect(nodPlayer.vc3EyeOff == Vector3.ZERO and nodSpells.fltFlight <= 0.0, "And so are your eyes")
 	_expect(absf(nodSpells.arrMana[0] - 75.0) < 6.0, "It took its mana: %.0f left" % nodSpells.arrMana[0])
 	# All over the floor, in every direction: never into a wall, out of the building or to where you can't walk.
+	var intLevel: int = mission().intHere
 	var intFound: int = 0
 	var intBad: int = 0
 	for intI: int in range(60):
-		var vc3From: Vector3 = nodWorld.nodTower.random_spot(mission().intHere)
+		var vc3From: Vector3 = nodWorld.nodTower.random_spot(intLevel)
 		if vc3From == Vector3.INF:
 			continue
 		_place_you(vc3From, vc3From + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU))
@@ -122,6 +123,12 @@ func _check_blink() -> void:
 		await _seconds(0.1) # Standing there, you don't fall or get pushed aside.
 		if nodPlayer.nodWalker.global_position.distance_to(vc3Spot) > 0.3 or nodWorld.nodNav.walk(vc3Spot, vc3From, Spells.FLT_ON_FOOT) == INF or not nodWorld.nodFight.is_clear(vc3Spot + Vector3.UP * 0.3, vc3Spot + Vector3.UP * 1.8):
 			intBad += 1
+		if mission().intHere != intLevel: # It went down the stairs: nobody there is to mind you, or to come into the next part.
+			_clear_floor()
+	_place_you(arrAt[0], arrAt[1])
+	await _seconds(0.1)
+	nodWorld.nodFight.forget_all()
+	_expect(mission().intHere == intLevel, "You are back on the floor you were on")
 	_expect(intFound > 20 and intBad == 0, "60 looks about: %d spots to blink to, %d of them bad" % [intFound, intBad])
 
 
@@ -297,11 +304,9 @@ func _check_by_themselves() -> void:
 	nodGuard.nodBody.fltMost = 1000.0
 	nodGuard.nodBody.fltHealth = 1000.0
 	_hide()
-	nodHealer.put_at(arrAt[0], 0.0)
 	for nodBolt: FireBolt in nodSpells.arrBolts:
 		nodBolt.clear()
-	nodHealer.hear(nodGuard.nodBody, nodGuard.nodBody.eye())
-	var fltTook: float = await _until(func() -> bool: return nodSpells.arrBolts.any(func(nodBolt: FireBolt) -> bool: return nodBolt.bolFlies and nodBolt.nodBy == nodHealer.nodBody), 12.0)
+	var fltTook: float = await _sent_at(nodHealer, nodGuard, arrAt[0], func() -> bool: return nodSpells.arrBolts.any(func(nodBolt: FireBolt) -> bool: return nodBolt.bolFlies and nodBolt.nodBy == nodHealer.nodBody), 12.0)
 	_expect(fltTook < 12.0, "The healer throws fire at a guard by themselves, after %.1f s" % fltTook)
 	_expect(nodSpells.arrMana[3] >= resMagic.fltPulseCost and nodSpells.arrMana[3] < 90.0, "And keeps enough for a pulse: %.0f left" % nodSpells.arrMana[3])
 	_clear_floor()

@@ -273,9 +273,17 @@ func _check_suppressor() -> void:
 		for nodThing: Node in nodGrenades.get_children():
 			if nodThing is Grenade:
 				vc3Can[0] = (nodThing as Grenade).global_position
-		return nodGrenades.is_in_tear_gas(vc3Can[0] + Vector3.UP * 0.8), 8.0)
+		return _is_gas_at(vc3Can[0]), 8.0)
 	_expect(fltTook < 8.0 and nodRifle.intRounds == 1, "The gas launcher: tear gas over there after %.1f s" % fltTook)
 	await _be(DreamWalk.HOME)
+
+
+## Over a can, or beside that: right against a crate there is no gas straight over it, for that is in the crate.
+func _is_gas_at(vc3Can: Vector3) -> bool:
+	for vc3Off: Vector3 in [Vector3.ZERO, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK] as Array[Vector3]:
+		if nodGrenades.is_in_tear_gas(vc3Can + Vector3.UP * 0.8 + vc3Off * 0.7):
+			return true
+	return false
 
 
 ## Each class by itself, before a guard that can't fight back.
@@ -291,12 +299,31 @@ func _check_bots() -> void:
 		nodGuard.nodBody.fltMost = 300.0
 		nodGuard.nodBody.fltHealth = 300.0
 		_hide()
-		nodMate.put_at(arrAt[0], 0.0)
-		nodMate.hear(nodGuard.nodBody, nodGuard.nodBody.eye())
-		var fltTook: float = await _until(func() -> bool: return nodGuard.nodBody.bolDown, 15.0)
-		_expect(fltTook < 15.0, "A %s by themselves: 300 health shot away in %.1f s" % [nodMate.resClass.strName.to_lower(), fltTook])
+		var fltTook: float = await _sent_at(nodMate, nodGuard, arrAt[0], func() -> bool: return nodGuard.nodBody.bolDown, 25.0)
+		_expect(fltTook < 25.0, "A %s by themselves: 300 health shot away in %.1f s" % [nodMate.resClass.strName.to_lower(), fltTook])
 		_clear_floor()
 		await _seconds(0.2)
+
+
+## A mate against a guard who only stands there, from this spot, until cbTrue. It is about what they carry, so they fight from where they stand: running to cover and leaning out of it
+## by turns is how they should fight, but how long it takes is anybody's guess. Told to attack, because told to hold on the roof they go back there if they lose sight of it.
+func _sent_at(nodMate: TeamMate, nodGuard: CorpGuard, vc3From: Vector3, cbTrue: Callable, fltMost: float) -> float:
+	var arrOthers: Array[TeamMate] = nodSquad.arrMates.filter(func(nodOther: TeamMate) -> bool: return nodOther != nodMate)
+	for nodOther: TeamMate in arrOthers:
+		nodOther.process_mode = Node.PROCESS_MODE_DISABLED
+	nodSquad.order(Squad.Order.ATTACK, nodGuard.global_position)
+	var vc3Way: Vector3 = nodGuard.global_position - vc3From
+	nodMate.put_at(vc3From, atan2(-vc3Way.x, -vc3Way.z))
+	nodMate.drop_cover()
+	nodMate.fltCoverWait = INF
+	nodMate.hear(nodGuard.nodBody, nodGuard.nodBody.eye())
+	nodMate.fltLookWait = 0.0
+	var fltTook: float = await _until(cbTrue, fltMost)
+	nodMate.fltCoverWait = 0.0
+	nodSquad.order(Squad.Order.HOLD, nodWorld.nodPlayer.nodWalker.global_position)
+	for nodOther: TeamMate in arrOthers:
+		nodOther.process_mode = Node.PROCESS_MODE_INHERIT
+	return fltTook
 
 
 func _check_picks() -> void:

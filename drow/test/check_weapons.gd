@@ -396,7 +396,8 @@ func _check_tear() -> void:
 	_place_you(arrAt[0], arrAt[1])
 	var nodYou: HitBody = nodWorld.nodPlayer.nodBody
 	_lay(Grenades.Kind.TEAR, arrAt[1])
-	await _until(func() -> bool: return nodGrenades.is_in_tear_gas(arrAt[1] + Vector3.UP * 1.5), 8.0)
+	# Well past the spot, not just up to it: a guard at the very edge is in it one moment and out the next.
+	await _until(func() -> bool: return nodGrenades.dicClouds[Grenades.Kind.TEAR].any(func(nodCloud: GasCloud) -> bool: return nodCloud.get_gas_depth(arrAt[1] + Vector3.UP * 1.7) > 0.7), 8.0)
 	var nodGuard: CorpGuard = _foe(arrAt[0], arrAt[1])
 	nodGuard.nodBody.fltRestores = 0.0
 	nodGuard.hear(nodYou, nodYou.eye())
