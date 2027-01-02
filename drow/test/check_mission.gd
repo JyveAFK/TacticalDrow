@@ -326,6 +326,7 @@ func _run() -> void:
 		await CheckSpells.new(self, nodWorld).run()
 		await CheckDark.new(self, nodWorld).run()
 		await CheckPace.new(self, nodWorld).run()
+		seed(intSeed) # The guards' part goes by chance: the same spots whatever came before it.
 		await CheckGuards.new(self, nodWorld).run()
 	nodMusicCheck.judge(not bolQuick)
 	_expect(bolGentle, "The rest of the city is made gently")
