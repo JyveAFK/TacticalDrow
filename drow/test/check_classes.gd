@@ -237,12 +237,19 @@ func _check_suppressor() -> void:
 	await _seconds(0.2)
 	_expect(not nodSquad.nodDream.is_out() and nodSquad.arrMates[0].resClass == TeamClass.of("suppressor"), "Another class for whoever you are in: you are home first, and they are a suppressor")
 	_expect(is_equal_approx(nodSquad.arrMates[0].nodBody.fltMost, 110.0), "With that class's health")
-	var arrAt: Array[Vector3] = _pair(7.0)
+	var arrAt: Array[Vector3] = []
+	var vc3Beside: Vector3 = Vector3.INF
+	for intTry: int in range(20): # A spark doesn't jump through a wall: a spot behind the first with none in between.
+		arrAt = _pair(7.0)
+		vc3Beside = nodWorld.nodNav.nearest(arrAt[1] + (arrAt[1] - arrAt[0]).normalized() * 1.5)
+		var bolOpen: bool = vc3Beside.distance_to(arrAt[1]) > 0.8 and nodWorld.nodFight.is_clear(arrAt[1] + Vector3.UP, vc3Beside + Vector3.UP)
+		if bolOpen:
+			break
 	if not await _be(0):
 		return
 	var nodYou: HitBody = nodWorld.nodPlayer.nodBody
 	var nodGuard: CorpGuard = _foe(arrAt[0], arrAt[1])
-	var nodBeside: CorpGuard = _guard(nodWorld.nodNav.nearest(arrAt[1] + (arrAt[1] - arrAt[0]).normalized() * 1.5), arrAt[0])
+	var nodBeside: CorpGuard = _guard(vc3Beside, arrAt[0])
 	await _look_at(nodGuard.nodBody)
 	await _pull()
 	await _seconds(0.1)
