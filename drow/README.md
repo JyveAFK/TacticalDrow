@@ -150,6 +150,7 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   before and after; the mission checks. Not tested: your own sheet, the frame rate on a real machine.
 - **Finding lag** (2027-01-02): a recorder always remembers the last 30 seconds: each frame's time, the graphics card's and the processor's share, what guards, team and music cost, what is drawn, floor, guards, alarm and where you are.
   It saves them by itself when the game stays under 45 frames a second, when it is fast again after that, and when one frame takes over 100 ms; F2 saves them any time. The files hold nothing private; Esc, "Lag recordings" opens their folder.
+  All of it is for testing: **Bol Debug** on `title/drow_title.tscn`, in the Inspector, shows it, with a Debug tab in Options that turns the recorder on and off. Untick it for a release build.
   F3 pressed again is a fuller page with the same numbers, and whose the pieces in view are. Not tested: a real graphics card.
 - Next, after Jyve has tried the raid: a second building and a skybridge; then landing at the car park, and basements; then sites of up to four buildings that remember what you did.
 - Next: 5 more kinds of mission and the way in and out made richer, 6 a city that reacts, 7 breadth.
@@ -195,7 +196,7 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
 Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run (while your stamina lasts), Space jump, C crouch (Ctrl while held), E (held) a lift's button, the computer, the cameras' switch, what stands in the raid's side rooms; E a guard from behind, or a manhole,
 Q dreamwalk (into who you look at, or who is best; and home; hold and scroll for one of them),
 1 your main gun; hold 1 the other one (in a team mate: theirs). 3 fire bolt; hold 3 blink; hold 3 and scroll: healing pulse. 3 in a team mate: what their class can do (in the healer, hold it for their spells; pad: D-pad right). 4 throw an explosive grenade; hold 4 smoke; hold 4 and scroll: flashbang, tear gas. Right mouse calls a throw off.
-M the raid's map, N how you see (night sight, heat goggles, electronics), H call the gunship or send it off, T subway train, Esc menu, F3 frame rate (again: a fuller page), F2 save the last half minute for finding lag, F4 where bots can walk, F fly over the city and back.
+M the raid's map, N how you see (night sight, heat goggles, electronics), H call the gunship or send it off, T subway train, Esc menu, F3 frame rate (again: a fuller page), F2 save the last half minute for finding lag, F4 where bots can walk, F fly over the city and back (F2, F4, F and F3's fuller page only while testing: Bol Debug on the title).
 The team: 2 follow me; hold 2 move there; hold 2 and scroll: cover (by twos; how they start), stick close, hold where you look, attack where you look, fall back behind you. Tab: what is on the keys, which two guns you carry, which class each mate has, how strong magic is, how dark the dark is, and the journal.
 In the gunship: right mouse zooms at the gun, P the gun or the pilot's seat, G the other door, L land on the roof. Flying: W S A D, Q E sideways, Space up, C down, mouse to look, V view.
 Puddles, reflections and how much rooms shine: Esc, Options.
@@ -259,6 +260,7 @@ others: a whole character too, of whom only the arms are shown. Without a model,
 ## What is where
 
 - `title/drow_title.tscn` (+ `drow_title.gd`): the main scene. Quiet way in, Storm the roof, which building, the raid's briefing, Options, Quit.
+  **`bolDebug`, in its Inspector: what is only for testing** (Options, Debug; the lag recorder; F3's fuller page; F4; flying over the city with F, and its keys in Options). Ask `GameSettings.bolDebug` for anything else of that kind. Scenes opened by themselves in the editor have it on.
 - `world/drow_world.tscn` (+ `drow_world.gd`, `DrowWorld`): starts the city and puts you on a street. Follows `bubble_city/world/city_world.gd`, finds the building, and puts up the Tower and the mission.
   The time of night is `enmTime`; how far out the city is built, and the fog with it, is `intCellsCloser`; the building is looked for from `vc3Start` outwards.
 - `world/drow_streamer.gd` (`DrowStreamer`): BubbleCity's streamer, which also picks a skyscraper with a fitting roof (or makes one the right height) and makes it lower by as much as the
