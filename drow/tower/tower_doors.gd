@@ -12,6 +12,9 @@ const FLT_EVERY: float = 0.1
 const FLT_THICK: float = 0.07
 ## What keeps the moon out behind them is thinner by this much on either side, metres, so that it throws no shadow on the door itself.
 const FLT_SHADE_IN: float = 0.02
+## Render layers for what is only there to throw shadows: the leaves as they stand now, for torches (GuardTorch) and not for the moon (DrowWorld), and _shade(), the other way round.
+const INT_TORCH_LAYER: int = 1 << 12
+const INT_MOON_LAYER: int = 1 << 13
 
 
 class Pair:
@@ -37,6 +40,8 @@ var dicNodes: Dictionary[int, Node3D] = {}
 ## Two leaves for each render layer, and two more for when they are locked.
 var dicLeaves: Dictionary[int, Array] = {}
 var shpLeaf: BoxShape3D
+## What keeps torches from shining through a leaf.
+var mshStops: BoxMesh
 ## The light over a door that is or was locked: as it is, and once it is open.
 var mshLampShut: BoxMesh
 var mshLampOpen: BoxMesh
@@ -63,6 +68,8 @@ func setup(objNewPlan: TowerPlan, arrNewLayers: Array[int]) -> void:
 	mshLampOpen.material = Tower._glow(HoldButton.COL_ON, 1.6)
 	shpLeaf = BoxShape3D.new()
 	shpLeaf.size = _leaf_size()
+	mshStops = BoxMesh.new()
+	mshStops.size = _leaf_size() - Vector3(0.0, 0.0, FLT_SHADE_IN * 2.0)
 
 
 func make_floor(intLevel: int) -> void:
@@ -89,6 +96,11 @@ func make_floor(intLevel: int) -> void:
 			nodMesh.visibility_range_end = 70.0
 			nodMesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # _shade() does, for all at once.
 			nodLeaf.add_child(nodMesh)
+			var nodStops: MeshInstance3D = MeshInstance3D.new()
+			nodStops.mesh = mshStops
+			nodStops.layers = INT_TORCH_LAYER
+			nodStops.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			nodLeaf.add_child(nodStops)
 			objPair.nodAt.add_child(nodLeaf)
 			objPair.arrLeaves.append(nodLeaf)
 			objPair.arrLooks.append(nodMesh)
@@ -119,7 +131,7 @@ func _shade(arrPairs: Array[Pair]) -> MeshInstance3D:
 	var nodOut: MeshInstance3D = MeshInstance3D.new()
 	nodOut.name = "Shade"
 	nodOut.mesh = objTool.commit()
-	nodOut.layers = arrPairs[0].intLayer
+	nodOut.layers = INT_MOON_LAYER
 	nodOut.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	return nodOut
 

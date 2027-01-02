@@ -1,7 +1,8 @@
 class_name GuardTorch
 extends Node3D
 ## The torch on a guard's chest: a child of the CorpGuard, made the first time it gets dark (Blackout). It shines where the guard looks; whoever stands in its light is seen from as
-## far as ever (TowerLights.is_torchlit). Without shadows, and no further than the first wall. Only the nearest few really light things up (bolBright); all show their beam.
+## far as ever (TowerLights.is_torchlit). Walls, doors and what stands about stop it: the light by a shadow that only the floor and its doors throw, which is a few draw calls and no more,
+## the beam in the air by ending there. People throw none. Only the nearest few really light things up (bolBright); all show their beam.
 
 const FLT_EVERY: float = 0.12
 const COL_LIGHT: Color = Color(1.0, 0.95, 0.82)
@@ -11,6 +12,11 @@ const FLT_UP: float = 0.72
 const FLT_AHEAD: float = 0.3
 ## The beam in the air fades out this far off, metres.
 const FLT_BEAM: float = 3.5
+## The beam is this much as wide as the light, and looked along at its edge this many times.
+const FLT_SLIM: float = 0.6
+const INT_EDGES: int = 4
+## The lens stays this far from a wall the guard stands against, metres, or it would shine from behind it.
+const FLT_OFF_WALL: float = 0.1
 
 var nodGuard: CorpGuard
 var nodLights: TowerLights
@@ -24,6 +30,7 @@ var fltWait: float = 0.0
 var fltFree: float = 1.0
 var nodLight: SpotLight3D
 var nodLens: MeshInstance3D
+var nodBeam: MeshInstance3D
 static var mshBeam: ArrayMesh
 static var mshLens: SphereMesh
 
@@ -39,12 +46,12 @@ func setup(nodNewGuard: CorpGuard, nodNewLights: TowerLights) -> void:
 		mshLens.radial_segments = 8
 		mshLens.rings = 4
 		mshLens.material = Tower._glow(COL_LIGHT, 5.0)
-		mshBeam = _beam(resDark.fltTorchHalf * 0.6)
+		mshBeam = _beam(resDark.fltTorchHalf * FLT_SLIM)
 	nodLens = MeshInstance3D.new()
 	nodLens.mesh = mshLens
 	nodLens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(nodLens)
-	var nodBeam: MeshInstance3D = MeshInstance3D.new()
+	nodBeam = MeshInstance3D.new()
 	nodBeam.mesh = mshBeam
 	nodBeam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(nodBeam)
@@ -56,6 +63,8 @@ func setup(nodNewGuard: CorpGuard, nodNewLights: TowerLights) -> void:
 	nodLight.light_color = COL_LIGHT
 	nodLight.light_energy = FLT_BRIGHT
 	nodLight.light_specular = 0.3
+	nodLight.shadow_enabled = true
+	nodLight.shadow_caster_mask = Tower.ARR_RENDER_LAYERS[nodGuard.intLevel % 2] | TowerDoors.INT_TORCH_LAYER
 	nodLight.light_cull_mask = 1 | RifleModel.INT_RENDER_LAYER | Tower.ARR_RENDER_LAYERS[nodGuard.intLevel % 2]
 	add_child(nodLight)
 	nodLights.arrTorches.append(self)
@@ -88,17 +97,37 @@ func _physics_process(fltDelta: float) -> void:
 			_set_on(not bolOn)
 	if not bolOn:
 		return
-	position = Vector3(-0.13, nodGuard.nodBody.fltHigh * FLT_UP, -FLT_AHEAD)
-	rotation.x = -0.06 if nodGuard.nodFoe == null or not nodGuard.bolSees else clampf(asin(clampf(global_position.direction_to(nodGuard.nodFoe.chest()).y, -1.0, 1.0)), -0.7, 0.7)
-	nodLight.visible = bolBright
 	fltWait -= fltDelta
-	if fltWait > 0.0:
+	if fltWait > 0.0 and not bolBright: # Those that are near do it all the time, or you would see the beam get through while they turn.
 		return
 	fltWait = FLT_EVERY
-	var vc3To: Vector3 = global_position - global_basis.z * resDark.fltTorchFar
-	var dicHit: Dictionary = get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(global_position, vc3To, 1))
-	fltFree = resDark.fltTorchFar if dicHit.is_empty() else global_position.distance_to(dicHit["position"] as Vector3)
-	nodLight.spot_range = minf(fltFree + 2.5, resDark.fltTorchFar) # Not into the room behind.
+	_hang()
+	rotation.x = -0.06 if nodGuard.nodFoe == null or not nodGuard.bolSees else clampf(asin(clampf(global_position.direction_to(nodGuard.nodFoe.chest()).y, -1.0, 1.0)), -0.7, 0.7)
+	nodLight.visible = bolBright
+	fltFree = _free(global_position, -global_basis.z, resDark.fltTorchFar)
+	nodLight.spot_range = minf(fltFree + 2.5, resDark.fltTorchFar) # What is further can't be lit: fewer things to draw.
+	var fltBeam: float = minf(fltFree, FLT_BEAM)
+	var vc3Edge: Vector3 = (-global_basis.z).rotated(global_basis.x, deg_to_rad(resDark.fltTorchHalf * FLT_SLIM))
+	for intI: int in range(INT_EDGES):
+		fltBeam = _free(global_position, vc3Edge.rotated(global_basis.z, TAU * float(intI) / float(INT_EDGES)), fltBeam)
+	nodBeam.scale = Vector3.ONE * maxf(fltBeam / FLT_BEAM, 0.01)
+
+
+## On the guard's chest, but on this side of a wall right in front of them.
+func _hang() -> void:
+	var vc3Chest: Vector3 = Vector3(0.0, nodGuard.nodBody.fltHigh * FLT_UP, 0.0)
+	var vc3Lens: Vector3 = vc3Chest + Vector3(-0.13, 0.0, -FLT_AHEAD)
+	var vc3From: Vector3 = nodGuard.to_global(vc3Chest)
+	var vc3Way: Vector3 = nodGuard.to_global(vc3Lens) - vc3From
+	var fltOut: float = vc3Way.length()
+	var fltRoom: float = _free(vc3From, vc3Way / fltOut, fltOut + FLT_OFF_WALL) - FLT_OFF_WALL
+	position = vc3Chest.lerp(vc3Lens, clampf(fltRoom / fltOut, 0.0, 1.0))
+
+
+## How far it is from there to the first thing in the way, but no more than fltMost, metres.
+func _free(vc3From: Vector3, vc3Way: Vector3, fltMost: float) -> float:
+	var dicHit: Dictionary = get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(vc3From, vc3From + vc3Way * fltMost, 1))
+	return fltMost if dicHit.is_empty() else vc3From.distance_to(dicHit["position"] as Vector3)
 
 
 ## Whether it lights that spot: in its beam, and nothing in between.

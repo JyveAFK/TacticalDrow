@@ -129,6 +129,7 @@ func _add(nodNew: Node, strName: String) -> void:
 func _set_look() -> void:
 	# The drains are on render layer 2 (CityChunk): the Sun does not light them.
 	nodSun.light_cull_mask = 0xFFFFF & ~2
+	nodSun.shadow_caster_mask = 0xFFFFF & ~TowerDoors.INT_TORCH_LAYER
 	# A copy, so the time of night never changes the saved resource.
 	nodEnvironment.environment = nodEnvironment.environment.duplicate(true)
 	resEnv = nodEnvironment.environment
