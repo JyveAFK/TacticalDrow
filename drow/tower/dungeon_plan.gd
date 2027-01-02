@@ -628,8 +628,8 @@ func _boss_hall(objIn: Link) -> void:
 	for fltSide: float in [-1.0, 1.0] as Array[float]:
 		var fltChair: float = fltTable + fltFar * 1.75
 		_stand(fltChair, fltSide * 1.0, Vector3(0.9, 0.5, 0.95), Look.DARK)
-		_add(Vector3(fltChair + fltFar * 0.38, 1.25, fltSide * 1.0), Vector3(0.18, 1.6, 0.95), Look.CLOTH if fltSide < 0.0 else Look.WHITE)
-		_add(Vector3(fltChair + fltFar * 0.38, 2.09, fltSide * 1.0), Vector3(0.2, 0.06, 0.97), Look.TRIM, false)
+		_add(Vector3(fltChair + fltFar * 0.38, 1.25, fltSide * 1.0), Vector3(0.18, 1.6, 0.91), Look.CLOTH if fltSide < 0.0 else Look.WHITE)
+		_add(Vector3(fltChair + fltFar * 0.38, 2.09, fltSide * 1.0), Vector3(0.2, 0.06, 0.93), Look.TRIM, false)
 		for intI: int in range(4):
 			_add(Vector3(fltTable + fltSide * 1.35, 0.45, -3.3 + float(intI) * 2.2), Vector3(0.5, 0.9, 0.5), Look.CLOTH, false)
 	vc3Boss = Vector3(fltFar * 21.0, objNow.fltY, 0.0)

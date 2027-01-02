@@ -207,7 +207,7 @@ func _desperate() -> bool:
 		nodOne.nodBody.fltLeast = 1.0
 		nodOne.put_at(nodWorld.nodTower.random_spot(boss().level(), nodChairman.global_position + vc3Side * (6.0 if intI == 0 else -6.0), 5.0), 0.0)
 	nodChairman.nodBody.fltHealth = nodChairman.nodBody.fltMost * 0.35
-	nodChairman.dicHurt[nodMate.nodBody] = 9999.0
+	nodChairman.dicHurt[nodMate.nodBody] = 50000.0
 	var fltMate: float = nodMate.nodBody.fltHealth
 	_expect(await _until(func() -> bool: return nodChairman.enmDoes == Chairman.Does.RAISES, 15.0) < INF and nodChairman.nodPrey == nodMate.nodBody, "It runs at whoever hurt it most")
 	var fltTook: float = await _until(func() -> bool: return nodMate.nodBody.fltHealth < fltMate, 3.0)
@@ -304,7 +304,6 @@ func play() -> void:
 	var intDowns: int = 0
 	var intSockets: int = 0
 	var bolWasThere: bool = false
-	var intLost: int = 0
 	var intSpent: int = 0
 	while not boss().is_beaten() and intSpent < 60 * 300 and not mission().is_over():
 		await nodWorld.get_tree().physics_frame
@@ -321,7 +320,6 @@ func play() -> void:
 		var bolThere: bool = nodChairman.enmDoes == Chairman.Does.CHARGES
 		intSockets += int(bolThere and not bolWasThere)
 		bolWasThere = bolThere
-		intLost += int(nodChairman.enmDoes == Chairman.Does.TO_SOCKET)
 		_play_tick()
 	nodCheck.call("_let_go")
 	_expect(boss().is_beaten(), "A whole fight, played: %.0f s armoured, %.0f s open, %.0f s desperate; a mate down %d times, you lost %.0f health, %d times at a socket" % [arrTook[0], arrTook[1], arrTook[2], intDowns, float(nodCheck.get("fltHurt")), intSockets])
