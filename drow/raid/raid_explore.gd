@@ -135,8 +135,8 @@ func _take(intLevel: int, objFind: TowerPlan.Find) -> void:
 			objKnown.tell(intLevel + 1)
 			note("Security's plans: this floor%s on your map (%s)" % [" and the next are" if intLevel < objPlan.intFloors else " is", GameSettings.prompt_text("city_map")])
 		TowerPlan.FindKind.RADIO:
-			nodRadio.bolOn = true
-			note("A guard's radio: you hear who is on the move, and see it on your map (%s)" % GameSettings.prompt_text("city_map"))
+			nodRadio.switch_on()
+			note("A guard's radio: you hear them talk, and see who is on the move on your map (%s)" % GameSettings.prompt_text("city_map"))
 		TowerPlan.FindKind.PANEL:
 			if nodTower.has_method("cut_lights"):
 				nodTower.call("cut_lights", intLevel + 1)

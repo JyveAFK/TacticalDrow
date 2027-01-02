@@ -1,0 +1,55 @@
+[gd_resource type="Resource" script_class="RadioTalk" format=3]
+
+[ext_resource type="Script" path="res://drow/raid/radio_talk.gd" id="1_talk"]
+
+[resource]
+script = ExtResource("1_talk")
+arrCallsCalm = Array[String](["{post}, check in.
+Anybody seen {post}?
+Gone for a smoke. Again.", "{post}, are you there?
+Flat battery, I expect.
+That's what I said last time, and it was."])
+arrCallsUneasy = Array[String](["{post}? Say something.
+That isn't like them.
+Give it a minute. Then I'm writing it down.", "{post}, answer, please.
+Did you hear that click?
+That was you, letting go of the button."])
+arrCallsNervous = Array[String](["{post}? {post}!
+Not again.
+Don't count. Just don't count.", "{post}, come in. Come in.
+Who was nearest to them?
+I was. I'm not any more."])
+arrCallsScared = Array[String](["{post}? Please?
+Stop calling them. Something hears you calling them.", "{post}. {post}.
+They're not going to answer. None of them are.", "Is that you, {post}? Somebody breathed.
+That was me."])
+arrUneasy = Array[String](["Is it me, or is it quiet?
+It's a night shift. It's meant to be quiet.
+Not like this.", "Did anybody prop that door open?
+Not me.
+Then shut it.", "How many of us are on tonight?
+More than are talking.", "I heard something in the ceiling.
+Pipes.
+Pipes don't stop when I do.", "Stay on the air a minute, would you?
+What for?
+No reason."])
+arrNervous = Array[String](["Everybody stay in pairs.
+I was in a pair.", "It's one person. It has to be.
+One person doesn't do this.
+Then how many?
+I haven't seen any.", "I'm not going round that corner.
+It's your round.
+Then you come and walk it.", "My hands won't keep still.
+Then keep them off the trigger. You nearly had me.", "Has anybody rung home tonight?
+Why would you say that?"])
+arrScared = Array[String](["Say something. Anybody.
+Stop shouting. They're listening to this.", "I can hear somebody breathing on this channel.
+We're all breathing.
+There aren't that many of us.", "They've got one of our radios. They must have.
+Then they can hear us.
+Hello?
+Don't. Don't talk to it.", "I took this job for the dental plan.
+We all did.", "What if I put my gun down and sit very still?
+You go first.
+I'm already sitting."])
+arrAlone = Array[String](["Hello? Is it only me?", "Right. Just me, then. That's fine. That's fine.", "If anybody can hear this: I saw nothing. I'm facing the wall."])
