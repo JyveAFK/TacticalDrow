@@ -348,6 +348,26 @@ def suppressors():
     save("jammer", np.sin(2 * np.pi * (2600 * t + 30 * np.sin(2 * np.pi * 13 * t))) * np.sin(np.pi * t) ** 2 * 0.4 + np.sin(2 * np.pi * 120 * t) * fade(n, 0.1) * 0.8, 0.2)
 
 
+def necromancy():
+    """Somebody getting up who shouldn't, a whole room of them, life or magic pulled out of somebody, and a pet taken back in."""
+    n = int(1.6 * RATE)
+    t = np.arange(n) / RATE
+    groan = np.sin(2 * np.pi * (48 * t + 14 * t ** 2)) + 0.5 * np.sin(2 * np.pi * (97 * t + 27 * t ** 2) + 2.0 * np.sin(2 * np.pi * 6 * t))
+    swell = np.minimum(1, t * 1.6) * np.minimum(1, (1.6 - t).clip(0) * 3)
+    save("raise", groan * swell + noise(1.6, 120, 900) * swell * 0.5 * (0.6 + 0.4 * np.sin(2 * np.pi * 9 * t)), 0.45)
+    n = int(2.4 * RATE)
+    t = np.arange(n) / RATE
+    swell = np.minimum(1, t * 0.9) * np.minimum(1, (2.4 - t).clip(0) * 2)
+    choir = sum(np.sin(2 * np.pi * f * t + 3.0 * np.sin(2 * np.pi * (4.5 + f * 0.004) * t)) for f in (65, 98, 131, 155, 233)) / 3.0
+    save("raise_room", choir * swell + noise(2.4, 80, 700) * swell * 0.6 + np.sin(2 * np.pi * 40 * t) * fade(n, 0.5), 0.55)
+    n = int(0.6 * RATE)
+    t = np.arange(n) / RATE
+    save("tap", noise(0.6, 600, 5000) * (t / 0.6) ** 1.5 * np.minimum(1, (0.6 - t) * 12) * 0.8 + np.sin(2 * np.pi * (700 * t - 420 * t ** 2)) * np.sin(np.pi * t / 0.6) * 0.6, 0.35)
+    n = int(1.0 * RATE)
+    t = np.arange(n) / RATE
+    save("absorb", noise(1.0, 200, 2600) * t ** 2 * np.minimum(1, (1.0 - t) * 10) + np.sin(2 * np.pi * (110 * t + 130 * t ** 2)) * np.sin(np.pi * t) * 0.7, 0.4)
+
+
 def save_round(name, sound, loud):
     """One that goes round and round: no fading out at its end."""
     with wave.open(os.path.join(OUT, name + ".wav"), "wb") as out:
@@ -382,3 +402,4 @@ radio()
 dark()
 plates()
 suppressors()
+necromancy()

@@ -279,7 +279,7 @@ func _signal_hand() -> Hand:
 ## Each spell's: the open palm pushed out; the palm turned up; the hand swept across, closed.
 func _casting_hand() -> Hand:
 	match enmCasts:
-		Spells.Kind.PULSE:
+		Spells.Kind.PULSE, Spells.Kind.RAISE, Spells.Kind.ABSORB:
 			return Hand.new(Vector3(-0.17, -0.15, -0.5), Vector3(0.25, 0.25, -0.9), Vector3(0.1, 1.0, 0.25), Vector2(0.15, 0.2))
 		Spells.Kind.BLINK:
 			return Hand.new(Vector3(-0.1, -0.1, -0.46), Vector3(0.7, 0.7, -0.2), Vector3(0.1, 0.1, 1.0), Vector2(0.6, 0.7))

@@ -1,6 +1,6 @@
 class_name ClassAbilities
 extends Node3D
-## The one thing each class can do (TeamClass), on one key while you are in a team mate: standing fast, vanishing, healing all round, a shockwave. By
+## The one thing each class can do (TeamClass), on one key while you are in a team mate: standing fast, vanishing, healing all round, a shockwave, raising everybody who has fallen (Necromancy). By
 ## themselves the mates don't use them: that is what you jump into them for. Afterwards it has to come back, for each mate by themselves, also while you are
 ## elsewhere. What goes on goes on without you. In your own body, and in who casts, the key is a dial with spells on it (Spells), the skill among them. Also here: healing somebody with the free hand (RifleSettings.fltHeals). A child of the Squad.
 
@@ -118,6 +118,11 @@ func use() -> void:
 	if arrWait[intIn] > 0.0:
 		_note("%s: %d s more" % [resClass.strAbility, ceili(arrWait[intIn])])
 		return
+	if resClass.enmAbility == TeamClass.Ability.RAISE_ROOM:
+		var strWhy: String = nodSquad.nodNecromancy.why_no_room(intIn, _reach(intIn))
+		if strWhy != "":
+			_note(strWhy)
+			return
 	arrWait[intIn] = cools(intIn)
 	arrLeft[intIn] = resClass.fltLasts * nodPlayer.nodBody.objBoosts.more(&"lasts")
 	nodSound.stream = load(resClass.strSound) as AudioStream
@@ -127,6 +132,8 @@ func use() -> void:
 			_heal_all(resClass, _reach(intIn))
 		TeamClass.Ability.SHOCKWAVE:
 			_shock(resClass, _reach(intIn))
+		TeamClass.Ability.RAISE_ROOM:
+			nodSquad.nodNecromancy.raise_room(intIn, _reach(intIn), arrLeft[intIn])
 	_mindbodies()
 	used.emit(intIn)
 

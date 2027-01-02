@@ -102,6 +102,7 @@ func setup_fighter(nodNewFight: Fight, nodNewNav: NavTiles, resNewFighter: Fight
 	nodBody = HitBody.new()
 	nodBody.setup(enmSide, resFighter.fltHealth, resFighter.fltRestores)
 	nodBody.cbGetsThrough = gets_through
+	nodBody.fltMagic = resFighter.fltMagic
 	nodBody.plates_cracked.connect(_on_plates_cracked)
 	nodBody.objHinders.arrResists = [resFighter.fltResistsSnare, resFighter.fltResistsSlow]
 	nodBody.objHinders.fltResistsJammer = resFighter.fltResistsJammer

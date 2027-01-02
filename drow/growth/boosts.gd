@@ -23,6 +23,10 @@ const DIC_WORDS: Dictionary[StringName, String] = {
 	&"refill": "quicker mana",
 	&"spells": "stronger spells",
 	&"spell_lasts": "longer spells",
+	&"pets": "hardier pets",
+	&"pet_keep": "less mana to keep pets",
+	&"rite": "quicker raising",
+	&"taps": "stronger taps",
 }
 ## These are whole things, for a mission.
 const DIC_WHOLE: Dictionary[StringName, String] = {

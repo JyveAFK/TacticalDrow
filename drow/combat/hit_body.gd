@@ -38,6 +38,8 @@ var objHinders: Hindrance = Hindrance.new()
 var objBoosts: Boosts = Boosts.new()
 ## Their own shot lights them up for this much longer, seconds: in the dark guards see them then (TowerLights).
 var fltFlash: float = 0.0
+## The magic in them that a necromancer can still tap, 0 to 1 (Necromancy).
+var fltMagic: float = 0.0
 ## Shots at them go this much wider, degrees (in the gunship).
 var fltHarder: float = 0.0
 ## They keep at least this much (in the gunship).

@@ -78,7 +78,7 @@ func _draw_spells(fltY: float) -> void:
 	for intI: int in range(arrAll.size()):
 		var strKey: String = _key("drow_ability") + "  " if intI == 0 else ("hold  " if intI == 1 else "")
 		var bolSpell: bool = arrAll[intI].intWhich != Spells.INT_SKILL
-		arrWords.append(strKey + arrAll[intI].strName + ("  " + nodSpells.price(arrAll[intI].intWhich as Spells.Kind) if bolSpell else ""))
+		arrWords.append(strKey + arrAll[intI].strName + ("  " + nodSpells.price(arrAll[intI].intWhich as Spells.Kind) if bolSpell else "").rstrip(" "))
 		var bolCan: bool = nodSpells.can_pay(arrAll[intI].intWhich as Spells.Kind) if bolSpell else nodSpells.nodSquad.nodAbilities.arrWait[nodSpells.nodSquad.nodDream.intIn] <= 0.0
 		arrColours.append(COL_NONE if not bolCan else Ui.COL_TEXT if intI == 0 else Ui.COL_SOFT)
 	_row(arrWords, arrColours, fltY)

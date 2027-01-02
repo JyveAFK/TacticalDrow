@@ -154,6 +154,8 @@ var fltLost: float = 0.0
 var bolFoundBody: bool = false
 ## One of its own lies here, and somebody has seen it.
 var bolFound: bool = false
+## Nothing of it lies here any more: a necromancer has raised it, and its body is a Pet's now.
+var bolRaised: bool = false
 
 
 func setup_guard(nodNewTower: Tower, intNewLevel: int, nodNewFight: Fight, nodNewNav: NavTiles, enmNewKind: Kind = Kind.SECURITY) -> void:
@@ -187,6 +189,19 @@ func keep_watch(resNewQuiet: QuietSettings, nodNewPlayer: DrowPlayer) -> void:
 		if vc3Next != Vector3.INF and vc3Next.distance_to(arrRound[-1]) > 4.0 and vc3Next.distance_to(global_position) < 13.0:
 			arrRound.append(vc3Next)
 	_be_calm()
+
+
+## It has fallen, and its body is taken: that moves for somebody else from now on. This is left where it lay, for whoever counts the fallen. Returns what there was to see of it.
+func give_body() -> Node3D:
+	bolRaised = true
+	nodBody.bolAbsent = true
+	process_mode = Node.PROCESS_MODE_DISABLED
+	hide()
+	var nodOut: Node3D = nodPerson if nodPerson != null else nodPose.get_parent() as Node3D
+	nodPerson = null
+	nodOut.show() # It may have been on another floor (TowerMission._show_guards()).
+	remove_child(nodOut)
+	return nodOut
 
 
 func shift(vc3Offset: Vector3) -> void:
@@ -599,7 +614,7 @@ func wear_goggles() -> void:
 
 func lose_goggles() -> void:
 	bolGoggles = false
-	if nodGoggles != null:
+	if is_instance_valid(nodGoggles): # They go with a body that is raised.
 		nodGoggles.queue_free()
 		nodGoggles = null
 
@@ -737,7 +752,7 @@ func is_heard() -> bool:
 func _look_for_bodies() -> void:
 	for nodBot: Fighter in nodFight.arrBots:
 		var nodOther: CorpGuard = nodBot as CorpGuard
-		if nodOther == null or not nodOther.nodBody.bolDown or nodOther.bolFound or nodOther.intLevel != intLevel:
+		if nodOther == null or not nodOther.nodBody.bolDown or nodOther.bolFound or nodOther.bolRaised or nodOther.intLevel != intLevel:
 			continue
 		var vc3Lies: Vector3 = nodOther.global_position + Vector3.UP * 0.4
 		var vc3Off: Vector3 = vc3Lies - nodBody.eye()

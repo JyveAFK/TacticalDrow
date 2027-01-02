@@ -302,6 +302,8 @@ func left_on(intLevel: int) -> int:
 ## Everybody on a floor of the raid that goes, standing or fallen, stays as they are until it is back.
 func _rest(intLevel: int, bolRests: bool) -> void:
 	for nodGuard: CorpGuard in dicGuards.get(intLevel, []):
+		if nodGuard.bolRaised:
+			continue
 		nodGuard.process_mode = Node.PROCESS_MODE_DISABLED if bolRests else Node.PROCESS_MODE_INHERIT
 		nodGuard.visible = not bolRests
 		nodGuard.nodBody.bolAbsent = bolRests
