@@ -94,6 +94,8 @@ var fltChange: float = 0.0
 var bolBorrowed: bool = false
 ## The left hand has something else to do (Grenades): no firing, aiming or reloading.
 var bolHandAway: bool = false
+## It is throwing one, not only aiming it.
+var bolThrowing: bool = false
 ## It casts a spell (Spells). A gun for one hand goes on firing meanwhile.
 var bolCasts: bool = false
 var fltAway: float = 0.0
@@ -169,10 +171,10 @@ func setup(nodNewCamera: Camera3D, nodNewCombat: Combat) -> void:
 	resWhirr.loop_end = floori(resWhirr.get_length() * float(resWhirr.mix_rate))
 	nodWhirr.stream = resWhirr
 	nodDial.name = "WeaponsDial"
-	nodDial.setup(all_list() if bolCarriesAll else weapons_list(), is_free)
+	nodDial.setup(all_list() if bolCarriesAll else weapons_list(), func() -> bool: return not bolBorrowed and can_change())
 	nodDial.objList.intOnKey = 0 if bolCarriesAll else INT_CARRIES
 	nodTheirDial.name = "TheirWeaponsDial"
-	nodTheirDial.setup(DialList.new(), func() -> bool: return bolReady and bolBorrowed and not is_hand_away())
+	nodTheirDial.setup(DialList.new(), func() -> bool: return bolBorrowed and can_change())
 	nodTheirDial.objList.strAction = "drow_weapons"
 	nodTheirDial.chosen.connect(func(objChoice: DialList.Choice) -> void: take(objChoice.strKey))
 	add_child(nodTheirDial)
@@ -234,9 +236,14 @@ func refill() -> void:
 	_pack()
 
 
-## Both hands free, to change guns or throw something.
+## Both hands are on your gun.
 func is_free() -> bool:
 	return bolReady and not bolBorrowed and not is_hand_away()
+
+
+## To another gun. Also with a grenade in hand that you only aim: you put it back then.
+func can_change() -> bool:
+	return bolReady and not bolThrowing and not (bolCasts and not objHold.bolOneHand)
 
 
 ## The gun can't be used for what the left hand does.

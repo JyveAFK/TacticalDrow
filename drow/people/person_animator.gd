@@ -263,7 +263,9 @@ func _process(fltDelta: float) -> void:
 		return
 	var fltStep: float = minf(_fltOwed, 0.1)
 	_fltOwed = 0.0
+	var intFrom: int = Time.get_ticks_usec()
 	animate(fltStep)
+	LagRecorder.add(DrowLag.intPeople, Time.get_ticks_usec() - intFrom)
 
 
 ## Seldom when they are far off, and hardly when nobody sees them.

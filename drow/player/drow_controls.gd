@@ -11,6 +11,7 @@ extends RefCounted
 ##   H / left stick pressed            call the gunship, or send it off again
 ##   The gunship's own keys are in HelicopterController (P seat, G door, L land, V view, and flying it)
 ##   F4                          show where bots can walk
+##   F2                          save the last half minute for finding lag (LagRecorder makes this one)
 
 static func ensure() -> void:
 	CityControls.ensure()
