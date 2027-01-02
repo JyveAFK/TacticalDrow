@@ -285,6 +285,8 @@ func _process(fltDelta: float) -> void:
 ## Guards on other floors than yours are not drawn where you couldn't see them anyway: nothing else leaves out what is behind floors and walls. Only their figures (Fighter.nodPerson) are
 ## hidden; they go on as ever.
 func _show_guards() -> void:
+	if not nodTower.is_inside_tree() or not nodTower.nodCamera.is_inside_tree(): # Starting over: the Tower goes at once, this a moment later.
+		return
 	var vc3Eye: Vector3 = nodTower.nodCamera.global_position
 	var intEye: int = nodTower.level_of(vc3Eye)
 	nodRide.show_shadow(intEye <= 0)
