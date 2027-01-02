@@ -51,6 +51,10 @@ const DIC_CLASS_GUNS: Dictionary[String, String] = {
 	"gas_launcher": "res://drow/combat/weapons/gas_launcher.tres",
 	"lightning_wand": "res://drow/combat/weapons/lightning_wand.tres",
 }
+## Taken from a boss (BossSpoils): a third one, once it is yours.
+const DIC_SPOILS: Dictionary[String, String] = {
+	"chairmans_gun": "res://drow/boss/chairmans_gun.tres",
+}
 const INT_CARRIES: int = 2
 ## The barrels of a minigun: turns a second at full speed, and how much longer they take to stop than to start.
 const FLT_TURNS: float = 9.0
@@ -208,7 +212,7 @@ static func choices(arrKeys: Array) -> Array[DialList.Choice]:
 
 
 static func settings_of(strKey: String) -> RifleSettings:
-	return load(DIC_GUNS.get(strKey, DIC_CLASS_GUNS.get(strKey, "")) as String) as RifleSettings
+	return load(DIC_GUNS.get(strKey, DIC_CLASS_GUNS.get(strKey, DIC_SPOILS.get(strKey, ""))) as String) as RifleSettings
 
 
 ## Takes along what the list says now. Whatever you had already keeps the rounds in it; if the one in your hands stays behind, you have the first.
@@ -342,7 +346,7 @@ func spread() -> float:
 	if bolMounted:
 		return fltMountedSpread
 	var fltMoves: float = clampf(nodWalker.fltSpeed / nodWalker.fltRunSpeed, 0.0, 1.0) if nodWalker != null else 0.0
-	return lerpf(resSettings.fltHip, resSettings.fltAimed, fltAim) + (fltMoves * resSettings.fltMoving + fltBloom) * lerpf(1.0, 0.35, fltAim)
+	return (lerpf(resSettings.fltHip, resSettings.fltAimed, fltAim) + (fltMoves * resSettings.fltMoving + fltBloom) * lerpf(1.0, 0.35, fltAim)) * (nodBody.objBoosts.less(&"steady") if nodBody != null else 1.0)
 
 
 func reload() -> void:
@@ -412,7 +416,7 @@ func _physics_process(fltDelta: float) -> void:
 	var fltHands: float = fltDelta * (nodBody.objHinders.wits() if nodBody != null else 1.0) # Slowed, you load and fire slower.
 	fltWait = maxf(fltWait - fltHands, -fltHands) # Below 0: what is left of this tick counts towards the next shot.
 	if is_reloading():
-		fltReload -= fltHands
+		fltReload -= fltHands * (nodBody.objBoosts.more(&"hands") if nodBody != null else 1.0)
 		if fltReload <= 0.0:
 			_loaded()
 	# One by one: a pull on the trigger is enough of it.

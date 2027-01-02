@@ -2,7 +2,7 @@ class_name Briefing
 extends Control
 ## Before the raid: the building from the side with the way down, its wide floors from above, and the route in words, as far as anybody knows them
 ## (TowerMissionSettings.fltIntel; with none of it, only the building to land on). Then in, or another building. For a job of the campaign also what it is for and what the ones
-## before it changed, both ways in, and starting the campaign over.
+## before it changed, how hard it is for the team, both ways in, gearing up (GearScreen), and starting the campaign over. The same for a side mission, with the way back to the job.
 
 signal deploy
 signal closed
@@ -16,6 +16,7 @@ var nodCard: PanelContainer
 ## Starting the campaign over, and that it has been pressed once.
 var nodOver: Button
 var bolSure: bool = false
+var nodGearUp: GearScreen
 
 
 func _ready() -> void:
@@ -31,17 +32,23 @@ func open() -> void:
 	objPlan = resMission.plan() as DungeonPlan
 	var objKnown: RaidKnown = resMission.known(objPlan)
 	nodCard = Ui.card(self, 0.85)
+	if nodGearUp != null:
+		nodGearUp.move_to_front()
 	var nodColumn: VBoxContainer = nodCard.get_child(0) as VBoxContainer
 	var strTitle: String = "the quiet way in" if resMission.is_quiet() else "storm the roof"
 	if resMission.resJob != null:
 		strTitle = "%s, %s" % [Campaign.progress(), resMission.resJob.strTitle]
+	elif resMission.resSide != null:
+		strTitle = "side mission, %s" % resMission.resSide.strTitle
 	nodColumn.add_child(Ui.title("Briefing: %s" % strTitle, 34))
 	var nodWhose: Label = Ui.soft("The building belongs to %s. %s" % [objPlan.resClan.strName, objPlan.resClan.strHint], 17)
 	nodWhose.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nodColumn.add_child(nodWhose)
 	if resMission.resJob != null:
-		_add_job(nodColumn, resMission.resJob)
+		_add_job(nodColumn, resMission.resJob.strWords, Campaign.results())
 		nodWhose.visible = Campaign.results().is_empty() # You know whose it is by then, and there is more to say.
+	elif resMission.resSide != null:
+		_add_job(nodColumn, resMission.resSide.strWords, [])
 	var nodPictures: HBoxContainer = HBoxContainer.new()
 	nodPictures.add_theme_constant_override("separation", 24)
 	nodColumn.add_child(nodPictures)
@@ -58,7 +65,11 @@ func open() -> void:
 	nodWords.custom_minimum_size = Vector2(320.0, 0.0)
 	nodWords.add_theme_constant_override("separation", 10)
 	nodPictures.add_child(nodWords)
-	for strLine: String in objKnown.route(Campaign.results().is_empty() or resMission.resJob == null):
+	if resMission.level() > 0:
+		var nodChance: Label = Ui.soft("%s." % Growth.chance_words(resMission.level()), 18)
+		nodChance.add_theme_color_override("font_color", ([RaidMap.COL_GOAL, Ui.COL_ACCENT, RaidMap.COL_LOCK] as Array[Color])[Growth.chance(resMission.level())])
+		nodWords.add_child(nodChance)
+	for strLine: String in objKnown.route(resMission.level() == 0 or (resMission.resJob != null and Campaign.results().is_empty())):
 		nodWords.add_child(Ui.soft(strLine, 17))
 	if resMission.fltIntel > 0.0:
 		for arrMark: Array in [["Red: a locked door", RaidMap.COL_LOCK], ["Orange: barred, opens from one side", RaidMap.COL_BAR], ["Crossed out: nobody gets in there", RaidMap.COL_EDGE.lightened(0.3)],
@@ -70,7 +81,7 @@ func open() -> void:
 	nodButtons.alignment = BoxContainer.ALIGNMENT_CENTER
 	nodButtons.add_theme_constant_override("separation", 16)
 	nodColumn.add_child(nodButtons)
-	if resMission.resJob != null:
+	if resMission.level() > 0:
 		_add_ways(nodButtons)
 		return
 	nodDeploy = Ui.main_button("Deploy", func() -> void: deploy.emit())
@@ -84,14 +95,14 @@ func open() -> void:
 
 
 ## What the job is for, and what the ones before it changed.
-func _add_job(nodColumn: VBoxContainer, resJob: CampaignJob) -> void:
-	var nodJob: Label = Ui.soft(resJob.strWords, 18)
+func _add_job(nodColumn: VBoxContainer, strWords: String, arrResults: Array[String]) -> void:
+	var nodJob: Label = Ui.soft(strWords, 18)
 	nodJob.add_theme_color_override("font_color", Ui.COL_TEXT)
 	nodJob.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nodColumn.add_child(nodJob)
-	if Campaign.results().is_empty():
+	if arrResults.is_empty():
 		return
-	var nodDone: Label = Ui.soft(" ".join(Campaign.results()), 17)
+	var nodDone: Label = Ui.soft(" ".join(arrResults), 17)
 	nodDone.add_theme_color_override("font_color", RaidMap.COL_GOAL)
 	nodDone.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nodColumn.add_child(nodDone)
@@ -112,11 +123,34 @@ func _add_ways(nodButtons: HBoxContainer) -> void:
 	var nodStorm: Button = Ui.main_button("Storm the roof", _go_in.bind(TowerMissionSettings.Way.LOUD))
 	nodStorm.custom_minimum_size.x = 260.0
 	nodButtons.add_child(nodStorm)
-	nodOver = Ui.button("Start over", _start_over, 46.0)
-	nodOver.custom_minimum_size.x = 240.0
-	nodButtons.add_child(nodOver)
+	var intWaits: int = Growth.waiting()
+	var nodGear: Button = Ui.button("Gear up (%d)" % intWaits if intWaits > 0 else "Gear up", _gear_up, 46.0)
+	nodGear.custom_minimum_size.x = 180.0
+	nodButtons.add_child(nodGear)
+	if Growth.resSide != null:
+		var nodToJob: Button = Ui.button("To the next job", func() -> void:
+			Growth.to_job()
+			open(), 46.0)
+		nodToJob.custom_minimum_size.x = 220.0
+		nodButtons.add_child(nodToJob)
+	else:
+		nodOver = Ui.button("Start over", _start_over, 46.0)
+		nodOver.custom_minimum_size.x = 220.0
+		nodButtons.add_child(nodOver)
 	bolSure = false
 	_add_back(nodButtons)
+
+
+## In front of this, and then back to it: which mission it is and how hard may have changed.
+func _gear_up() -> void:
+	if nodGearUp == null:
+		nodGearUp = GearScreen.new()
+		add_child(nodGearUp)
+		nodGearUp.closed.connect(func() -> void:
+			nodGearUp.hide()
+			open())
+	nodGearUp.move_to_front()
+	nodGearUp.open()
 
 
 func _go_in(enmWay: TowerMissionSettings.Way) -> void:

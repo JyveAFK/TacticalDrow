@@ -16,7 +16,7 @@ enum AreaKind { ROOM, HALL, WAY, CORE, SEALED }
 ## What lies in the raid's side rooms. A key card for the locked door on its floor; armour for the whole team; what security knows about this floor and the next; a guard's
 ## radio; a panel for the lights of the floor below; a locked armoury; an executive's files; a trinket with mana in it; what the building's clan writes or sees
 ## (a terminal or a scrying shrine); somebody's diary. RaidExplore says what each does.
-enum FindKind { CARD, ARMOUR, INTEL, RADIO, PANEL, ARMOURY, FILES, TRINKET, LORE, DIARY }
+enum FindKind { CARD, ARMOUR, INTEL, RADIO, PANEL, ARMOURY, FILES, TRINKET, LORE, DIARY, HALF }
 ## These stand there and have a button to hold; the others lie there, and you take them by walking over them.
 const ARR_STANDING: Array[FindKind] = [FindKind.PANEL, FindKind.ARMOURY, FindKind.FILES, FindKind.LORE]
 ## What a screen you use is for (UseScreen): switching a floor's cameras off, the data you came for, and those on what stands in the side rooms.
@@ -119,6 +119,8 @@ class Find:
 	extends RefCounted
 	var vc3At: Vector3 = Vector3.ZERO
 	var enmWhat: FindKind = FindKind.CARD
+	## Of a HALF: whose (SideMission.strKey).
+	var strWhich: String = ""
 	var vc3Front: Vector3 = Vector3.ZERO
 	var fltYaw: float = 0.0
 

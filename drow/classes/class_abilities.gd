@@ -1,6 +1,6 @@
 class_name ClassAbilities
 extends Node3D
-## The one thing each class can do (TeamClass), on one key while you are in a team mate: standing fast, vanishing, healing all round, a shockwave. By
+## The one thing each class can do (TeamClass), on one key while you are in a team mate: standing fast, vanishing, healing all round, a shockwave, raising everybody who has fallen (Necromancy). By
 ## themselves the mates don't use them: that is what you jump into them for. Afterwards it has to come back, for each mate by themselves, also while you are
 ## elsewhere. What goes on goes on without you. In your own body, and in who casts, the key is a dial with spells on it (Spells), the skill among them. Also here: healing somebody with the free hand (RifleSettings.fltHeals). A child of the Squad.
 
@@ -86,7 +86,16 @@ func is_on(intI: int, enmWhich: TeamClass.Ability) -> bool:
 
 ## 0: just used, 1: ready.
 func share(intI: int) -> float:
-	return 1.0 - clampf(arrWait[intI] / maxf(class_of(intI).fltCools, 0.1), 0.0, 1.0)
+	return 1.0 - clampf(arrWait[intI] / maxf(cools(intI), 0.1), 0.0, 1.0)
+
+
+## Seconds until they can again, for these people: what they have gained counts (Boosts).
+func cools(intI: int) -> float:
+	return class_of(intI).fltCools * nodSquad.nodDream.body_of(intI).objBoosts.less(&"cools")
+
+
+func _reach(intI: int) -> float:
+	return class_of(intI).fltReach * nodSquad.nodDream.body_of(intI).objBoosts.more(&"reach")
 
 
 # ---------------------------------------------------------------- the key
@@ -109,15 +118,22 @@ func use() -> void:
 	if arrWait[intIn] > 0.0:
 		_note("%s: %d s more" % [resClass.strAbility, ceili(arrWait[intIn])])
 		return
-	arrWait[intIn] = resClass.fltCools
-	arrLeft[intIn] = resClass.fltLasts
+	if resClass.enmAbility == TeamClass.Ability.RAISE_ROOM:
+		var strWhy: String = nodSquad.nodNecromancy.why_no_room(intIn, _reach(intIn))
+		if strWhy != "":
+			_note(strWhy)
+			return
+	arrWait[intIn] = cools(intIn)
+	arrLeft[intIn] = resClass.fltLasts * nodPlayer.nodBody.objBoosts.more(&"lasts")
 	nodSound.stream = load(resClass.strSound) as AudioStream
 	nodSound.play()
 	match resClass.enmAbility:
 		TeamClass.Ability.HEAL_ALL:
-			_heal_all(resClass)
+			_heal_all(resClass, _reach(intIn))
 		TeamClass.Ability.SHOCKWAVE:
-			_shock(resClass)
+			_shock(resClass, _reach(intIn))
+		TeamClass.Ability.RAISE_ROOM:
+			nodSquad.nodNecromancy.raise_room(intIn, _reach(intIn), arrLeft[intIn])
 	_mindbodies()
 	used.emit(intIn)
 
@@ -135,28 +151,28 @@ func bodies() -> Array[HitBody]:
 	return arrOut
 
 
-func _heal_all(resClass: TeamClass) -> void:
+func _heal_all(resClass: TeamClass, fltReach: float) -> void:
 	var vc3Here: Vector3 = nodPlayer.nodBody.global_position
-	nodRing.send(vc3Here, resClass.fltReach, resClass.colLook)
+	nodRing.send(vc3Here, fltReach, resClass.colLook)
 	for nodBody: HitBody in bodies():
-		if nodBody.global_position.distance_to(vc3Here) > resClass.fltReach or absf(nodBody.global_position.y - vc3Here.y) > FLT_FLOOR:
+		if nodBody.global_position.distance_to(vc3Here) > fltReach or absf(nodBody.global_position.y - vc3Here.y) > FLT_FLOOR:
 			continue
 		if nodBody.bolDown:
 			nodBody.get_up(FLT_UP_WITH)
 		else:
-			nodBody.heal(resClass.fltMuch)
+			nodBody.heal(resClass.fltMuch * nodPlayer.nodBody.objBoosts.more(&"much"))
 
 
 ## Every guard it reaches with no wall in between.
-func _shock(resClass: TeamClass) -> void:
+func _shock(resClass: TeamClass, fltReach: float) -> void:
 	var vc3Here: Vector3 = nodPlayer.nodBody.chest()
-	nodRing.send(nodPlayer.nodBody.global_position, resClass.fltReach, resClass.colLook)
+	nodRing.send(nodPlayer.nodBody.global_position, fltReach, resClass.colLook)
 	nodSquad.bolLoose = true
 	for nodBot: Fighter in nodSquad.nodFight.arrBots:
-		if nodBot.nodBody.enmSide == HitBody.Party.TEAM or nodBot.nodBody.bolDown or nodBot.nodBody.chest().distance_to(vc3Here) > resClass.fltReach:
+		if nodBot.nodBody.enmSide == HitBody.Party.TEAM or nodBot.nodBody.bolDown or nodBot.nodBody.chest().distance_to(vc3Here) > fltReach:
 			continue
 		if nodSquad.nodFight.is_clear(vc3Here, nodBot.nodBody.chest()) or nodSquad.nodFight.is_clear(nodPlayer.nodBody.eye(), nodBot.nodBody.eye()):
-			nodBot.stun(resClass.fltMuch)
+			nodBot.stun(resClass.fltMuch * nodPlayer.nodBody.objBoosts.more(&"much"))
 			nodSquad.nodFight.nodCombat.bolt(vc3Here, nodBot.nodBody.chest(), resClass.colLook)
 	nodSquad.nodFight.noise(nodPlayer.nodBody, vc3Here, FLT_HEARD)
 
@@ -190,18 +206,20 @@ func _mindbodies() -> void:
 	for intI: int in range(nodSquad.arrMates.size()):
 		var resClass: TeamClass = class_of(intI)
 		var nodBody: HitBody = nodSquad.nodDream.body_of(intI)
-		nodBody.fltFeels = resClass.fltFeels * (resClass.fltMuch if is_on(intI, TeamClass.Ability.STAND_FAST) else 1.0)
-		nodBody.fltHides = resClass.fltHides
-		nodBody.fltHelps = resClass.fltHelps
+		var objBoosts: Boosts = nodBody.objBoosts
+		nodBody.fltFeels = resClass.fltFeels * objBoosts.less(&"hardy") * (resClass.fltMuch * objBoosts.less(&"much") if is_on(intI, TeamClass.Ability.STAND_FAST) else 1.0)
+		nodBody.fltHides = resClass.fltHides * objBoosts.more(&"hides")
+		nodBody.fltHelps = resClass.fltHelps * objBoosts.more(&"helps")
 		nodBody.bolUnseen = is_on(intI, TeamClass.Ability.VANISH)
 	var intIn: int = nodSquad.nodDream.intIn
 	nodPlayer.nodRifle.bolUnbound = intIn != DreamWalk.HOME and is_on(intIn, TeamClass.Ability.STAND_FAST)
 
 
+## No class: only what they have gained.
 static func _make_plain(nodBody: HitBody) -> void:
-	nodBody.fltFeels = 1.0
-	nodBody.fltHides = 1.0
-	nodBody.fltHelps = 1.0
+	nodBody.fltFeels = nodBody.objBoosts.less(&"hardy")
+	nodBody.fltHides = nodBody.objBoosts.more(&"hides")
+	nodBody.fltHelps = nodBody.objBoosts.more(&"helps")
 	nodBody.bolUnseen = false
 
 

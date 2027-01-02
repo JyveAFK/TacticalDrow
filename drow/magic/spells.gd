@@ -9,19 +9,22 @@ extends Node3D
 ##
 ## The two Suppressors hold guards up from here too, only with you in them. Magic: a snare (SnareField), a slow and a disease cloud (Grenades), for mana. Tech: sticky foam, which does
 ## as the snare, from a few cans, and the brain jammer, which does as the slow all round whoever switched it on, and then has to charge. Which of it a class has: TeamClass.arrTricks.
+## The necromancer's spells are cast and paid for here; the rest is Necromancy's.
 
 signal cast_done(enmKind: Kind)
 
-enum Kind { BOLT, PULSE, BLINK, LIFE, SNARE, SLOW, DISEASE, FOAM, JAMMER }
+enum Kind { BOLT, PULSE, BLINK, LIFE, SNARE, SLOW, DISEASE, FOAM, JAMMER, RAISE, LIFE_TAP, MAGIC_TAP, ABSORB }
 
 ## On a caster's dial: what their class can do.
 const INT_SKILL: int = -1
-const ARR_NAMES: Array[String] = ["Fire bolt", "Healing pulse", "Blink", "Sense life", "Snare", "Slow", "Disease cloud", "Sticky foam", "Brain jammer"]
-const ARR_COLOURS: Array[Color] = [Color(1.0, 0.5, 0.15), Color(0.2, 1.0, 0.45), Color(0.62, 0.35, 1.0), Color(1.0, 0.3, 0.5), Color(0.7, 0.3, 1.0), Color(0.5, 0.6, 1.0), Color(0.55, 0.85, 0.2), Color(1.0, 0.8, 0.4), Color(0.3, 0.7, 1.0)]
+const ARR_NAMES: Array[String] = ["Fire bolt", "Healing pulse", "Blink", "Sense life", "Snare", "Slow", "Disease cloud", "Sticky foam", "Brain jammer", "Raise one", "Life tap", "Magic tap", "Re-absorb"]
+const ARR_COLOURS: Array[Color] = [Color(1.0, 0.5, 0.15), Color(0.2, 1.0, 0.45), Color(0.62, 0.35, 1.0), Color(1.0, 0.3, 0.5), Color(0.7, 0.3, 1.0), Color(0.5, 0.6, 1.0), Color(0.55, 0.85, 0.2), Color(1.0, 0.8, 0.4), Color(0.3, 0.7, 1.0), Necromancy.COL_DEATH, Necromancy.COL_LIFE, Necromancy.COL_MAGIC, Necromancy.COL_DEATH]
 const COL_MANA: Color = Color(0.35, 0.55, 1.0)
 const INT_BOLTS: int = 8
 ## Put down on the floor at a spot you look at.
 const ARR_PUT_DOWN: Array[Kind] = [Kind.SNARE, Kind.SLOW, Kind.DISEASE, Kind.FOAM]
+## The necromancer's: what they do, and to whom, is Necromancy's.
+const ARR_DEATH: Array[Kind] = [Kind.RAISE, Kind.LIFE_TAP, Kind.MAGIC_TAP, Kind.ABSORB]
 const INT_FIELDS: int = 6
 const INT_LOBS: int = 4
 ## How far under what you look at the floor may be, and how far before a wall the spot is, metres.
@@ -75,6 +78,8 @@ var bolRush: bool = false
 ## What you are casting, or -1, and for how long you have been.
 var intCasts: int = -1
 var fltCastFor: float = 0.0
+## And when it goes off: raising somebody takes long.
+var fltGoesOff: float = FLT_GOES_OFF
 var vc3BlinksTo: Vector3 = Vector3.INF
 ## While you point: where you would get to, or INF.
 var vc3Spot: Vector3 = Vector3.INF
@@ -101,6 +106,8 @@ var fltClock: float = 0.0
 var nodPutSound: AudioStreamPlayer3D
 var nodJamSound: AudioStreamPlayer3D
 var strNote: String = ""
+## It says what worked, not why something didn't.
+var bolGoodNote: bool = false
 var fltNote: float = 0.0
 var arrBolts: Array[FireBolt] = []
 var nodRing: PulseRing = PulseRing.new()
@@ -188,14 +195,32 @@ static func _choices() -> Array[DialList.Choice]:
 
 ## What is on the key in your own body, as the game comes.
 static func spells_list() -> DialList:
-	return DialList.shared("spells", "Your spells", "drow_ability", _choices())
+	var objOut: DialList = DialList.shared("spells", "Your spells", "drow_ability", _choices())
+	var arrNow: Array[DialList.Choice] = _choices() + learned()
+	if arrNow.size() != objOut.arrUsual.size() or not arrNow.all(func(objNow: DialList.Choice) -> bool: return objOut.arrUsual.any(func(objWas: DialList.Choice) -> bool: return objWas.strKey == objNow.strKey)):
+		var pckOrder: PackedStringArray = objOut.keys()
+		objOut.arrUsual = arrNow
+		objOut.arrange(pckOrder)
+	return objOut
 
 
-## And in a mate with more than their skill: that first, and then what their class has (TeamClass.arrTricks).
+## What the campaign has taught you besides (Growth).
+static func learned() -> Array[DialList.Choice]:
+	var arrOut: Array[DialList.Choice] = []
+	if Growth.is_on():
+		Growth.waiting() # So that its file is read.
+		arrOut.assign(_holding_up().filter(func(objChoice: DialList.Choice) -> bool: return Growth.arrSpells.has(objChoice.strKey)))
+	return arrOut
+
+
+## And in a mate with more than their skill: that first, unless arrTricks has a place for it ("skill"), and then what their class has (TeamClass.arrTricks).
 static func caster_list(resClass: TeamClass) -> DialList:
-	var arrAll: Array[DialList.Choice] = [DialList.Choice.new(INT_SKILL, "skill", resClass.strAbility, "Their own skill: takes time to come back. %s" % resClass.strAbilityHint)]
+	var arrSkill: Array[DialList.Choice] = [DialList.Choice.new(INT_SKILL, "skill", resClass.strAbility, "Their own skill: takes time to come back. %s" % resClass.strAbilityHint)]
+	var arrAll: Array[DialList.Choice] = []
+	if not resClass.arrTricks.has("skill"):
+		arrAll.append_array(arrSkill)
 	for strKey: String in resClass.arrTricks:
-		arrAll.append_array((_choices() + _holding_up()).filter(func(objChoice: DialList.Choice) -> bool: return objChoice.strKey == strKey))
+		arrAll.append_array((_choices() + _holding_up() + _with_the_dead() + arrSkill).filter(func(objChoice: DialList.Choice) -> bool: return objChoice.strKey == strKey))
 	return DialList.shared(resClass.strDial, "In the %s" % resClass.strName.to_lower(), "drow_ability", arrAll)
 
 
@@ -207,6 +232,16 @@ static func _holding_up() -> Array[DialList.Choice]:
 		DialList.Choice.new(Kind.DISEASE, "disease", ARR_NAMES[Kind.DISEASE], "A cloud where you look. Guards in it lose health, and go on losing it for a while after.", true),
 		DialList.Choice.new(Kind.FOAM, "foam", ARR_NAMES[Kind.FOAM], "On the floor where you look: guards move much slower in it. Your team doesn't. A few cans for a mission.", true),
 		DialList.Choice.new(Kind.JAMMER, "jammer", ARR_NAMES[Kind.JAMMER], "For a while guards all round you, behind walls too, react, turn and shoot slower. Then it has to charge."),
+	]
+
+
+## What only the necromancer has.
+static func _with_the_dead() -> Array[DialList.Choice]:
+	return [
+		DialList.Choice.new(Kind.RAISE, "raise", ARR_NAMES[Kind.RAISE], "A fallen guard near you fights for you, with their own gun. It takes a while, and keeping them costs mana, more and more."),
+		DialList.Choice.new(Kind.LIFE_TAP, "life_tap", ARR_NAMES[Kind.LIFE_TAP], "Life out of whoever you look at, for you and your pets. With one pet it gets most of its health back, with more each gets much less."),
+		DialList.Choice.new(Kind.MAGIC_TAP, "magic_tap", ARR_NAMES[Kind.MAGIC_TAP], "The magic in whoever you look at, once from each: mana for you, and your pet costs as little again as at first. It heals nobody."),
+		DialList.Choice.new(Kind.ABSORB, "absorb", ARR_NAMES[Kind.ABSORB], "Your pets drop, and some of the mana in them comes back to you."),
 	]
 
 
@@ -260,9 +295,24 @@ func mana() -> float:
 	return arrMana[_slot()]
 
 
-## What a full one holds.
-func pool() -> float:
-	return MagicSettings.FLT_POOL + fltTrinket
+## What whoever has this pool has gained between missions.
+func _boosts(intSlot: int) -> Boosts:
+	if nodSquad == null or nodSquad.arrMates.is_empty():
+		return nodRifle.nodBody.objBoosts if nodRifle.nodBody != null and intSlot == 0 else Boosts.new()
+	return (nodSquad.nodDream.home_body() if intSlot == 0 else nodSquad.nodDream.body_of(intSlot - 1)).objBoosts
+
+
+## What a full one holds; yours, or whoever's you are in, without a number.
+func pool(intSlot: int = -1) -> float:
+	return MagicSettings.FLT_POOL * _boosts(intSlot if intSlot >= 0 else _slot()).more(&"mana") + fltTrinket
+
+
+## Before a mission: full, with all that everybody has gained.
+func take_boosts() -> void:
+	spells_list()
+	for intSlot: int in range(arrMana.size()):
+		arrMana[intSlot] = pool(intSlot)
+		arrCans[intSlot] = resMagic.intCans + roundi(_boosts(intSlot).of(&"cans"))
 
 
 ## Everybody's pool is so much bigger, and has that much more in it now.
@@ -290,7 +340,7 @@ func price(enmKind: Kind) -> String:
 			if arrJams[_slot()] > 0.0:
 				return "on"
 			return "%d s" % ceili(arrJamWait[_slot()]) if arrJamWait[_slot()] > 0.0 else ""
-	return str(roundi(resMagic.cost(enmKind)))
+	return str(roundi(resMagic.cost(enmKind))) if resMagic.cost(enmKind) > 0.0 else ""
 
 
 ## Why it can't be paid for.
@@ -303,8 +353,9 @@ func _lacks(enmKind: Kind) -> String:
 	return "Not enough mana for a %s: %d of %d" % [ARR_NAMES[enmKind].to_lower(), floori(mana()), ceili(resMagic.cost(enmKind))]
 
 
-func _note(strNew: String) -> void:
+func _note(strNew: String, bolGood: bool = false) -> void:
 	strNote = strNew
+	bolGoodNote = bolGood
 	fltNote = FLT_NOTE
 
 
@@ -313,7 +364,7 @@ func _note(strNew: String) -> void:
 func refill() -> void:
 	arrMana.resize(1 + Squad.INT_MATES)
 	fltTrinket = 0.0
-	arrMana.fill(pool())
+	arrMana.fill(MagicSettings.FLT_POOL)
 	arrRests.resize(Squad.INT_MATES)
 	arrRests.fill(0.0)
 	arrBoltWait.resize(Squad.INT_MATES)
@@ -395,8 +446,15 @@ func cast(enmKind: Kind) -> void:
 			_note("No floor there")
 			_play("fizzle")
 			return
+	if enmKind in ARR_DEATH:
+		var strWhy: String = nodSquad.nodNecromancy.aim(_slot() - 1, enmKind)
+		if strWhy != "":
+			_note(strWhy)
+			_play("fizzle")
+			return
 	intCasts = enmKind
 	fltCastFor = 0.0
+	fltGoesOff = nodSquad.nodNecromancy.rite_seconds(_slot() - 1) if enmKind == Kind.RAISE else FLT_GOES_OFF
 	nodRifle.bolCasts = true
 	nodRifle.nodArms.stop_signal()
 	matGlow.albedo_color = Color(ARR_COLOURS[enmKind] * 1.5, 0.8)
@@ -415,7 +473,7 @@ func _play(strSound: String) -> void:
 
 func _physics_process(fltDelta: float) -> void:
 	for intSlot: int in range(arrMana.size()):
-		arrMana[intSlot] = minf(arrMana[intSlot] + fltDelta * pool() / maxf(resMagic.fltRefill, 0.1) * (resMagic.fltRush if bolRush else 1.0), pool())
+		arrMana[intSlot] = minf(arrMana[intSlot] + fltDelta * pool(intSlot) * _boosts(intSlot).more(&"refill") / maxf(resMagic.fltRefill, 0.1) * (resMagic.fltRush if bolRush else 1.0), pool(intSlot))
 	fltLife = maxf(fltLife - fltDelta, 0.0)
 	if nodSquad != null and resMagic.bolOn:
 		_mind_team(fltDelta)
@@ -426,42 +484,60 @@ func _physics_process(fltDelta: float) -> void:
 	if not is_ready(): # You went down, or left.
 		_break_off()
 		return
-	var bolWent: bool = fltCastFor >= FLT_GOES_OFF
+	var bolWent: bool = fltCastFor >= fltGoesOff
+	if intCasts == Kind.RAISE and not bolWent and not nodSquad.nodNecromancy.can_go_on(_slot() - 1):
+		_note("Too far from the body")
+		_play("fizzle")
+		_break_off()
+		return
 	fltCastFor += fltDelta
-	if not bolWent and fltCastFor >= FLT_GOES_OFF:
+	if not bolWent and fltCastFor >= fltGoesOff:
 		_let_go(intCasts as Kind)
-	if fltCastFor >= FLT_TAKES:
+	if fltCastFor >= fltGoesOff + FLT_TAKES - FLT_GOES_OFF:
 		intCasts = -1
 		nodRifle.bolCasts = false
 
 
+## Somebody is being raised by this mate, you in them or not; and how far that is, 0 to 1.
+func is_raising(intMate: int) -> bool:
+	return intCasts == Kind.RAISE and fltCastFor < fltGoesOff if intMate == nodSquad.nodDream.intIn else arrCasting[intMate] == Kind.RAISE
+
+
+func raised_share(intMate: int) -> float:
+	var fltDone: float = fltCastFor if intMate == nodSquad.nodDream.intIn else nodSquad.nodNecromancy.rite_seconds(intMate) - arrCastIn[intMate]
+	return clampf(fltDone / maxf(nodSquad.nodNecromancy.rite_seconds(intMate), 0.1), 0.0, 1.0)
+
+
 func _let_go(enmKind: Kind) -> void:
-	arrMana[_slot()] -= resMagic.cost(enmKind)
+	arrMana[_slot()] = maxf(arrMana[_slot()] - resMagic.cost(enmKind), 0.0) # Pets may have taken some meanwhile.
+	var objBoosts: Boosts = _boosts(_slot())
 	match enmKind:
 		Kind.BOLT:
 			var vc3To: Vector3 = _looked_at()
 			_throw_fire(_hand_to(vc3To), vc3To, nodRifle.nodBody)
 			nodRifle.vc2Kick += Vector2(randf_range(-0.3, 0.3), 1.0) * 0.012
 		Kind.PULSE:
-			_heal_round(nodRifle.nodWalker.global_position)
+			_heal_round(nodRifle.nodWalker.global_position, objBoosts)
 		Kind.BLINK:
 			_blink(vc3BlinksTo)
 		Kind.LIFE:
-			fltLife = resMagic.fltLifeLasts
+			fltLife = resMagic.fltLifeLasts * objBoosts.more(&"spell_lasts")
 			intLifeSlot = _slot()
 			nodRing.send(nodRifle.nodWalker.global_position, resMagic.fltLifeReach, ARR_COLOURS[Kind.LIFE])
 			_play("sense_life")
 		Kind.SNARE, Kind.FOAM:
-			_throw_lob(enmKind, func(vc3At: Vector3) -> bool: return _lay(vc3At, enmKind == Kind.FOAM))
+			_throw_lob(enmKind, func(vc3At: Vector3) -> bool: return _lay(vc3At, enmKind == Kind.FOAM, objBoosts))
 		Kind.DISEASE:
 			var nodGrenades: Grenades = nodSquad.nodFight.nodGrenades
 			var nodCloud: GasCloud = nodGrenades.brew(vc3PutsTo)
 			_throw_lob(enmKind, func(vc3At: Vector3) -> bool: return _let_disease_out(nodGrenades, nodCloud, vc3At))
 		Kind.SLOW:
-			_slow_round(vc3PutsTo)
+			_slow_round(vc3PutsTo, objBoosts)
 		Kind.JAMMER:
-			arrJams[_slot()] = resMagic.fltJamLasts
+			arrJams[_slot()] = resMagic.fltJamLasts * objBoosts.more(&"spell_lasts")
 			arrJamWait[_slot()] = resMagic.fltJamCools
+		Kind.RAISE, Kind.LIFE_TAP, Kind.MAGIC_TAP, Kind.ABSORB:
+			nodSquad.nodNecromancy.let_go(_slot() - 1, enmKind)
 	if enmKind == Kind.FOAM:
 		arrCans[_slot()] -= 1
 	cast_done.emit(enmKind)
@@ -506,13 +582,13 @@ func _on_burst(objBest: ShotHit, nodBy: HitBody) -> void:
 		nodRifle.landed.emit(objBest)
 
 
-func _heal_round(vc3At: Vector3) -> void:
+func _heal_round(vc3At: Vector3, objBoosts: Boosts) -> void:
 	nodRing.send(vc3At, resMagic.fltPulseReach, ARR_COLOURS[Kind.PULSE])
 	nodPulseSound.global_position = vc3At + Vector3.UP
 	nodPulseSound.play()
 	if nodSquad != null:
 		for nodBody: HitBody in _near(vc3At):
-			nodBody.heal(resMagic.fltPulseHeals)
+			nodBody.heal(resMagic.fltPulseHeals * objBoosts.more(&"spells"))
 
 
 ## Those of you on their feet whom a pulse from there reaches.
@@ -563,12 +639,12 @@ func _sound_at(nodSoundHere: AudioStreamPlayer3D, strSound: String, vc3At: Vecto
 	nodSoundHere.play()
 
 
-func _lay(vc3At: Vector3, bolFoam: bool) -> bool:
+func _lay(vc3At: Vector3, bolFoam: bool, objBoosts: Boosts) -> bool:
 	var nodField: SnareField = arrFields[0]
 	for nodOther: SnareField in arrFields: # One that is free, or else the oldest.
 		if (nodOther.is_idle() and not nodField.is_idle()) or (nodOther.is_idle() == nodField.is_idle() and nodOther.fltAge > nodField.fltAge):
 			nodField = nodOther
-	nodField.lay(vc3At, resMagic.fltSnareReach, resMagic.fltSnareLasts, resMagic.fltSnareBy * 0.01, HitBody.Party.TEAM, bolFoam)
+	nodField.lay(vc3At, resMagic.fltSnareReach, resMagic.fltSnareLasts * objBoosts.more(&"spell_lasts"), _holds(resMagic.fltSnareBy, objBoosts), HitBody.Party.TEAM, bolFoam)
 	_sound_at(nodPutSound, "foam" if bolFoam else "snare", vc3At)
 	nodSquad.nodFight.noise(nodRifle.nodBody, vc3At, resMagic.fltSnareHeard)
 	return true
@@ -581,13 +657,18 @@ func _let_disease_out(nodGrenades: Grenades, nodCloud: GasCloud, vc3At: Vector3)
 	return true
 
 
+## The share of their speed it takes, never all of it. fltBy: per cent.
+static func _holds(fltBy: float, objBoosts: Boosts) -> float:
+	return minf(fltBy * 0.01 * objBoosts.more(&"spells"), maxf(0.95, fltBy * 0.01))
+
+
 ## At once, and it stays on them wherever they go.
-func _slow_round(vc3At: Vector3) -> void:
+func _slow_round(vc3At: Vector3, objBoosts: Boosts) -> void:
 	nodRing.send(vc3At, resMagic.fltSlowReach, ARR_COLOURS[Kind.SLOW])
 	_sound_at(nodPutSound, "slow", vc3At)
 	for nodBody: HitBody in nodSquad.nodFight.foes_of(HitBody.Party.TEAM):
 		if _is_round(nodBody, vc3At, resMagic.fltSlowReach) and nodSquad.nodFight.is_clear(vc3At + Vector3.UP * 1.3, nodBody.chest()):
-			nodBody.objHinders.put(Hindrance.Kind.SLOW, resMagic.fltSlowBy * 0.01, resMagic.fltSlowLasts)
+			nodBody.objHinders.put(Hindrance.Kind.SLOW, _holds(resMagic.fltSlowBy, objBoosts), resMagic.fltSlowLasts * objBoosts.more(&"spell_lasts"))
 
 
 ## On the same floor, and that near.
@@ -606,12 +687,12 @@ func _mind_jammers(fltDelta: float) -> void:
 		arrJams[intSlot] = maxf(fltWas - fltDelta, 0.0) if not nodBy.bolDown else 0.0
 		if arrJams[intSlot] <= 0.0:
 			continue
-		if ceili(fltWas / FLT_JAM_RING) != ceili(arrJams[intSlot] / FLT_JAM_RING) or fltWas >= resMagic.fltJamLasts:
+		if ceili(fltWas / FLT_JAM_RING) != ceili(arrJams[intSlot] / FLT_JAM_RING) or fltWas >= resMagic.fltJamLasts * _boosts(intSlot).more(&"spell_lasts"):
 			arrJamRings[intSlot - 1].send(nodBy.global_position, resMagic.fltJamReach, ARR_COLOURS[Kind.JAMMER] * 0.6)
 			_sound_at(nodJamSound, "jammer", nodBy.global_position)
 		for nodBody: HitBody in nodSquad.nodFight.foes_of(HitBody.Party.TEAM):
 			if _is_round(nodBody, nodBy.global_position, resMagic.fltJamReach):
-				nodBody.objHinders.jam(resMagic.fltSlowBy * 0.01, 0.5)
+				nodBody.objHinders.jam(_holds(resMagic.fltSlowBy, _boosts(intSlot)), 0.5)
 
 
 # ---------------------------------------------------------------- blinking
@@ -693,11 +774,13 @@ func _mind_team(fltDelta: float) -> void:
 		if arrCasting[intI] < 0:
 			continue
 		arrCastIn[intI] -= fltDelta
-		if not _can_cast(intI):
+		if not _can_cast(intI) or (arrCasting[intI] == Kind.RAISE and not nodSquad.nodNecromancy.can_go_on(intI)):
 			arrCasting[intI] = -1
 		elif arrCastIn[intI] <= 0.0:
 			_let_go_by(intI, arrCasting[intI] as Kind)
 			arrCasting[intI] = -1
+		elif arrCasting[intI] == Kind.RAISE and nodSquad.arrMates[intI].can_sign() and not nodSquad.arrMates[intI].nodPerson.is_signing(): # The hand goes on.
+			nodSquad.arrMates[intI].nodPerson.signal_with(PersonAnimator.Sign.CAST, nodSquad.nodNecromancy.aimed_at(intI, Kind.RAISE))
 	fltThink -= fltDelta
 	if fltThink > 0.0 or not resMagic.bolTeamCasts or not nodSquad.bolOut or nodSquad.bolSeated or bolRush:
 		return
@@ -709,12 +792,19 @@ func _mind_team(fltDelta: float) -> void:
 
 func _can_cast(intI: int) -> bool:
 	var nodMate: TeamMate = nodSquad.arrMates[intI]
-	return is_caster(intI + 1) and nodMate.resClass.arrTricks.has("pulse") and intI != nodSquad.nodDream.intIn and not nodMate.nodBody.bolDown and not nodMate.bolLeftBehind and nodMate.nodHelps == null
+	return is_caster(intI + 1) and (nodMate.resClass.arrTricks.has("pulse") or nodSquad.nodNecromancy.is_one(intI)) and intI != nodSquad.nodDream.intIn and not nodMate.nodBody.bolDown and not nodMate.bolLeftBehind and nodMate.nodHelps == null
 
 
 ## A pulse if somebody near needs it, or else fire at whoever they fight, if that leaves enough for a pulse.
 func _consider(intI: int) -> void:
 	var nodMate: TeamMate = nodSquad.arrMates[intI]
+	if nodSquad.nodNecromancy.is_one(intI):
+		var intKind: int = nodSquad.nodNecromancy.consider(intI)
+		if intKind >= 0:
+			_begin_by(intI, intKind as Kind, nodSquad.nodNecromancy.aimed_at(intI, intKind as Kind))
+			if intKind == Kind.RAISE:
+				arrCastIn[intI] = nodSquad.nodNecromancy.rite_seconds(intI)
+		return
 	if arrMana[intI + 1] >= resMagic.fltPulseCost and _near(nodMate.global_position).any(func(nodBody: HitBody) -> bool: return nodBody.share() < resMagic.fltPulseUnder):
 		_begin_by(intI, Kind.PULSE, nodMate.nodBody.eye() - nodMate.global_basis.z * 5.0)
 		return
@@ -744,9 +834,12 @@ func _let_go_by(intI: int, enmKind: Kind) -> void:
 	var nodMate: TeamMate = nodSquad.arrMates[intI]
 	if enmKind == Kind.BOLT and not _has_target(nodMate): # Gone behind something meanwhile.
 		return
-	arrMana[intI + 1] -= resMagic.cost(enmKind)
+	arrMana[intI + 1] = maxf(arrMana[intI + 1] - resMagic.cost(enmKind), 0.0)
+	if enmKind in ARR_DEATH:
+		nodSquad.nodNecromancy.let_go(intI, enmKind)
+		return
 	if enmKind == Kind.PULSE:
-		_heal_round(nodMate.global_position)
+		_heal_round(nodMate.global_position, nodMate.nodBody.objBoosts)
 		return
 	var vc3Eye: Vector3 = nodMate.nodBody.eye()
 	var vc3To: Vector3 = nodMate.nodFoe.chest() + Vector3(randf_range(-0.25, 0.25), randf_range(-0.25, 0.25), randf_range(-0.25, 0.25))
@@ -764,7 +857,7 @@ func _process(fltDelta: float) -> void:
 		cbEyeOff.call(vc3FlownFrom * smoothstep(0.0, 1.0, fltFlight))
 	var nodArms: OwnArms = nodRifle.nodArms
 	nodArms.cast(intCasts, fltDelta)
-	var fltShine: float = sin(PI * clampf(fltCastFor / FLT_TAKES, 0.0, 1.0)) if intCasts >= 0 else 0.0
+	var fltShine: float = sin(PI * clampf(fltCastFor / (fltGoesOff + FLT_TAKES - FLT_GOES_OFF), 0.0, 1.0)) if intCasts >= 0 else 0.0
 	nodGlow.visible = fltShine > 0.02 and nodRifle.bolReady
 	nodGlow.position = nodArms.palm() + Vector3(0.0, 0.02, -0.05)
 	nodGlow.scale = Vector3.ONE * maxf(fltShine, 0.01)

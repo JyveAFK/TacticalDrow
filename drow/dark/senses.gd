@@ -84,12 +84,15 @@ func refresh() -> void:
 			_running()
 			for objThing: Thing in arrThings:
 				_take(dicWant, objThing.nodAt, matTech)
-	for nodWas: Variant in dicLit.keys(): # One that is gone is no GeometryInstance3D any more.
+	var dicStill: Dictionary[GeometryInstance3D, Material] = {} # Anew: one that is gone can't be taken out of a typed dictionary.
+	for nodWas: Variant in dicLit.keys():
 		if not is_instance_valid(nodWas):
-			dicLit.erase(nodWas)
-		elif not dicWant.has(nodWas):
+			continue
+		if dicWant.has(nodWas):
+			dicStill[nodWas as GeometryInstance3D] = dicLit[nodWas]
+		else:
 			(nodWas as GeometryInstance3D).material_overlay = null
-			dicLit.erase(nodWas)
+	dicLit = dicStill
 	for nodNew: GeometryInstance3D in dicWant:
 		if dicLit.get(nodNew) != dicWant[nodNew]:
 			nodNew.material_overlay = dicWant[nodNew]
@@ -112,6 +115,8 @@ func _alive(fltFar: float) -> Array[Fighter]:
 	var arrOut: Array[Fighter] = []
 	for nodBot: Fighter in nodMission.nodFight.arrBots:
 		var vc3Off: Vector3 = nodBot.nodBody.chest() - _eye()
+		if nodBot is Pet and not (nodBot as Pet).bolAlive:
+			continue
 		if nodBot.nodBody.bolAbsent or nodBot.nodBody.bolDown and nodBot is CorpGuard or vc3Off.length() > fltFar or absf(vc3Off.y) > FLT_FLOOR:
 			continue
 		arrOut.append(nodBot)
@@ -137,7 +142,7 @@ func _running() -> void:
 	var nodSwitch: UseScreen = nodMission.dicSwitches.get(intLevel)
 	if nodSwitch != null and nodSwitch.enmLook == UseScreen.Look.READY:
 		_add(nodSwitch, "Camera switch")
-	if intLevel == nodMission.nodTower.objPlan.last() and nodMission.nodVault.enmLook == UseScreen.Look.READY:
+	if intLevel == nodMission.nodTower.objPlan.last() and nodMission.nodVault != null and nodMission.nodVault.enmLook == UseScreen.Look.READY:
 		_add(nodMission.nodVault, nodMission.resSettings.goal_name())
 	if nodTower.nodLights.dicBoxes.has(intLevel):
 		_add(nodTower.nodLights.dicBoxes[intLevel].nodAll, "Lights")

@@ -44,6 +44,8 @@ func _check_all() -> void:
 		if arrRows.size() != TowerRooms.INT_DEEP or arrRows.any(func(strRow: String) -> bool: return strRow.length() != 5):
 			_wrong("A lobby isn't 5 by 10")
 	_check_looks()
+	Growth.strPath = "user://drow_growth_tool.cfg" # Nobody has anything yet.
+	Growth.start_afresh()
 	print("%d rooms looked at" % TowerRooms.all().size())
 	var intFirst: int = 1
 	var intSeeds: int = INT_SEEDS
@@ -69,10 +71,12 @@ func _check_all() -> void:
 			continue
 		await _check_building(WidePlan.build(intSeed, INT_FLOORS, true), "Building %d" % intSeed)
 		await _check_building(DungeonPlan.raid(intSeed, INT_RAID_TOP, INT_RAID_FLOORS, true), "Raid %d" % intSeed)
+		await _check_building(_with_boss(intSeed), "Boss %d" % intSeed)
 		await _check_campaign(intSeed)
 		_check_shut(TowerPlan.make(intSeed, INT_FLOORS, true), "Tower %d" % intSeed)
 		_check_shut(WidePlan.build(intSeed, INT_FLOORS, true), "Building %d" % intSeed)
 		_check_shut(DungeonPlan.raid(intSeed, INT_RAID_TOP, INT_RAID_FLOORS, true), "Raid %d" % intSeed)
+		_check_shut(_with_boss(intSeed), "Boss %d" % intSeed)
 	print("%d fans" % intFans)
 	print("%d raids: %d wide floors, %d with a locked door, %d with a barred one, %d with something to find" % [intSeeds, intFloorsSeen, intGates, intBars, intFinds])
 	print("%d buildings and as many raids: a floor is %.0f to %.0f m to cross, at most %d parts, map made in at most %d ms" % [intSeeds, fltShortest, fltLongest, intMostParts, intMostTime])
@@ -104,7 +108,26 @@ func _check_campaign(intSeed: int) -> void:
 		arrPlans.append(arrBoth[0])
 		if intJob < Campaign.shared().arrJobs.size() - 1: # The last is as any raid.
 			await _check_building(arrBoth[0], strWho)
+			continue
+		resJob.resBoss = load("res://drow/boss/boss_settings.tres") as BossSettings # With a boss at the end.
+		var objHall: DungeonPlan = Campaign.plan(resJob)
+		var objLowest: TowerPlan.Level = objHall.arrLevels.pop_back() # Which is the hall.
+		arrPlans[-1].arrLevels.pop_back()
+		var bolSame: bool = _marks(objHall, arrEnds, false) == _marks(arrPlans[-1], arrEnds, false)
+		objHall.arrLevels.append(objLowest)
+		if objHall.arrSockets.size() != 4 or not bolSame:
+			_wrong("%s: with a boss's hall it is another building" % strWho)
+		await _check_building(objHall, strWho + " with a boss")
 	Campaign.resHeld = resWas
+	if intSeed % 2 == 1: # The side missions are raids too, only smaller: one of them for every other number.
+		var arrSides: Array[SideMission] = GrowthBook.shared().arrSides
+		@warning_ignore("integer_division") # One after the other.
+		var resOne: SideMission = arrSides[intSeed / 2 % arrSides.size()]
+		var resSide: TowerMissionSettings = resOne.resSettings.duplicate() as TowerMissionSettings
+		resSide.resSide = resOne
+		resSide.intSeed = intSeed
+		TowerMissionSettings.enmAsked = TowerMissionSettings.Way.QUIET
+		await _check_building(Growth.plan(resSide), "Side mission %d" % intSeed)
 
 
 ## Where everything is, to compare two buildings; without the doors of some floors, and without what lies about, which may differ, if not bolAll.
@@ -302,6 +325,12 @@ func _check_building(objPlan: WidePlan, strWhich: String) -> void:
 	for ridMade: RID in arrMade:
 		NavigationServer3D.free_rid(ridMade)
 	NavigationServer3D.free_rid(ridMap)
+
+
+## The Chairman's building, as drow/mission/boss.tres has it.
+static func _with_boss(intSeed: int) -> DungeonPlan:
+	var resBuilding: TowerMissionSettings = load(TowerMissionSettings.STR_BOSS) as TowerMissionSettings
+	return DungeonPlan.raid(intSeed, resBuilding.intTopFloors, resBuilding.intFloors, false, resBuilding.resBoss)
 
 
 ## Nobody gets out of the building, by any window, staircase or gap as wide as a person: from every floor and stair, all the air there is to get through, half a metre

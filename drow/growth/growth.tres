@@ -1,0 +1,325 @@
+[gd_resource type="Resource" script_class="GrowthBook" format=3]
+
+[ext_resource type="Script" path="res://drow/growth/growth_book.gd" id="1_book"]
+[ext_resource type="Script" path="res://drow/growth/gear_piece.gd" id="2_gear"]
+[ext_resource type="Script" path="res://drow/growth/side_mission.gd" id="3_side"]
+[ext_resource type="Resource" path="res://drow/growth/side.tres" id="4_settings"]
+[ext_resource type="Resource" path="res://drow/lore/clans/corvane.tres" id="clan_corvane"]
+[ext_resource type="Resource" path="res://drow/lore/clans/nhalzeryn.tres" id="clan_nhalzeryn"]
+[ext_resource type="Resource" path="res://drow/lore/clans/nullhaven.tres" id="clan_nullhaven"]
+[ext_resource type="Resource" path="res://drow/lore/clans/ulvireth.tres" id="clan_ulvireth"]
+[ext_resource type="Resource" path="res://drow/lore/clans/xyrathil.tres" id="clan_xyrathil"]
+
+[sub_resource type="Resource" id="light_vest"]
+script = ExtResource("2_gear")
+strKey = "light_vest"
+strName = "Light vest"
+strHint = "Woven so tight that it turns a knife."
+dicGives = Dictionary[StringName, float]({
+&"health": 0.08
+})
+
+[sub_resource type="Resource" id="plates"]
+script = ExtResource("2_gear")
+strKey = "plates"
+strName = "Ceramic plates"
+strHint = "Taken off somebody who won't miss them."
+dicGives = Dictionary[StringName, float]({
+&"hardy": 0.06
+})
+
+[sub_resource type="Resource" id="gloves"]
+script = ExtResource("2_gear")
+strKey = "gloves"
+strName = "Loader's gloves"
+strHint = "The magazine finds its own way in."
+dicGives = Dictionary[StringName, float]({
+&"hands": 0.08
+})
+
+[sub_resource type="Resource" id="grip"]
+script = ExtResource("2_gear")
+strKey = "grip"
+strName = "Weighted grip"
+strHint = "Sits in the hand as if it had grown there."
+dicGives = Dictionary[StringName, float]({
+&"steady": 0.08
+})
+
+[sub_resource type="Resource" id="soles"]
+script = ExtResource("2_gear")
+strKey = "soles"
+strName = "Soft soles"
+strHint = "Nobody hears you come."
+dicGives = Dictionary[StringName, float]({
+&"hides": 0.1
+})
+
+[sub_resource type="Resource" id="rounds"]
+script = ExtResource("2_gear")
+strKey = "rounds"
+strName = "Dense rounds"
+strHint = "Heavier than they look."
+dicGives = Dictionary[StringName, float]({
+&"damage": 0.05
+})
+
+[sub_resource type="Resource" id="kit"]
+script = ExtResource("2_gear")
+strKey = "kit"
+strName = "Field kit"
+strHint = "Everything where you need it."
+dicGives = Dictionary[StringName, float]({
+&"helps": 0.15
+})
+
+[sub_resource type="Resource" id="stone"]
+script = ExtResource("2_gear")
+strKey = "stone"
+strName = "Mana stone"
+strHint = "Warm when it is full."
+dicGives = Dictionary[StringName, float]({
+&"mana": 0.12
+})
+
+[sub_resource type="Resource" id="ring"]
+script = ExtResource("2_gear")
+strKey = "ring"
+strName = "Focus ring"
+strHint = "Keeps the mind from wandering."
+dicGives = Dictionary[StringName, float]({
+&"refill": 0.12
+})
+
+[sub_resource type="Resource" id="shard"]
+script = ExtResource("2_gear")
+strKey = "shard"
+strName = "Wand shard"
+strHint = "What is left of somebody's life's work."
+dicGives = Dictionary[StringName, float]({
+&"spells": 0.06
+})
+
+[sub_resource type="Resource" id="capacitor"]
+script = ExtResource("2_gear")
+strKey = "capacitor"
+strName = "Spare capacitor"
+strHint = "For a skill that has to come back. Your own body has none."
+dicGives = Dictionary[StringName, float]({
+&"cools": 0.1
+})
+
+[sub_resource type="Resource" id="bandolier"]
+script = ExtResource("2_gear")
+strKey = "bandolier"
+strName = "Bandolier"
+strHint = "Room for a few more."
+dicGives = Dictionary[StringName, float]({
+&"grenades": 1.0
+})
+
+[sub_resource type="Resource" id="mask"]
+script = ExtResource("2_gear")
+strKey = "mask"
+strName = "Filter mask"
+strHint = "Every breath counts double. Only while you are the one in there."
+dicGives = Dictionary[StringName, float]({
+&"stamina": 0.2
+})
+
+[sub_resource type="Resource" id="side_barrel"]
+script = ExtResource("3_side")
+strKey = "barrel"
+strFor = "heavy"
+strHalf = "Half a barrel design"
+dicHalf = Dictionary[StringName, float]({
+&"steady": 0.02
+})
+strLead = "Half a drawing of a gun barrel that takes ten times the heat. The stamp is Corvane Dynamics'. The other half is in the vault of their drawing office."
+strWhole = "Corvane barrel"
+dicWhole = Dictionary[StringName, float]({
+&"damage": 0.08,
+&"steady": 0.04
+})
+strTitle = "the drawing office"
+strWords = "Corvane Dynamics keep their best designs on paper, where nobody can copy them from afar. Fetch the other half of the barrel."
+strDone = "The barrel is whole. The heavy has already started filing."
+resClan = ExtResource("clan_corvane")
+intLevel = 11
+resSettings = ExtResource("4_settings")
+dicSettings = Dictionary[StringName, Variant]({
+&"fltVeterans": 0.15,
+&"strGoal": "drawings",
+&"strTake": "take the drawings",
+&"strHave": "You have the drawings"
+})
+
+[sub_resource type="Resource" id="side_cloak"]
+script = ExtResource("3_side")
+strKey = "cloak"
+strFor = "scout"
+strHalf = "A strip of strange cloth"
+dicHalf = Dictionary[StringName, float]({
+&"hides": 0.03
+})
+strLead = "A strip of cloth that the light slides off. A tag in it has a number, and the number is a door in a Nullhaven building."
+strWhole = "Nullhaven cloak"
+dicWhole = Dictionary[StringName, float]({
+&"hides": 0.12,
+&"lasts": 0.05
+})
+strTitle = "the cloth room"
+strWords = "Somewhere in there is the cloak that this strip was torn from. Nullhaven have never told anybody that they make it."
+strDone = "The scout has put it on. At least we think so."
+resClan = ExtResource("clan_nullhaven")
+intLevel = 11
+resSettings = ExtResource("4_settings")
+dicSettings = Dictionary[StringName, Variant]({
+&"fltArmoured": 0.2,
+&"strGoal": "cloak",
+&"strTake": "take the cloak",
+&"strHave": "You have the cloak"
+})
+
+[sub_resource type="Resource" id="side_hymn"]
+script = ExtResource("3_side")
+strKey = "hymn"
+strFor = "healer"
+strHalf = "Half a hymn"
+dicHalf = Dictionary[StringName, float]({
+&"much": 0.03
+})
+strLead = "Four lines of a healing hymn in an old hand. It breaks off in the middle of a word. Ulvireth's house collects such things, and sings none of them."
+strWhole = "The whole hymn"
+dicWhole = Dictionary[StringName, float]({
+&"much": 0.12,
+&"helps": 0.1
+})
+strTitle = "the song archive"
+strWords = "Ulvireth own the rest of the hymn, in a case in their vault. They don't know what it does. Our healer does."
+strDone = "The healer hummed it all the way home. Nobody's bruises hurt any more."
+resClan = ExtResource("clan_ulvireth")
+intLevel = 11
+resSettings = ExtResource("4_settings")
+dicSettings = Dictionary[StringName, Variant]({
+&"fltZealots": 0.15,
+&"strGoal": "hymn",
+&"strTake": "take the hymn",
+&"strHave": "You have the hymn"
+})
+
+[sub_resource type="Resource" id="side_crystal"]
+script = ExtResource("3_side")
+strKey = "crystal"
+strFor = "suppressor"
+strHalf = "A cracked crystal"
+dicHalf = Dictionary[StringName, float]({
+&"reach": 0.03
+})
+strLead = "A crystal with a crack through it that still hums, and makes every screen near it flicker. It was cut by Xyrathil Ascendant. They cut them in pairs."
+strWhole = "Xyrathil crystal"
+dicWhole = Dictionary[StringName, float]({
+&"reach": 0.1,
+&"spell_lasts": 0.1
+})
+strTitle = "the cutting room"
+strWords = "The crystal's twin is in there, whole. In a brain jammer it would sing for longer and be heard from further off."
+strDone = "The two crystals hum the same note now."
+resClan = ExtResource("clan_xyrathil")
+intLevel = 12
+resSettings = ExtResource("4_settings")
+dicSettings = Dictionary[StringName, Variant]({
+&"fltVeterans": 0.1,
+&"fltArmoured": 0.15,
+&"strGoal": "crystal",
+&"strTake": "take the crystal",
+&"strHave": "You have the crystal"
+})
+
+[sub_resource type="Resource" id="side_thorn"]
+script = ExtResource("3_side")
+strKey = "thorn"
+strFor = "magic_suppressor"
+strHalf = "A dry thorn"
+dicHalf = Dictionary[StringName, float]({
+&"spells": 0.02
+})
+strLead = "A black thorn, long as a finger, dead for a hundred years. It turns in the hand towards the house of Nhalzeryn, where the rest of the branch still grows."
+strWhole = "The living thorn"
+dicWhole = Dictionary[StringName, float]({
+&"spells": 0.08,
+&"spell_lasts": 0.08
+})
+strTitle = "the glass garden"
+strWords = "They keep the branch in the vault, in the dark, and feed it. One cutting is enough."
+strDone = "It has put out a leaf already. Don't touch the leaf."
+resClan = ExtResource("clan_nhalzeryn")
+intLevel = 12
+resSettings = ExtResource("4_settings")
+dicSettings = Dictionary[StringName, Variant]({
+&"fltZealots": 0.2,
+&"strGoal": "branch",
+&"strTake": "cut a thorn",
+&"strHave": "You have the thorn"
+})
+
+[sub_resource type="Resource" id="side_dream_book"]
+script = ExtResource("3_side")
+strKey = "dream_book"
+strFor = "you"
+strHalf = "A page out of a dream book"
+dicHalf = Dictionary[StringName, float]({
+&"mana": 0.03
+})
+strLead = "One page, and on it you: asleep, and walking about. The book it comes from belongs to a house of Nhalzeryn's."
+strWhole = "The dream book"
+dicWhole = Dictionary[StringName, float]({
+&"mana": 0.1,
+&"refill": 0.1
+})
+strTitle = "the sleeping house"
+strWords = "Whoever wrote that book knew how you do what you do. It is in their vault."
+strDone = "You read it in one night, without opening it."
+resClan = ExtResource("clan_nhalzeryn")
+intLevel = 11
+resSettings = ExtResource("4_settings")
+dicSettings = Dictionary[StringName, Variant]({
+&"fltVeterans": 0.15,
+&"strGoal": "book",
+&"strTake": "take the book",
+&"strHave": "You have the book"
+})
+
+[sub_resource type="Resource" id="side_ritual"]
+script = ExtResource("3_side")
+strKey = "ritual"
+strFor = "necromancer"
+strHalf = "Half a ritual"
+dicHalf = Dictionary[StringName, float]({
+&"pet_keep": 0.03
+})
+strLead = "Two pages on how to ask the dead to stay a little longer. Politely, it says. In the margin: and ring the bell. The seal is Nhalzeryn's, whose great-grandfathers still come down to supper."
+strWhole = "The ritual and its bell"
+dicWhole = Dictionary[StringName, float]({
+&"pet_keep": 0.1,
+&"rite": 0.12,
+&"lasts": 0.05
+})
+strTitle = "the supper bell"
+strWords = "Nhalzeryn ring a small bell when they want their dead at the table. With it the ritual would be quicker, and hold for longer. It is in their vault, wrapped in cloth, so that nobody rings it by mistake."
+strDone = "The necromancer has tried the bell. Once. Something in the cellar knocked back."
+resClan = ExtResource("clan_nhalzeryn")
+intLevel = 12
+resSettings = ExtResource("4_settings")
+dicSettings = Dictionary[StringName, Variant]({
+&"fltVeterans": 0.1,
+&"fltZealots": 0.15,
+&"strGoal": "bell",
+&"strTake": "take the bell",
+&"strHave": "You have the bell"
+})
+
+[resource]
+script = ExtResource("1_book")
+arrGear = Array[ExtResource("2_gear")]([SubResource("light_vest"), SubResource("plates"), SubResource("gloves"), SubResource("grip"), SubResource("soles"), SubResource("rounds"), SubResource("kit"), SubResource("stone"), SubResource("ring"), SubResource("shard"), SubResource("capacitor"), SubResource("bandolier"), SubResource("mask")])
+arrSides = Array[ExtResource("3_side")]([SubResource("side_barrel"), SubResource("side_cloak"), SubResource("side_hymn"), SubResource("side_crystal"), SubResource("side_thorn"), SubResource("side_dream_book"), SubResource("side_ritual")])

@@ -14,6 +14,10 @@ extends Resource
 ## What stands there (one of TowerPlan.ARR_GOALS), and what rooms the floor has.
 @export var enmWhat: TowerPlan.DisplayKind = TowerPlan.DisplayKind.DATA
 @export var enmRooms: TowerRooms.Kind = TowerRooms.Kind.STORES
+## How strong a team it is meant for, set by hand: each of you 10 with nothing gained, 1 more for a skill point (Growth.team_power()). Guards follow a team that is stronger or weaker part of the way.
+@export_range(1, 60) var intLevel: int = 10
+## Once it is done you can learn a spell (GrowthBook.arrSpells).
+@export var bolTeaches: bool = false
 ## Anything in TowerMissionSettings that is different in this job, by its name there: fltVeterans, strTake, resBoss...
 @export var dicSettings: Dictionary[StringName, Variant] = {}
 ## And what is different in every job after it, because you have done this one.

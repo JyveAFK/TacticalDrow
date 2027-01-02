@@ -216,7 +216,7 @@ func _fall(objPiece: Piece, fltDelta: float) -> void:
 	if vc3At.y < objPiece.fltFloor + 0.14: # Flat on the floor, hollow side down.
 		objPiece.bolLies = true
 		vc3At.y = objPiece.fltFloor + 0.1
-		var vc3Out: Vector3 = Vector3(0.0, 0.0, signf(vc3Local.z))
+		var vc3Out: Vector3 = Vector3(0.0, 0.0, 1.0 if vc3Local.z >= 0.0 else -1.0)
 		basNow = Basis(Quaternion((basNow * vc3Out).normalized(), Vector3.UP)) * basNow
 	nodMesh.global_transform = Transform3D(basNow, vc3At - basNow * vc3Local)
 
@@ -267,7 +267,7 @@ func shoot(vc3From: Vector3, vc3Way: Vector3, vc3Muzzle: Vector3, resRifle: Rifl
 	objHit.vc3At = vc3End
 	objHit.vc3Normal = dicHit["normal"]
 	objHit.vc3Way = vc3Way
-	objHit.fltDamage = resRifle.damage_at(vc3From.distance_to(vc3End))
+	objHit.fltDamage = resRifle.damage_at(vc3From.distance_to(vc3End)) * (nodBy.objBoosts.more(&"damage") if nodBy != null else 1.0)
 	objHit.fltHeadTimes = resRifle.fltHeadTimes
 	objHit.fltStuns = resRifle.fltStuns
 	objHit.fltBreaks = resRifle.fltBreaks
@@ -311,7 +311,7 @@ func _jump_on(objFirst: ShotHit, resRifle: RifleSettings, intMask: int) -> void:
 		objHit.vc3At = nodNext.chest()
 		objHit.vc3Way = vc3From.direction_to(objHit.vc3At)
 		objHit.vc3Normal = -objHit.vc3Way
-		objHit.fltDamage = resRifle.fltDamage * FLT_JUMP_SHARE
+		objHit.fltDamage = resRifle.fltDamage * FLT_JUMP_SHARE * (objFirst.nodBy.objBoosts.more(&"damage") if objFirst.nodBy != null else 1.0)
 		objHit.fltStuns = resRifle.fltStuns * FLT_JUMP_SHARE
 		objHit.nodBy = objFirst.nodBy
 		objHit.objStruck = nodNext

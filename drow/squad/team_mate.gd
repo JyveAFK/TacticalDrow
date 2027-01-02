@@ -56,10 +56,16 @@ func take_class(resNewClass: TeamClass) -> void:
 	nodBody.fltMost += resNewClass.resFighter.fltHealth - resClass.resFighter.fltHealth # What armour they found stays.
 	nodBody.fltHealth = nodBody.fltMost * fltShare
 	resClass = resNewClass
+	wear_boosts()
 	_load_guns()
 	outfit(false)
 	if nodPerson != null:
 		PersonModel.change_class(nodPerson, name, resClass.strBody)
+
+
+## What they have gained in this class counts.
+func wear_boosts() -> void:
+	nodBody.wear_boosts(Growth.boosts_of(nodSquad.arrMates.find(self) + 1), resClass.resFighter.fltHealth)
 
 
 ## It fights as its class does, or as your body (bolNowYours): with that gun in its hands, loaded.

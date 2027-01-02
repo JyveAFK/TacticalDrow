@@ -290,6 +290,7 @@ func animate(fltDelta: float) -> void:
 	_ease(fltDelta, trnNow)
 	var arrHomes: Array[Transform3D] = _homes()
 	var trnMoved: Transform3D = trnNow.affine_inverse() * _trnLast
+	trnMoved.origin /= scale.x # Somebody bigger takes bigger steps.
 	if _bolFresh or trnMoved.origin.length() > 1.0 + _vc3Way.length() * fltDelta:
 		_bolFresh = false
 		trnMoved = Transform3D.IDENTITY
