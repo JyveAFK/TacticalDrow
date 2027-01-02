@@ -49,6 +49,16 @@ func set_up(enmGas: GasType, fltSight: float, nodNewSun: DirectionalLight3D) -> 
 	intMaxSteps = 72
 
 
+func _build_mesh() -> void:
+	super()
+	_resMaterial.render_priority = Material.RENDER_PRIORITY_MAX - 1 # What a sense shows is drawn over it (Senses).
+
+
+## Heat goggles see through it: not drawn, but it is there as before (NightSight).
+func see_through(bolThrough: bool) -> void:
+	_nodMesh.layers = 0 if bolThrough else 1
+
+
 func _exit_tree() -> void:
 	_intScanId += 1
 	_wait_for_finding()

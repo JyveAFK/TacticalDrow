@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DarkSettings" format=3]
+
+[ext_resource type="Script" path="res://drow/dark/dark_settings.gd" id="1_set"]
+
+[resource]
+script = ExtResource("1_set")
+fltSees = 4.5
+fltSeesLow = 2.5
+fltFlash = 0.9
+fltNight = 1.0
+fltGloom = 0.35
+fltMendsAfter = 6.0
+fltMends = 5.0
+fltGoggles = 0.2

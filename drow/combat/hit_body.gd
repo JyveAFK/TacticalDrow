@@ -30,6 +30,8 @@ var fltFeels: float = 1.0
 var fltHides: float = 1.0
 var fltHelps: float = 1.0
 var bolUnseen: bool = false
+## Their own shot lights them up for this much longer, seconds: in the dark guards see them then (TowerLights).
+var fltFlash: float = 0.0
 ## Shots at them go this much wider, degrees (in the gunship).
 var fltHarder: float = 0.0
 ## They keep at least this much (in the gunship).
@@ -146,5 +148,6 @@ func _set_layer() -> void:
 
 func _physics_process(fltDelta: float) -> void:
 	fltSinceHurt += fltDelta
+	fltFlash = maxf(fltFlash - fltDelta, 0.0)
 	if not bolDown and fltRestores > 0.0 and fltSinceHurt > fltRestAfter:
 		fltHealth = minf(fltHealth + fltRestores * fltDelta, fltMost)

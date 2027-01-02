@@ -40,6 +40,8 @@ var nodRide: GunshipRide
 var nodQuiet: QuietWay
 ## The raid's map, key cards and finds, or null: another building.
 var nodExplore: RaidExplore
+## What the guards do in the dark, and the goggles.
+var nodBlackout: Blackout
 var enmStage: Stage = Stage.WAITING
 ## The guards by floor. Freed ones are taken out.
 var dicGuards: Dictionary[int, Array] = {}
@@ -102,6 +104,9 @@ func setup(resNewSettings: TowerMissionSettings, nodNewTower: Tower, nodNewPlaye
 		nodFight.nodGrenades.cbWash = nodRide.wash_at
 	nodAlarm = _sound("res://drow/sound/alarm.wav", -14.0)
 	nodDone = _sound("res://drow/sound/done.wav", -4.0)
+	nodBlackout = Blackout.new()
+	add_child(nodBlackout)
+	nodBlackout.setup(self)
 	if nodTower.objPlan.bolQuiet:
 		nodQuiet = QuietWay.new()
 		add_child(nodQuiet)
@@ -241,6 +246,8 @@ func _put(intLevel: int, intMany: int, vc3From: Vector3, fltLeast: float, fltMos
 			dicGuards[intLevel] = []
 		dicGuards[intLevel].append(nodGuard)
 		arrOut.append(nodGuard)
+	if intLevel > 0:
+		nodBlackout.outfit(arrOut)
 	return arrOut
 
 

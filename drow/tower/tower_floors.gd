@@ -166,7 +166,9 @@ func _go_on(intLevel: int, intMany: int) -> bool:
 			objStorey.nodAll = Node3D.new()
 			objStorey.nodAll.name = "Floor%d" % intLevel
 			add_child(objStorey.nodAll)
-			objStorey.nodAll.add_child(Tower._show_mesh(objPlan.arrLevels[intLevel], objStorey.mshAll, Tower.ARR_RENDER_LAYERS[intLevel % 2]))
+			var nodMesh: MeshInstance3D = Tower._show_mesh(objPlan.arrLevels[intLevel], objStorey.mshAll, Tower.ARR_RENDER_LAYERS[intLevel % 2])
+			objStorey.nodAll.add_child(nodMesh)
+			nodTower.nodLights.take_floor(intLevel, nodMesh)
 			nodTower._hang_lamps(intLevel, objStorey.nodAll)
 		Step.PLACING:
 			_place(objStorey, objPlan.arrLevels[intLevel].arrParts, intMany)

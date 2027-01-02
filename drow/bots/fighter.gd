@@ -419,12 +419,12 @@ func _look(fltSince: float) -> void:
 	for nodWho: HitBody in nodFight.foes_of(nodBody.enmSide):
 		var vc3Off: Vector3 = nodWho.chest() - vc3Eye
 		var fltFar: float = vc3Off.length()
-		if fltFar > resFighter.fltSees:
+		if fltFar > sees_as_far(nodWho, resFighter.fltSees):
 			continue
 		if is_fooled_by(nodWho) or vc3Ahead.angle_to(Vector3(vc3Off.x, 0.0, vc3Off.z)) > fltAside:
 			continue
 		var fltScore: float = fltFar - (5.0 if nodWho == nodFoe else 0.0)
-		if fltScore < fltBest and nodFight.can_see(vc3Eye, nodWho):
+		if fltScore < fltBest and nodFight.can_see(vc3Eye, nodWho, sees_heat()):
 			fltBest = fltScore
 			nodBest = nodWho
 	if nodBest == null:
@@ -446,6 +446,16 @@ func _look(fltSince: float) -> void:
 	bolSees = true
 	_found(nodBest)
 	nodFight.report(nodBody.enmSide, nodBest, nodBest.global_position)
+
+
+## How far off it sees them as they are lit now, metres; fltUsual: where it is light. Elves see in the dark.
+func sees_as_far(_nodWho: HitBody, fltUsual: float) -> float:
+	return fltUsual
+
+
+## Smoke and gas are nothing to it.
+func sees_heat() -> bool:
+	return false
 
 
 ## In a fight: steps close by that it doesn't see give them away.

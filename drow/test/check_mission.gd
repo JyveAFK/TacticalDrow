@@ -7,6 +7,7 @@ extends Node
 ## weapons tries the guns and grenades alone (check_weapons.gd); fans the big fans of the wide building (check_fans.gd); pace how you move (check_pace.gd).
 ## classes tries the team's classes, their guns and what each of them can do (check_classes.gd).
 ## magic tries the spells alone: yours and the healer's (check_spells.gd).
+## dark tries the dark, night sight, the goggles and the senses (check_dark.gd).
 ## guards tries how gung-ho each kind of guard is (check_guards.gd).
 ## music tries the sound of the music alone, in real time, so without --fixed-fps (check_music.gd).
 ## wide plays the wide building instead (WidePlan): storming it and then the quiet way in, with its lift, long stairs, sliding doors and cameras (check_wide.gd).
@@ -15,7 +16,7 @@ extends Node
 ## raid plays the raid (DungeonPlan): with its floors coming and going, key cards, finds and map (check_raid.gd, check_finds.gd).
 ##
 ## The parts: the city is made gently once you play; the door gun's zoom and heat; the gunship turns softly all the way; the gunship lands; roof, every floor, the data, the lift, the gunship home; another go, with the floating origin
-## moved in the air; the team's orders, from their dial, and the setup screen; whoever is down stays where they fell when you run over them; dreamwalking: into each mate and home, pushed out, whoever you are in going down, your own body going down; everybody down is lost; starting over in the air; nobody is put in the lift shaft; the quiet way in; the guns and grenades; the team's classes; magic; how you move; how gung-ho the guards are; the music of each moment; nothing of the streets is made high up (check_streets.gd). Any error Godot reports on the way counts too.
+## moved in the air; the team's orders, from their dial, and the setup screen; whoever is down stays where they fell when you run over them; dreamwalking: into each mate and home, pushed out, whoever you are in going down, your own body going down; everybody down is lost; starting over in the air; nobody is put in the lift shaft; the quiet way in; the guns and grenades; the team's classes; magic; the dark and seeing in it; how you move; how gung-ho the guards are; the music of each moment; nothing of the streets is made high up (check_streets.gd). Any error Godot reports on the way counts too.
 ## You can't go down here, so a run says nothing about how hard the mission is; it does print what you would have lost. Street and air traffic,
 ## trains, rain and the city's sound stand still, to be quicker.
 
@@ -55,7 +56,7 @@ class Ears:
 		var strHeard: String = "%s (%s:%d)" % [strWhy if strWhy != "" else strCode, strFile, intLine]
 		mtxHeard.lock()
 		dicHeard[strHeard] = int(dicHeard.get(strHeard, 0)) + 1
-		bolBroken = bolBroken or strFile.ends_with("check_mission.gd") or strFile.ends_with("check_quiet.gd") or strFile.ends_with("check_wide.gd") or strFile.ends_with("check_raid.gd") or strFile.ends_with("check_lift.gd") or strFile.ends_with("check_weapons.gd") or strFile.ends_with("check_fans.gd") or strFile.ends_with("check_pace.gd") or strFile.ends_with("check_music.gd") or strFile.ends_with("check_streets.gd") or strFile.ends_with("check_guards.gd") or strFile.ends_with("check_classes.gd") or strFile.ends_with("check_spells.gd") or strFile.ends_with("check_finds.gd")
+		bolBroken = bolBroken or strFile.ends_with("check_mission.gd") or strFile.ends_with("check_quiet.gd") or strFile.ends_with("check_wide.gd") or strFile.ends_with("check_raid.gd") or strFile.ends_with("check_lift.gd") or strFile.ends_with("check_weapons.gd") or strFile.ends_with("check_fans.gd") or strFile.ends_with("check_pace.gd") or strFile.ends_with("check_music.gd") or strFile.ends_with("check_streets.gd") or strFile.ends_with("check_guards.gd") or strFile.ends_with("check_classes.gd") or strFile.ends_with("check_spells.gd") or strFile.ends_with("check_finds.gd") or strFile.ends_with("check_dark.gd")
 		mtxHeard.unlock()
 
 
@@ -69,6 +70,7 @@ var bolQuietOnly: bool = false
 var bolWeaponsOnly: bool = false
 var bolClassesOnly: bool = false
 var bolMagicOnly: bool = false
+var bolDarkOnly: bool = false
 var bolFansOnly: bool = false
 var bolPaceOnly: bool = false
 var bolGuardsOnly: bool = false
@@ -120,6 +122,9 @@ func _ready() -> void:
 	DirAccess.remove_absolute(MagicSettings.strPath)
 	Journal.strPath = "user://drow_journal_check.cfg"
 	DirAccess.remove_absolute(Journal.strPath)
+	DarkSettings.strPath = "user://drow_sight_check.cfg"
+	DarkSettings.resShared = null
+	DirAccess.remove_absolute(DarkSettings.strPath)
 	DirAccess.remove_absolute(PaceSettings.strPath)
 	for strArg: String in OS.get_cmdline_user_args():
 		if strArg.begins_with("seed="):
@@ -136,6 +141,8 @@ func _ready() -> void:
 			bolClassesOnly = true
 		elif strArg == "magic":
 			bolMagicOnly = true
+		elif strArg == "dark":
+			bolDarkOnly = true
 		elif strArg == "fans":
 			bolFansOnly = true
 			bolWide = true
@@ -285,6 +292,10 @@ func _run() -> void:
 		await CheckSpells.new(self, nodWorld).run()
 		_finish()
 		return
+	if bolDarkOnly:
+		await CheckDark.new(self, nodWorld).run()
+		_finish()
+		return
 	if bolFansOnly:
 		await CheckFans.new(self, nodWorld).run()
 		_finish()
@@ -315,7 +326,9 @@ func _run() -> void:
 		await CheckWeapons.new(self, nodWorld).run()
 		await CheckClasses.new(self, nodWorld).run()
 		await CheckSpells.new(self, nodWorld).run()
+		await CheckDark.new(self, nodWorld).run()
 		await CheckPace.new(self, nodWorld).run()
+		seed(intSeed) # The guards' part goes by chance: the same spots whatever came before it.
 		await CheckGuards.new(self, nodWorld).run()
 	nodMusicCheck.judge(not bolQuick)
 	_expect(bolGentle, "The rest of the city is made gently")
@@ -985,7 +998,7 @@ func _watch_way(vc3Here: Vector3, vc3To: Vector3) -> void:
 	if vc3To.distance_to(vc3Goes) > 1.0:
 		fltNearest = INF
 		vc3Goes = vc3To
-	if nodWorld.nodTower.is_in_lift(vc3Here): # It takes its time.
+	if nodWorld.nodTower.is_in_lift(vc3Here) and nodWorld.nodMission.lift_here() != null: # It takes its time. Once there, you can still be held up by its doorpost.
 		fltNearest = INF
 		fltStuck = 0.0
 		return

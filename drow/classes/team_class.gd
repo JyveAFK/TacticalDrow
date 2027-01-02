@@ -33,6 +33,8 @@ const STR_GROUP: String = "team"
 @export var fltHelps: float = 1.0
 
 @export_group("Ability")
+## While you are in them, one of the ways to see is electronics, through walls (NightSight).
+@export var bolSensesTech: bool = false
 ## They have mana and the spells too (Spells).
 @export var bolCasts: bool = false
 @export var enmAbility: Ability = Ability.STAND_FAST

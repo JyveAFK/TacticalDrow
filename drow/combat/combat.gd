@@ -137,6 +137,18 @@ func thump(vc3At: Vector3) -> void:
 	nodSound.play()
 
 
+## A lamp that is shot out.
+func smash(vc3At: Vector3) -> void:
+	var nodSound: AudioStreamPlayer3D = arrShots[intShot]
+	intShot = (intShot + 1) % INT_SHOTS
+	nodSound.position = to_local(vc3At)
+	nodSound.stream = load("res://drow/sound/lamp_breaks.wav") as AudioStream
+	nodSound.volume_db = 0.0
+	nodSound.unit_size = 8.0
+	nodSound.pitch_scale = randf_range(0.9, 1.1)
+	nodSound.play()
+
+
 ## Somebody in tear gas.
 func cough(vc3At: Vector3) -> void:
 	if nodCough.playing and randf() < 0.5: # A room full of them is enough.

@@ -195,8 +195,8 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
 Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run (while your stamina lasts), Space jump, C crouch (Ctrl while held), E (held) a lift's button, the computer, the cameras' switch, what stands in the raid's side rooms; E a guard from behind, or a manhole,
 Q dreamwalk (into who you look at, or who is best; and home; hold and scroll for one of them),
 1 your main gun; hold 1 the other one (in a team mate: theirs). 3 fire bolt; hold 3 blink; hold 3 and scroll: healing pulse. 3 in a team mate: what their class can do (in the healer, hold it for their spells; pad: D-pad right). 4 throw an explosive grenade; hold 4 smoke; hold 4 and scroll: flashbang, tear gas. Right mouse calls a throw off.
-M the raid's map, H call the gunship or send it off, T subway train, Esc menu, F3 frame rate (again: a fuller page), F2 save the last half minute for finding lag, F4 where bots can walk, F fly over the city and back.
-The team: 2 follow me; hold 2 move there; hold 2 and scroll: cover (by twos; how they start), stick close, hold where you look, attack where you look, fall back behind you. Tab: what is on the keys, which two guns you carry, which class each mate has, how strong magic is, and the journal.
+M the raid's map, N how you see (night sight, heat goggles, electronics), H call the gunship or send it off, T subway train, Esc menu, F3 frame rate (again: a fuller page), F2 save the last half minute for finding lag, F4 where bots can walk, F fly over the city and back.
+The team: 2 follow me; hold 2 move there; hold 2 and scroll: cover (by twos; how they start), stick close, hold where you look, attack where you look, fall back behind you. Tab: what is on the keys, which two guns you carry, which class each mate has, how strong magic is, how dark the dark is, and the journal.
 In the gunship: right mouse zooms at the gun, P the gun or the pilot's seat, G the other door, L land on the roof. Flying: W S A D, Q E sideways, Space up, C down, mouse to look, V view.
 Puddles, reflections and how much rooms shine: Esc, Options.
 - **Less to draw indoors** (2027-01-02): Jyve saw 37 frames a second on the raid's floor 10, and about as many more milliseconds as there were draw calls. Three things, none of which changes the
@@ -204,6 +204,15 @@ Puddles, reflections and how much rooms shine: Esc, Options.
   small parts of lifts, buttons, screens and cameras none, nor the gunship while you are indoors (`GunshipRide.show_shadow()`); and each gun is one mesh but for what moves (`RifleModel.make()`).
   Counted in Godot 4.8 in the cloud, looking all round from one spot, the worst view: floor 10 from 1574 draw calls to 757. Not tested: the frame rate on a real machine.
   Anything new that is small and near many others should have `cast_shadow` off: the moon's shadows draw it up to four times more.
+- **The dark, and seeing in it** (2027-01-02): every floor has a yellow fuse box on a wall (hold E: lights out, or on again), and any lamp can be shot out. In the dark guards see you from 4.5 m, 2.5 if you crouch, instead of from across the
+  room. What gives you away: a loud shot or a fire bolt for a second, and their torches, which they put on when it gets dark; whoever stands in the beam is seen from as far as ever. After 6 seconds one goes to put the lights on
+  again; stop that one and the next goes later. About one guard in five wears heat goggles (three green lenses): no torch, sees in the dark and through smoke.
+  N changes how you see, in turn. **Night sight**, which every elf has: dim, blue, 17 m, and dazzled by shots, flashbangs, torches and lamps. **Heat goggles**, once you have walked up to a fallen guard who wore them: whoever is warm is
+  orange, also in smoke, and nothing dazzles you. **Electronics**, while you are in a scout or a suppressor (`bolSensesTech` in a class's `.tres`): cameras, locked doors, the fuse box, the vault and goggles show through walls.
+  And a fourth spell, **Sense life** (20 mana, 8 seconds), for you and the healer: who lives within 18 m shows through walls; the dead don't. Tab, "Sight", has sliders for the dark; the spell's are under "Magic".
+  Your team sees in the dark as ever, the roof is never dark, and cameras see as before. Run in Godot 4.8 in the cloud: a part of its own in the mission check, whole missions in all three buildings, and looked at in pictures; in the same picture about as many
+  draw calls in the dark as with the lights on, some 70 more with goggles on and three guards in view. Torches throw no shadows and only the nearest four light anything up. Not tested: how dark it is on a real screen, how it feels
+  and sounds, the frame rate on a real machine. N has no button on the pad: none is free.
 
 ## Your texture sheet
 
@@ -219,7 +228,7 @@ godot --headless --path . --fixed-fps 60 res://drow/test/check_mission.tscn
 ```
 
 It takes about two minutes and must end in "ALL GOOD". Run it before every pull request, with `neon_shared/tools/check_warnings.gd`, `check_layers.gd` and `parts.gd` beside it, with `-- wide quick` (the wide building, two minutes; also takes `seed=`), with `-- raid` (the raid, two minutes; also takes `quick` and `seed=`), and with `drow/tools/check_overlaps.gd`
-and `drow/tools/check_rooms.gd` (`godot --headless --path . -s drow/tools/check_rooms.gd`) after changing the Tower, the wide building or a room. `-- seed=5` plays another tower, `-- dream quick` a mission jumping from body to body all the way, `-- quiet` only the quiet way in, `-- weapons` only the guns and grenades (and the gunship's wind), `-- classes` only the team's classes and their guns, `-- magic` only the spells, `-- fans` only the big fans, `-- pace` only how you move, `-- guards` only how gung-ho the guards are, `-- music` only the sound of the music (40 seconds, and without `--fixed-fps`, with nothing else running), `-- measure` how easily you are noticed on each floor (two minutes); the start of `drow/test/check_mission.gd` says what is checked. To watch it play, open the scene and
+and `drow/tools/check_rooms.gd` (`godot --headless --path . -s drow/tools/check_rooms.gd`) after changing the Tower, the wide building or a room. `-- seed=5` plays another tower, `-- dream quick` a mission jumping from body to body all the way, `-- quiet` only the quiet way in, `-- weapons` only the guns and grenades (and the gunship's wind), `-- classes` only the team's classes and their guns, `-- magic` only the spells, `-- dark` only the dark and seeing in it, `-- fans` only the big fans, `-- pace` only how you move, `-- guards` only how gung-ho the guards are, `-- music` only the sound of the music (40 seconds, and without `--fixed-fps`, with nothing else running), `-- measure` how easily you are noticed on each floor (two minutes); the start of `drow/test/check_mission.gd` says what is checked. To watch it play, open the scene and
 press F6. A milestone that adds something to the mission adds its part to this check.
 
 The people's movements have a check of their own, half a minute: `godot --headless --path . --fixed-fps 60 res://drow/test/people.tscn -- --check`.
@@ -286,7 +295,7 @@ others: a whole character too, of whom only the arms are shown. Without a model,
   `fleet/drow_sky.gd` (`DrowSky`) with `fleet/kit_sky_craft.gd` (`KitSkyCraft`): which craft fly.
 - `player/drow_controls.gd` (`DrowControls`): the shooter's keys and pad buttons. The triggers fire and aim here instead of driving.
 - `keys/key_dial.gd` (`KeyDial`): **a dial on a key**: tap, press and hold, scroll, and on to another with its key; slows time while you point. `keys/dial_list.gd` (`DialList`): what is on it, in your order, and saving that.
-  `keys/dial_view.gd` (`DialView`): its menu beside the crosshair. `keys/keys_screen.gd` (`KeysScreen`): Tab: the keys, a page for how you move, one for magic, one for who has which class and the journal (both also on the title). For another dial: a `DialList.shared()`, a `KeyDial` with it, and listen to `chosen`;
+  `keys/dial_view.gd` (`DialView`): its menu beside the crosshair. `keys/keys_screen.gd` (`KeysScreen`): Tab: the keys, a page for how you move, one for magic, one for the dark, one for who has which class and the journal (both also on the title). For another dial: a `DialList.shared()`, a `KeyDial` with it, and listen to `chosen`;
   the menu and the screen show it by themselves. The orders' is `Squad.orders_list()`.
 - `combat/rifle.tres` and `combat/weapons/*.tres` (`RifleSettings`, `rifle_settings.gd`): **every number of each gun's feel**, for the Inspector.
 - `combat/rifle.gd` (`Rifle`): your guns, on the camera: which two you carry and their dial, firing, spread, recoil, aiming, reloading, how they move in your hands. Another gun: a `.tres` and a line in `DIC_GUNS`, or `DIC_CLASS_GUNS` for a class's. In a mate's body: their two.
@@ -298,6 +307,12 @@ others: a whole character too, of whom only the arms are shown. Without a model,
   Another spell: what to add is at the top of `spells.gd`. `magic/fire_bolt.gd` (`FireBolt`): the ball of fire and its burst.
 - `combat/pulse_ring.gd` (`PulseRing`): a ring that runs out over the floor: the healing wave's, the shockwave's and the healing pulse's.
 - `combat/arc_bolt.gd` (`ArcBolt`): a jagged line of light: the arc gun's, the shockwave's and the healing hand's.
+- `dark/dark.tres` (`DarkSettings`, `dark_settings.gd`): **how dark it is and how well anybody sees in it**, what there is a slider for, and keeping yours (`user://drow_sight.cfg`).
+  `dark/tower_lights.gd` (`TowerLights`, `Tower.nodLights`): which lamps are lit, the fuse boxes, `light_at()`. To make a floor dark from anywhere: `Tower.cut_lights(level)`; `mend_lights()`, `is_dark()`.
+  `dark/blackout.gd` (`Blackout`, `TowerMission.nodBlackout`): who of the guards puts a torch on, goes to the fuse box or wears goggles, and you taking a pair. `dark/guard_torch.gd` (`GuardTorch`), `dark/heat_goggles.gd` (`HeatGoggles`).
+  How far a guard sees you by what light there is: `CorpGuard.sees_as_far()`; who a shot lights up: `HitBody.fltFlash`, set in `Fight`.
+  `dark/night_sight.gd` (`NightSight`): the ways you see, what dazzles, and the world's ambient light and colour, which nothing else may set. `dark/senses.gd` (`Senses`): what glows, through walls or not; whoever should not show to sensing life later goes there.
+  `dark/sight_view.gd` (`SightView`): the tint and the words on the screen.
 - `grenades/grenades.tres` (`GrenadeSettings`, `grenade_settings.gd`): **what the grenades do**: how many, fuses, damage, how long guards are blind, how long smoke stays.
   `grenades/grenades.gd` (`Grenades`): their dial, throwing, the dots, and what each does to whom. `grenades/grenade.gd` (`Grenade`): one in the air. `grenades/blast.gd` (`Blast`): fire, sparks, flash and bang.
   `grenades/gas_cloud.gd` (`GasCloud`): a box of the building that fills with smoke or gas, on top of `addons/web_gas`. What guards do about it is `Fighter._suffers()`; who sees through it, `Fight.can_see()`.
