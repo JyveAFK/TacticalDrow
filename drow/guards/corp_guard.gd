@@ -63,6 +63,9 @@ const FLT_MUZZLE_ROOM: float = 3.0
 const INT_LOOKS_EVERY: int = 6
 const VC2_LOOKS_AGAIN: Vector2 = Vector2(0.4, 3.0)
 
+## This near the fuse box it can work at it, metres.
+const FLT_AT_BOX: float = 1.3
+
 ## Seconds from knowing to telling.
 const FLT_SHOUT: float = 0.8
 ## Quiet: how near counts as right in front, metres; how long it looks before it goes to see, and how long it looks about there, seconds.
@@ -95,6 +98,12 @@ var vc3Back: Vector3 = Vector3.INF
 var bolCalled: bool = false
 var bolComes: bool = false
 var nodTower: Tower
+## For the dark (Blackout): its torch, made once it needs one; heat goggles, and how they look on it. vc3Mends: the fuse box it is on its way to, or INF; for how long it has worked there.
+var nodTorch: GuardTorch
+var bolGoggles: bool = false
+var nodGoggles: Node3D
+var vc3Mends: Vector3 = Vector3.INF
+var fltMending: float = 0.0
 var fltIdle: float = 0.0
 var fltShout: float = 0.0
 ## They come looking for you, wherever on the floor you are.
@@ -153,6 +162,7 @@ func shift(vc3Offset: Vector3) -> void:
 	vc3Odd -= vc3Offset
 	vc3Post -= vc3Offset
 	vc3Back -= vc3Offset
+	vc3Mends -= vc3Offset
 	for intI: int in range(arrRound.size()):
 		arrRound[intI] -= vc3Offset
 
@@ -195,6 +205,8 @@ func _idle(fltDelta: float) -> void:
 		return
 	_stop_push()
 	bolFallsBack = false
+	if _is_mending(fltDelta):
+		return
 	bolHurry = bolAlert
 	bolStrolls = bolAlert and not bolHunts and fltGungHo < FLT_ALONE
 	fltIdle -= fltDelta
@@ -451,6 +463,60 @@ func _cover_again(bolGot: bool) -> float:
 	return randf_range(0.7, 1.3) * minf(VC2_LOOKS_AGAIN.x * pow(2.0, maxi(intNoCover - 1, 0)), VC2_LOOKS_AGAIN.y)
 
 
+# ---------------------------------------------------------------- in the dark
+
+func wear_goggles() -> void:
+	if bolGoggles:
+		return
+	bolGoggles = true
+	nodGoggles = HeatGoggles.make(nodPerson, nodPose)
+
+
+func lose_goggles() -> void:
+	bolGoggles = false
+	if nodGoggles != null:
+		nodGoggles.queue_free()
+		nodGoggles = null
+
+
+func sees_heat() -> bool:
+	return bolGoggles
+
+
+## Where no lamp is lit only from close by, unless a torch or their own shot lights them up, or with goggles.
+func sees_as_far(nodWho: HitBody, fltUsual: float) -> float:
+	if bolGoggles or nodWho.fltFlash > 0.0:
+		return fltUsual
+	var vc3At: Vector3 = nodWho.chest()
+	var fltLit: float = nodTower.nodLights.light_at(vc3At)
+	if fltLit >= 1.0:
+		return fltUsual
+	var resDark: DarkSettings = DarkSettings.shared()
+	var fltDark: float = minf(resDark.fltSeesLow if nodWho.fltHigh < (HitBody.FLT_TALL + HitBody.FLT_CROUCHED) * 0.5 else resDark.fltSees, fltUsual)
+	if nodBody.eye().distance_to(vc3At) > fltDark and nodTower.nodLights.is_torchlit(nodWho):
+		return fltUsual
+	return lerpf(fltDark, fltUsual, fltLit)
+
+
+## On its way to the lights (Blackout sends it), or at work there.
+func _is_mending(fltDelta: float) -> bool:
+	if vc3Mends == Vector3.INF:
+		return false
+	bolHurry = false
+	bolStrolls = true
+	bolCrouch = false
+	if _flat(vc3Mends).length() > FLT_AT_BOX:
+		go_to(vc3Mends)
+		return true
+	if bolGoing:
+		return true
+	bolHasGoal = false
+	fltMending += fltDelta
+	var vc3Box: Vector3 = _flat(nodTower.nodLights.dicBoxes[intLevel].nodAll.global_position)
+	fltFace = atan2(-vc3Box.x, -vc3Box.z)
+	return true
+
+
 # ---------------------------------------------------------------- the quiet way in
 
 func _be_calm() -> void:
@@ -523,7 +589,8 @@ func _sight() -> float:
 	var bolLow: bool = nodPlayer.fltLow > 0.5
 	var fltReaches: float = resQuiet.fltSeesLow if bolLow else resQuiet.fltSees
 	var fltOff: float = rad_to_deg((-global_basis.z).angle_to(Vector3(vc3Off.x, 0.0, vc3Off.z)))
-	if vc3Off.length() > fltReaches or absf(vc3Off.y) > Fight.FLT_FLOOR or fltOff > resQuiet.fltAside or not nodFight.can_see(nodBody.eye(), nodYou):
+	fltReaches = sees_as_far(nodYou, fltReaches)
+	if vc3Off.length() > fltReaches or absf(vc3Off.y) > Fight.FLT_FLOOR or fltOff > resQuiet.fltAside or not nodFight.can_see(nodBody.eye(), nodYou, sees_heat()):
 		return 0.0
 	var fltTakes: float = lerpf(resQuiet.fltNear, resQuiet.fltFar, clampf((vc3Off.length() - FLT_IN_FRONT) / (resQuiet.fltSees - FLT_IN_FRONT), 0.0, 1.0))
 	fltTakes *= resQuiet.fltLowTimes if bolLow else 1.0
@@ -547,7 +614,7 @@ func _look_for_bodies() -> void:
 			continue
 		var vc3Lies: Vector3 = nodOther.global_position + Vector3.UP * 0.4
 		var vc3Off: Vector3 = vc3Lies - nodBody.eye()
-		if vc3Off.length() > resQuiet.fltSeesBody or (-global_basis.z).angle_to(Vector3(vc3Off.x, 0.0, vc3Off.z)) > deg_to_rad(resQuiet.fltAside) or not nodFight.is_clear(nodBody.eye(), vc3Lies):
+		if vc3Off.length() > sees_as_far(nodOther.nodBody, resQuiet.fltSeesBody) or (-global_basis.z).angle_to(Vector3(vc3Off.x, 0.0, vc3Off.z)) > deg_to_rad(resQuiet.fltAside) or not nodFight.is_clear(nodBody.eye(), vc3Lies):
 			continue
 		nodOther.bolFound = true
 		alarm()
@@ -559,6 +626,8 @@ func _look_for_bodies() -> void:
 func _keep_round(fltDelta: float) -> void:
 	if vc3Odd != Vector3.INF:
 		_look_into(fltDelta)
+		return
+	if _is_mending(fltDelta):
 		return
 	if bolGoing:
 		return

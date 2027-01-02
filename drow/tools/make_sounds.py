@@ -282,6 +282,26 @@ def magic():
     save("fizzle", noise(0.3, 1500, 6000) * fade(n, 0.05) * 0.5 + np.sin(2 * np.pi * (240 * t - 260 * t ** 2)) * fade(n, 0.08) * 0.7, 0.25)
 
 
+def dark():
+    """A lamp that breaks, the lights coming on again, looking another way, and sensing life."""
+    n = int(0.5 * RATE)
+    t = np.arange(n) / RATE
+    bits = sum(np.sin(2 * np.pi * f * t) * np.exp(-((t - at).clip(0)) / 0.05) * (t > at) * a for f, at, a in ((3900, 0.0, 0.4), (5300, 0.03, 0.3), (4600, 0.09, 0.25), (6100, 0.16, 0.18), (3500, 0.22, 0.12)))
+    save("lamp_breaks", noise(0.5, 2500, 12000) * fade(n, 0.05) + bits, 0.5)
+    n = int(0.9 * RATE)
+    t = np.arange(n) / RATE
+    hum = (np.sin(2 * np.pi * 100 * t) + 0.5 * np.sin(2 * np.pi * 300 * t)) * np.minimum(1, t * 5) * np.exp(-((t - 0.3).clip(0)) / 0.2) * 0.5
+    save("lights_on", np.sin(2 * np.pi * 85 * t) * fade(n, 0.05) * 1.2 + noise(0.9, 800, 5000) * fade(n, 0.012) + hum, 0.5)
+    n = int(0.22 * RATE)
+    t = np.arange(n) / RATE
+    save("sight_on", np.sin(2 * np.pi * (380 * t + 900 * t ** 2)) * np.sin(np.pi * t / 0.22) ** 2, 0.3)
+    save("sight_off", np.sin(2 * np.pi * (700 * t - 900 * t ** 2)) * np.sin(np.pi * t / 0.22) ** 2, 0.25)
+    n = int(1.1 * RATE)
+    t = np.arange(n) / RATE
+    beat = sum(np.sin(2 * np.pi * 52 * (t - at)) * np.exp(-((t - at).clip(0)) / 0.07) * (t > at) * a for at, a in ((0.02, 1.0), (0.3, 0.7)))
+    save("sense_life", beat + np.sin(2 * np.pi * 392 * t) * np.sin(np.pi * t / 1.1) ** 2 * 0.2, 0.5)
+
+
 def save_round(name, sound, loud):
     """One that goes round and round: no fading out at its end."""
     with wave.open(os.path.join(OUT, name + ".wav"), "wb") as out:
@@ -312,3 +332,4 @@ power_down()
 class_guns()
 abilities()
 magic()
+dark()

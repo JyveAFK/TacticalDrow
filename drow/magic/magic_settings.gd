@@ -23,6 +23,11 @@ const FLT_POOL: float = 100.0
 @export var fltBlinkCost: float = 25.0
 @export var fltBlinkFar: float = 10.0
 
+## Sensing life: how long, seconds, and how far, metres.
+@export var fltLifeCost: float = 20.0
+@export var fltLifeLasts: float = 8.0
+@export var fltLifeReach: float = 18.0
+
 @export_group("Not on the sliders")
 ## Once the mission is over it comes back this many times as fast.
 @export var fltRush: float = 15.0
@@ -63,6 +68,9 @@ static func dials() -> Array[PaceSettings.Dial]:
 		PaceSettings.Dial.new("fltPulseReach", "Pulse: reach", "", 3.0, 30.0, "m"),
 		PaceSettings.Dial.new("fltBlinkCost", "Blink: cost", "", 0.0, 100.0, "mana"),
 		PaceSettings.Dial.new("fltBlinkFar", "Blink: how far", "", 3.0, 25.0, "m"),
+		PaceSettings.Dial.new("fltLifeCost", "Sense life: cost", "", 0.0, 100.0, "mana"),
+		PaceSettings.Dial.new("fltLifeLasts", "Sense life: how long", "", 2.0, 60.0, "s"),
+		PaceSettings.Dial.new("fltLifeReach", "Sense life: how far", "Through walls, on your floor", 5.0, 60.0, "m"),
 	]
 
 
@@ -79,6 +87,8 @@ func cost(enmKind: Spells.Kind) -> float:
 			return fltPulseCost
 		Spells.Kind.BLINK:
 			return fltBlinkCost
+		Spells.Kind.LIFE:
+			return fltLifeCost
 	return 0.0
 
 

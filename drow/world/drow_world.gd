@@ -49,6 +49,7 @@ var nodUi: CanvasLayer
 var nodNav: NavTiles
 var nodSquad: Squad
 var nodSpells: Spells
+var nodSight: NightSight
 var nodTraffic: CityTraffic
 var nodAir: AirTraffic
 var nodAirports: AirportTraffic
@@ -237,6 +238,9 @@ func _make_life() -> void:
 	_add(nodSpells, "Spells")
 	nodSpells.setup(nodCamera, nodPlayer.nodRifle, nodSquad, func(vc3Off: Vector3) -> void: nodPlayer.vc3EyeOff = vc3Off)
 	nodOrigin.origin_shifted.connect(nodSpells.shift)
+	nodSight = NightSight.new()
+	_add(nodSight, "NightSight")
+	nodSight.setup(nodPlayer, nodSquad, nodSpells, nodGrenades, resEnv)
 	nodAir = AirTraffic.new()
 	_add(nodAir, "AirTraffic")
 	nodAir.setup(AirSettings.load_shared(), nodOrigin, nodCamera, nodStreamer, nodPlayer, nodTraffic, resCitySettings.intMasterSeed)
@@ -265,6 +269,10 @@ func _make_ui() -> void:
 	nodDark.color = Color.BLACK
 	nodDark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	nodDark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var nodSightView: SightView = SightView.new()
+	nodSightView.name = "Sight"
+	nodLayer.add_child(nodSightView)
+	nodSightView.setup(nodSight)
 	var nodCrosshair: Crosshair = Crosshair.new()
 	nodCrosshair.name = "Crosshair"
 	nodLayer.add_child(nodCrosshair)
@@ -372,17 +380,19 @@ func _make_tower() -> bool:
 	nodMission.setup(resMission, nodTower, nodPlayer, nodSquad, nodFight, nodNav)
 	nodOrigin.origin_shifted.connect(nodMission.shift)
 	nodMission.ended.connect(func(_bolWon: bool) -> void: nodSpells.bolRush = true)
+	nodSight.follow(nodMission)
 	DrowMusic.shared(self).follow(nodMission)
 	nodView = MissionView.new()
 	nodView.name = "Mission"
 	nodUi.add_child(nodView)
-	nodUi.move_child(nodView, 0)
+	nodUi.move_child(nodView, 1) # Over SightView.
 	nodView.setup(nodMission)
 	return true
 
 
 ## For another go: other rooms, other guards.
 func _drop_tower() -> void:
+	nodSight.follow(null)
 	for nodOld: Node in [nodView, nodMission, nodTower] as Array[Node]:
 		nodOld.queue_free()
 	nodTower.get_parent().remove_child(nodTower) # Its walls are gone at once.

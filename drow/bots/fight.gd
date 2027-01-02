@@ -149,13 +149,13 @@ func is_clear(vc3From: Vector3, vc3To: Vector3) -> bool:
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(vc3From, vc3To, INT_SIGHT_MASK)).is_empty()
 
 
-## Whether somebody can be seen from a spot: their chest or their head, and not through smoke.
-func can_see(vc3Eye: Vector3, nodWho: HitBody) -> bool:
+## Whether somebody can be seen from a spot: their chest or their head, and not through smoke, but for who sees their heat. How far is up to whoever looks.
+func can_see(vc3Eye: Vector3, nodWho: HitBody, bolHeat: bool = false) -> bool:
 	if nodWho.bolUnseen and nodWho.chest().distance_to(vc3Eye) > FLT_BUMPS_INTO:
 		return false
 	if not is_clear(vc3Eye, nodWho.chest()) and not is_clear(vc3Eye, nodWho.eye()):
 		return false
-	return nodGrenades == null or nodGrenades.seen_through(vc3Eye, nodWho.chest()) > FLT_THROUGH_GAS
+	return bolHeat or nodGrenades == null or nodGrenades.seen_through(vc3Eye, nodWho.chest()) > FLT_THROUGH_GAS
 
 
 ## Something loud of nodBy's at vc3At that is no shot: the guards within fltFar metres go for it.
@@ -171,6 +171,8 @@ func noise(nodBy: HitBody, vc3At: Vector3, fltFar: float) -> void:
 func _on_flew(vc3From: Vector3, vc3To: Vector3, nodBy: HitBody, fltLoud: float) -> void:
 	if nodBy == null:
 		return
+	if fltLoud > RifleSettings.FLT_QUIET:
+		nodBy.fltFlash = DarkSettings.shared().fltFlash
 	for nodBot: Fighter in arrBots:
 		if nodBot.nodBody.enmSide == nodBy.enmSide or nodBot.nodBody.bolDown:
 			continue

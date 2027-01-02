@@ -2,7 +2,7 @@ class_name KeysScreen
 extends Control
 ## Tab: what is on your action keys. Each dial (DialList) is a block: which choice is the tap, which the press and hold, and in which order scrolling
 ## brings the rest. The second page, "Movement", has the sliders for how fast you go and how long you can run (PaceSettings); it opens on the page you left.
-## The third, "Team", is which class each mate has (TeamClass); it counts once you close this. The fourth, "Magic", is what spells cost and do (MagicSettings). The title shows that page alone (bolTeamOnly).
+## The third, "Team", is which class each mate has (TeamClass); it counts once you close this. The fourth, "Magic", is what spells cost and do (MagicSettings). The fifth, "Sight", is the dark and seeing in it (DarkSettings). The title shows that page alone (bolTeamOnly).
 ## The game is paused behind it. An inventory can become another page here later.
 
 signal closed
@@ -15,7 +15,9 @@ const STR_PACE: String = "Try it: change something, close this, walk about, and 
 const STR_TEAM: String = "Each has the guns of their class, which are yours while you are in them, and one skill that only you can set off, from inside."
 const STR_MAGIC: String = "What spells cost and do, yours and the healer's. Each of you has 100 mana. It is kept."
 
-enum Page { KEYS, MOVEMENT, TEAM, MAGIC }
+const STR_SIGHT: String = "The dark, for you and for the guards. N changes how you see. It is kept."
+
+enum Page { KEYS, MOVEMENT, TEAM, MAGIC, SIGHT }
 
 ## Also the next time the world is made.
 static var enmPage: Page = Page.KEYS
@@ -43,7 +45,7 @@ func _ready() -> void:
 	var nodCard: PanelContainer = Ui.card(self, 0.92)
 	nodCard.custom_minimum_size = Vector2(980, 0)
 	var nodColumn: VBoxContainer = nodCard.get_child(0) as VBoxContainer
-	nodPages = Ui.picks(["Action keys", "Movement", "Team", "Magic"], enmPage, _turn_to)
+	nodPages = Ui.picks(["Action keys", "Movement", "Team", "Magic", "Sight"], enmPage, _turn_to)
 	nodPages.visible = not bolTeamOnly
 	nodColumn.add_child(nodPages)
 	nodIntro = Ui.soft(STR_KEYS)
@@ -83,7 +85,7 @@ func _turn_to(intPage: int) -> void:
 		enmPage = enmNow
 	for nodPage: Node in nodPages.get_children(): # Without a signal the one before stays lit by itself.
 		(nodPage as Button).set_pressed_no_signal(nodPage.get_index() == enmNow)
-	nodIntro.text = ([STR_KEYS, STR_PACE, STR_TEAM, STR_MAGIC] as Array[String])[enmNow]
+	nodIntro.text = ([STR_KEYS, STR_PACE, STR_TEAM, STR_MAGIC, STR_SIGHT] as Array[String])[enmNow]
 	nodSlow.visible = enmNow == Page.KEYS
 	nodScroll.scroll_vertical = 0
 	_fill()
@@ -111,6 +113,11 @@ func _reset() -> void:
 		MagicSettings.shared().save_own()
 		_fill()
 		return
+	if enmNow == Page.SIGHT:
+		DarkSettings.shared().reset()
+		DarkSettings.shared().save_own()
+		_fill()
+		return
 	for strId: String in DialList.dicAll:
 		DialList.dicAll[strId].reset()
 	DialList.bolSlow = true
@@ -129,6 +136,9 @@ func _fill() -> void:
 	if enmNow == Page.MAGIC:
 		nodLists.add_child(_switches())
 		nodLists.add_child(_sliders(MagicSettings.shared(), MagicSettings.dials(), 1.0))
+		return
+	if enmNow == Page.SIGHT:
+		nodLists.add_child(_sliders(DarkSettings.shared(), DarkSettings.dials(), PaceSettings.FLT_STEP))
 		return
 	if enmNow == Page.TEAM:
 		for intI: int in range(Squad.INT_MATES):

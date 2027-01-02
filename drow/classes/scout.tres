@@ -37,12 +37,13 @@ fltLikes = 16.0
 [resource]
 script = ExtResource("1_class")
 strName = "Scout"
-strHint = "Hard to notice, quiet, and a good shot. Can't take much."
+strHint = "Hard to notice, quiet, and a good shot. Can't take much. Senses electronics."
 strBody = "Scout"
 colLook = Color(0.65, 0.45, 1, 1)
 arrGuns = Array[String](["burst_rifle", "crossbow"])
 resFighter = SubResource("fighter")
 fltHides = 1.8
+bolSensesTech = true
 enmAbility = 1
 strAbility = "Vanish"
 strAbilityHint = "For 9 seconds no guard or camera sees you, or hears you walk, unless you bump into them. A shot gives you away."

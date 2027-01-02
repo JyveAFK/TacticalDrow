@@ -7,6 +7,7 @@ extends RefCounted
 ##   1, 2, 4 / D-pad left, up, down   weapons, the team's orders, grenades. Each is a dial (KeyDial): tap, press and hold, or hold and scroll (the pad's shoulders). 3, D-pad right: a dial too, with your spells (Spells); in a team mate what their class can do (ClassAbilities)
 ##   Tab / right stick pressed   what is on those keys, and the sliders for how you move (KeysScreen)
 ##   Q / left shoulder           dreamwalk: a dial too: a tap goes into a team mate, or home again; hold and scroll for which
+##   N                           how you see, in turn: your eyes, night sight, heat goggles once you have them, electronics in who senses those (NightSight)
 ##   H / left stick pressed            call the gunship, or send it off again
 ##   The gunship's own keys are in HelicopterController (P seat, G door, L land, V view, and flying it)
 ##   F4                          show where bots can walk
@@ -40,6 +41,7 @@ static func ensure() -> void:
 	_add_wheel("drow_dial_up", MOUSE_BUTTON_WHEEL_UP, JOY_BUTTON_LEFT_SHOULDER)
 	_add_wheel("drow_dial_down", MOUSE_BUTTON_WHEEL_DOWN, JOY_BUTTON_RIGHT_SHOULDER)
 	_add_keys("drow_dream", KEY_Q, JOY_BUTTON_LEFT_SHOULDER)
+	_add_keys("drow_sight", KEY_N)
 	_add_keys("drow_call", KEY_H, JOY_BUTTON_LEFT_STICK)
 
 

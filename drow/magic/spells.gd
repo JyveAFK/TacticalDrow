@@ -1,6 +1,6 @@
 class_name Spells
 extends Node3D
-## Magic: mana, and the spells that take it. Three to begin with: a fire bolt, a healing pulse for all of you near, and a blink to a spot you look at. They are on a dial
+## Magic: mana, and the spells that take it. A fire bolt, a healing pulse for all of you near, a blink to a spot you look at, and sensing who is alive, through walls (Senses shows them). They are on a dial
 ## on the key that also has the classes' skills (KeyDial, ClassAbilities): in your own body the spells; in a mate who casts (TeamClass.bolCasts) their skill and
 ## then the spells; in any other mate only their skill, which is ClassAbilities' own business.
 ##
@@ -9,12 +9,12 @@ extends Node3D
 
 signal cast_done(enmKind: Kind)
 
-enum Kind { BOLT, PULSE, BLINK }
+enum Kind { BOLT, PULSE, BLINK, LIFE }
 
 ## On a caster's dial: what their class can do.
 const INT_SKILL: int = -1
-const ARR_NAMES: Array[String] = ["Fire bolt", "Healing pulse", "Blink"]
-const ARR_COLOURS: Array[Color] = [Color(1.0, 0.5, 0.15), Color(0.2, 1.0, 0.45), Color(0.62, 0.35, 1.0)]
+const ARR_NAMES: Array[String] = ["Fire bolt", "Healing pulse", "Blink", "Sense life"]
+const ARR_COLOURS: Array[Color] = [Color(1.0, 0.5, 0.15), Color(0.2, 1.0, 0.45), Color(0.62, 0.35, 1.0), Color(1.0, 0.3, 0.5)]
 const COL_MANA: Color = Color(0.35, 0.55, 1.0)
 const INT_BOLTS: int = 8
 ## The hand comes up, and it goes off after this long; then it is held out until this long after, seconds.
@@ -60,6 +60,9 @@ var vc3BlinksTo: Vector3 = Vector3.INF
 var vc3Spot: Vector3 = Vector3.INF
 var bolPoints: bool = false
 var fltLookWait: float = 0.0
+## Sensing life goes on for this much longer, seconds, for whoever cast it.
+var fltLife: float = 0.0
+var intLifeSlot: int = 0
 var vc3FlownFrom: Vector3 = Vector3.ZERO
 var fltFlight: float = 0.0
 var strNote: String = ""
@@ -123,6 +126,7 @@ static func _choices() -> Array[DialList.Choice]:
 		DialList.Choice.new(Kind.BOLT, "fire_bolt", ARR_NAMES[Kind.BOLT], "Flies where you look, and burns whoever it hits and those beside them. Your team is safe from it."),
 		DialList.Choice.new(Kind.BLINK, "blink", ARR_NAMES[Kind.BLINK], "At once to the spot you look at. Guards lose sight of you for a moment.", true),
 		DialList.Choice.new(Kind.PULSE, "pulse", ARR_NAMES[Kind.PULSE], "Some health for all of you who are near. It gets nobody up."),
+		DialList.Choice.new(Kind.LIFE, "life", ARR_NAMES[Kind.LIFE], "For a while you see everybody near who is alive, through walls and smoke."),
 	]
 
 
@@ -134,7 +138,7 @@ static func spells_list() -> DialList:
 ## And in a mate who casts: their skill, the pulse, the bolt, the blink.
 static func caster_list() -> DialList:
 	var arrAll: Array[DialList.Choice] = _choices()
-	arrAll.push_front(arrAll.pop_back() as DialList.Choice)
+	arrAll.push_front(arrAll.pop_at(2) as DialList.Choice) # The pulse comes first there.
 	arrAll.push_front(DialList.Choice.new(INT_SKILL, "skill", "Healing wave", "Their own skill: takes no mana, but time to come back. It gets everybody up."))
 	return DialList.shared("caster_spells", "In the healer", "drow_ability", arrAll)
 
@@ -173,6 +177,11 @@ func dial() -> KeyDial:
 	return nodCasterDial if is_out() else nodDial
 
 
+## Whoever you are in senses life now.
+func is_sensing() -> bool:
+	return fltLife > 0.0 and _slot() == intLifeSlot
+
+
 ## Of whoever you are in.
 func mana() -> float:
 	return arrMana[_slot()]
@@ -201,6 +210,7 @@ func refill() -> void:
 	arrCastIn.resize(Squad.INT_MATES)
 	arrCastIn.fill(0.0)
 	bolRush = false
+	fltLife = 0.0
 	fltNote = 0.0
 	_end_flight()
 	_break_off()
@@ -268,6 +278,7 @@ func _play(strSound: String) -> void:
 func _physics_process(fltDelta: float) -> void:
 	for intSlot: int in range(arrMana.size()):
 		arrMana[intSlot] = minf(arrMana[intSlot] + fltDelta * MagicSettings.FLT_POOL / maxf(resMagic.fltRefill, 0.1) * (resMagic.fltRush if bolRush else 1.0), MagicSettings.FLT_POOL)
+	fltLife = maxf(fltLife - fltDelta, 0.0)
 	if nodSquad != null and resMagic.bolOn:
 		_mind_team(fltDelta)
 	if intCasts < 0:
@@ -294,6 +305,11 @@ func _let_go(enmKind: Kind) -> void:
 			_heal_round(nodRifle.nodWalker.global_position)
 		Kind.BLINK:
 			_blink(vc3BlinksTo)
+		Kind.LIFE:
+			fltLife = resMagic.fltLifeLasts
+			intLifeSlot = _slot()
+			nodRing.send(nodRifle.nodWalker.global_position, resMagic.fltLifeReach, ARR_COLOURS[Kind.LIFE])
+			_play("sense_life")
 	cast_done.emit(enmKind)
 
 

@@ -31,6 +31,8 @@ var nodRegion: NavigationRegion3D
 var nodLift: TowerLift
 var dicLifts: Dictionary[int, TowerLift] = {}
 var nodDoors: TowerDoors
+## Which lamps are lit, and the fuse boxes.
+var nodLights: TowerLights
 var dicLamps: Dictionary[int, Node3D] = {}
 var arrLooks: Array[Material] = []
 ## The wide building's maps, one for each floor, and how many are done.
@@ -48,6 +50,9 @@ func setup(objNewPlan: TowerPlan, nodNewNav: NavTiles, nodNewCamera: Node3D) -> 
 	nodNav = nodNewNav
 	nodCamera = nodNewCamera
 	_make_looks()
+	nodLights = TowerLights.new()
+	add_child(nodLights)
+	nodLights.setup(self)
 	nodDoors = TowerDoors.new()
 	add_child(nodDoors)
 	nodDoors.setup(objPlan, ARR_RENDER_LAYERS)
@@ -130,6 +135,19 @@ func unlock(intLevel: int, objDoor: TowerPlan.Door) -> void:
 		nodFloors.open_gate(intLevel, objDoor)
 
 
+## The lights of a whole floor, for good or until a guard mends them: any but the roof, also one that isn't there yet.
+func cut_lights(intLevel: int) -> void:
+	nodLights.cut(intLevel)
+
+
+func mend_lights(intLevel: int) -> void:
+	nodLights.mend(intLevel)
+
+
+func is_dark(intLevel: int) -> bool:
+	return nodLights.is_dark(intLevel)
+
+
 func name_of(intLevel: int) -> String:
 	return objPlan.arrLevels[intLevel].strName
 
@@ -208,11 +226,14 @@ func _process(fltDelta: float) -> void:
 	var intHere: int = level_of(nodCamera.global_position)
 	nodDoors.intHere = maxi(intHere, 0)
 	for intLevel: int in dicLamps:
-		dicLamps[intLevel].visible = intHere < 0 or absi(intLevel - intHere) <= INT_LIT
+		dicLamps[intLevel].visible = (intHere < 0 or absi(intLevel - intHere) <= INT_LIT) and not nodLights.is_dark(intLevel)
 		if objPlan is WidePlan:
 			for nodLamp: OmniLight3D in dicLamps[intLevel].get_children():
 				var vc3Off: Vector3 = nodLamp.global_position - nodCamera.global_position
-				nodLamp.visible = intHere < 0 or intLevel == intHere or Vector2(vc3Off.x, vc3Off.z).length() < FLT_LIT_NEAR
+				nodLamp.visible = (intHere < 0 or intLevel == intHere or Vector2(vc3Off.x, vc3Off.z).length() < FLT_LIT_NEAR) and not nodLights.is_broken(intLevel, nodLamp.get_index())
+		elif nodLights.dicBroken.has(intLevel):
+			for nodLamp: OmniLight3D in dicLamps[intLevel].get_children():
+				nodLamp.visible = not nodLights.is_broken(intLevel, nodLamp.get_index())
 
 
 ## Godot takes a baked floor into its map in the background, some frames later. Asks for this tower's own: one just taken down may still be on it.
@@ -258,7 +279,9 @@ static func _add_faces(pckTo: PackedVector3Array, objPart: TowerPlan.Part) -> vo
 
 
 func _draw_level(intLevel: int, intLayer: int) -> void:
-	add_child(_show_mesh(objPlan.arrLevels[intLevel], TowerMesh.make(objPlan, intLevel, arrLooks), intLayer))
+	var nodMesh: MeshInstance3D = _show_mesh(objPlan.arrLevels[intLevel], TowerMesh.make(objPlan, intLevel, arrLooks), intLayer)
+	add_child(nodMesh)
+	nodLights.take_floor(intLevel, nodMesh)
 
 
 static func _show_mesh(objLevel: TowerPlan.Level, mshAll: ArrayMesh, intLayer: int) -> MeshInstance3D:
