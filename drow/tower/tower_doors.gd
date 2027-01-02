@@ -48,7 +48,7 @@ func setup(objNewPlan: TowerPlan, arrNewLayers: Array[int]) -> void:
 	name = "Doors"
 	objPlan = objNewPlan
 	arrLayers = arrNewLayers
-	var matDoor: StandardMaterial3D = Tower._look(Color(0.3, 0.32, 0.38), 0.4, 0.6)
+	var matDoor: StandardMaterial3D = Tower._look(Color(0.3, 0.32, 0.38), 0.55, 0.6)
 	var matGlow: StandardMaterial3D = Tower._glow(Color(0.1, 0.75, 1.0), 2.0)
 	var matRed: StandardMaterial3D = Tower._glow(Color(1.0, 0.13, 0.08), 3.0)
 	for intLayer: int in arrLayers:
@@ -122,12 +122,13 @@ static func _leaf_size() -> Vector3:
 
 
 ## One leaf, with a strip of light down the edge where the two meet. fltEdge: which side that is. bolBar: another strip across it.
-static func _leaf_mesh(matDoor: Material, matGlow: Material, fltEdge: float, bolBar: bool = false) -> ArrayMesh:
+static func _leaf_mesh(matDoor: StandardMaterial3D, matGlow: Material, fltEdge: float, bolBar: bool = false) -> ArrayMesh:
 	var mshOut: ArrayMesh = ArrayMesh.new()
 	var mshLeaf: BoxMesh = BoxMesh.new()
 	mshLeaf.size = _leaf_size()
-	mshOut.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mshLeaf.get_mesh_arrays())
-	mshOut.surface_set_material(0, matDoor)
+	var objLeaf: SheetParts.Builder = SheetParts.Builder.new()
+	objLeaf.add(mshLeaf.get_faces(), matDoor.albedo_color, -1, SheetParts.finish_of(matDoor))
+	objLeaf.put(mshOut)
 	var mshGlow: BoxMesh = BoxMesh.new()
 	mshGlow.size = Vector3(0.03, _leaf_size().y - 0.4, FLT_THICK + 0.01)
 	var objTool: SurfaceTool = SurfaceTool.new()

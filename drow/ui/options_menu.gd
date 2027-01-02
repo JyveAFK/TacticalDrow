@@ -56,6 +56,10 @@ func _make_picture(nodColumn: VBoxContainer) -> void:
 		func(intIndex: int) -> void:
 			GameSettings.intReflections = intIndex
 			_changed()), FLT_LABEL))
+	nodColumn.add_child(Ui.row("Indoor shine", Ui.slider(GameSettings.fltIndoorShine, 0.0, 1.0, 0.05,
+		func(fltValue: float) -> void:
+			GameSettings.fltIndoorShine = fltValue
+			_changed()), FLT_LABEL))
 	var arrSheets: Array[int] = [CityOptions.Sheet.OFF]
 	arrSheets.append_array(SharedSheet.choices().filter(func(intOne: int) -> bool: return intOne != CityOptions.Sheet.OFF))
 	var arrSheetNames: Array[String] = []

@@ -144,6 +144,10 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   are on 1. By themselves the mates fight with the first gun of their class and never use the skill; a scout is noticed later, a healer gets people up twice as fast.
   Run in Godot 4.8 in the cloud: a part of its own in the mission check, whole missions in all three buildings, and looked at in pictures. Not tested: how any of it feels or sounds, how strong each class is for
   a person, a real gamepad. The guns and sounds are placeholders. Later: other clans' versions of the guns, to steal.
+- **Rooms toned down** (2027-01-02): floors, walls and ceilings are no longer one shiny material everywhere. Each kind of room has its own, two or so that take turns: carpet, rubber, bare concrete, boards, steel. Shiny only where
+  it suits: one of the two laboratory floors and one of the executive floor's. Ceilings are lit by their own room's lamps now; they were nearly black. Furniture, doors and lifts are duller too. Both in the plain look and with a texture
+  sheet, where how dull a surface is goes by our numbers, not by the sheet. "Indoor shine" in Options, Picture, turns it all up or down as you look. Run in Godot 4.8 in the cloud: looked at in pictures, plain and with the city's own sheet,
+  before and after; the mission checks. Not tested: your own sheet, the frame rate on a real machine.
 - Next, after Jyve has tried the raid: a second building and a skybridge; then landing at the car park, and basements; then sites of up to four buildings that remember what you did.
 - Next: 5 more kinds of mission and the way in and out made richer, 6 a city that reacts, 7 breadth.
 - **Hands that hold the guns** (2027-01-02): on all twelve, in your hands and the team's, each palm lies on the gun and the fingers go round the grip; the grips lean back now, and have a trigger. The silenced burst rifle is held on its hand guard,
@@ -172,13 +176,13 @@ Q dreamwalk (into who you look at, or who is best; and home; hold and scroll for
 M the raid's map, H call the gunship or send it off, T subway train, Esc menu, F3 frame rate, F4 where bots can walk, F fly over the city and back.
 The team: 2 follow me; hold 2 move there; hold 2 and scroll: cover (by twos; how they start), stick close, hold where you look, attack where you look, fall back behind you. Tab: what is on the keys, which two guns you carry, and which class each mate has.
 In the gunship: right mouse zooms at the gun, P the gun or the pilot's seat, G the other door, L land on the roof. Flying: W S A D, Q E sideways, Space up, C down, mouse to look, V view.
-Puddles and reflections: Esc, Options.
+Puddles, reflections and how much rooms shine: Esc, Options.
 
 ## Your texture sheet
 
 The city's one texture sheet (neon_shared/docs/OWN_MODELS.md, "One sheet for everything") also paints the Tower's floors, its lift and the gunship. Copy `user_models/shared_sheet/`
 from your BubbleCity or NeonPizza folder to the same place here: git ignores it, so it never goes to GitHub. The plain look is the default: pick the sheet in
-Options, Picture, "Building textures" (off, or on again, counts from the next time the city loads). Without the files only the city's own sheet is offered there. Which part gets which area of the sheet is in `looks/sheet_looks.tres`, with how much of each part's own colour and
+Options, Picture, "Building textures" (off, or on again, counts from the next time the city loads). Without the files only the city's own sheet is offered there. Which area of the sheet the floors, walls and ceilings of each kind of room get is in `looks/room_looks.tres`; the other parts' are in `looks/sheet_looks.tres`, with how much of each part's own colour and
 of the sheet's metal is kept. The people, the rifles, glass, plants and whatever glows keep their own looks.
 
 ## Checking a change
@@ -224,7 +228,7 @@ others: a whole character too, of whom only the arms are shown. Without a model,
   `mission/gunship_ride.gd` (`GunshipRide`): the gunship in the mission: ways and circles with nothing in them, the seats and your view from them, when it
   lands, waits, comes and goes. `gunship/door_gun.tres`: what the door gun's bullets do.
 - `tower/tower_plan.gd` (`TowerPlan`): what each floor is made of, from a number; plain boxes. `tower/tower.gd` (`Tower`): those boxes built, lit, solid and
-  walkable. `tower/tower_lift.gd` (`TowerLift`): a lift, its button and who it waits for; the team gets in with `Squad._board()`. BubbleCity's buildings are empty shells, so the floors are ours.
+  walkable. `tower/tower_mesh.gd` (`TowerMesh`): what you see of them, cut where one room ends (`TowerPlan.Zone`). `tower/tower_lift.gd` (`TowerLift`): a lift, its button and who it waits for; the team gets in with `Squad._board()`. BubbleCity's buildings are empty shells, so the floors are ours.
 - `tower/tower_rooms.gd` (`TowerRooms`): **the hand-made rooms**, drawn in letters, one letter a square metre. To add one, copy one and change its letters (what each means is at the
   top of the file), then run `check_rooms.gd`. `tower/wide_plan.gd` (`WidePlan`, a `TowerPlan`): the wide building from them: which floors, which rooms, corridors, doors, ways down.
   `tower/wide_map.gd` (`WideMap`): its walkable map, floor by floor. `tower/tower_doors.gd` (`TowerDoors`): the sliding doors.
@@ -305,8 +309,9 @@ others: a whole character too, of whom only the arms are shown. Without a model,
   `test/check_wide.gd` (`CheckWide`): the wide building. `test/check_raid.gd` (`CheckRaid`): the raid. `test/check_lift.gd` (`CheckLift`): the lift and its button, for both.
 - `test/guns.tscn` (+ `guns.gd`): pictures of every gun in your hands and a team mate's, and of loading it: `godot --path . res://drow/test/guns.tscn -- --out=FOLDER` (also `--only=crossbow`, `--left`).
 - `test/people.tscn` (+ `people.gd`): all the people do, side by side, and its check (your own arms too).
-- `looks/sheet_parts.gd` (`SheetParts`, + `sheet_parts.gdshader`): paints the Tower, the lift and the gunship from the city's texture sheet, with one material that shows the
-  buildings' own pictures. `looks/sheet_looks.gd` (`SheetLooks`), `sheet_looks.tres`: **which area goes where**.
+- `looks/room_looks.tres` (`RoomLooks`, `RoomLook`, `SurfaceLook`): **what each kind of room is made of**: colour, how dull, how metallic, and the sheet's area, for floors, walls and ceilings. Open it in the inspector.
+- `looks/sheet_parts.gd` (`SheetParts`, + `sheet_parts.gdshader`): the one material of everything in the Tower that doesn't glow, its doors and its lift, plain or from the city's texture sheet, and of the gunship when a sheet is on. It shows the
+  buildings' own pictures, and has the "Indoor shine" option. `looks/sheet_looks.gd` (`SheetLooks`), `sheet_looks.tres`: **which area goes where**.
 - `sound/`: placeholder sounds, made by `tools/make_sounds.py`.
 - `tools/check_overlaps.gd`: finds faces of the Tower's boxes in the same place, which flicker. Run it after changing `tower_plan.gd`; the first lines of the
   file say how.

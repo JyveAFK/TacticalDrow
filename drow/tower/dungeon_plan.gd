@@ -155,6 +155,7 @@ func _level(intLevel: int) -> void:
 	objNow.fltY = height_of(intLevel)
 	objNow.vc2Size = vc2Size
 	arrLevels.append(objNow)
+	objNow.intPick = arrLevels.size()
 	arrTaken.clear()
 	if intLevel < intFloors:
 		objNow.enmDown = arrLinks[intLevel].enmWay
@@ -595,6 +596,7 @@ func _make_row(objDraft: Draft, intRow: int) -> void:
 			var fltNear: float = fltRow * (FLT_WALL_OUT if _is_open(objSlot) and _is_open(arrSlots[objSlot.intTo + 1]) else FLT_WALL_OUT + 0.1)
 			_wall_line(true, fltTo, minf(fltNear, fltFar), maxf(fltNear, fltFar), arrSide, true)
 		if not objSlot.bolSealed:
+			_zone(Vector2(fltFrom, fltWall), Vector2(fltTo, fltFar), _looks_of(objSlot))
 			for intC: int in range(objSlot.intFrom, objSlot.intTo + 1):
 				_lamp(_column_x(intC), fltRow * FLT_SIDE_Z)
 
@@ -610,6 +612,7 @@ func _make_middle(objDraft: Draft) -> void:
 			continue
 		var objSlot: Slot = objDraft.arrMiddle[intI]
 		if not objSlot.bolSealed:
+			_zone(Vector2(fltFrom, -FLT_IN), Vector2(fltTo, FLT_IN), _looks_of(objSlot))
 			_furnish(objSlot.objRoom, Vector2(fltMiddle, 0.0), objSlot.fltFlip, 1.0, Rect2(fltFrom + 0.05, -FLT_IN, fltTo - fltFrom - 0.1, FLT_IN * 2.0))
 			_lamp(fltMiddle, 0.0)
 		if not _is_open(objSlot):

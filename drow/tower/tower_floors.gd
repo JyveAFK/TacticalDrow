@@ -54,8 +54,7 @@ func setup(nodNewTower: Tower) -> void:
 	objPlan = nodTower.objPlan as DungeonPlan
 	for objLevel: TowerPlan.Level in objPlan.arrLevels:
 		arrStoreys.append(Storey.new())
-	if SharedSheet.bolOn:
-		SheetParts.material() # Made here, not on the other thread.
+	SheetParts.material() # Made here, not on the other thread.
 
 
 func _exit_tree() -> void:
@@ -144,7 +143,7 @@ func _begin(intLevel: int) -> void:
 ## On another thread.
 func _think(objStorey: Storey, intLevel: int) -> void:
 	var intFrom: int = Time.get_ticks_usec()
-	objStorey.mshAll = Tower.mesh_of(objPlan.arrLevels[intLevel], nodTower.arrLooks)
+	objStorey.mshAll = TowerMesh.make(objPlan, intLevel, nodTower.arrLooks)
 	objStorey.resMap = WideMap.bake_floor(objPlan, intLevel)
 	mtxTimes.lock()
 	fltThought = maxf(fltThought, float(Time.get_ticks_usec() - intFrom) / 1000.0)

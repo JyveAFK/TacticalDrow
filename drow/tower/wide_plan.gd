@@ -166,6 +166,7 @@ func _level(intLevel: int) -> void:
 	objNow = Level.new()
 	objNow.fltY = height_of(intLevel)
 	arrLevels.append(objNow)
+	objNow.intPick = arrLevels.size()
 	arrTaken.clear()
 	_slab(intLevel)
 	if intLevel < intFloors:
@@ -418,6 +419,11 @@ func _choose_rooms(arrSlots: Array[Slot], enmKind: TowerRooms.Kind, arrUsed: Arr
 		_place(arrSlots, intI, objRoom)
 
 
+## For _zone().
+static func _looks_of(objSlot: Slot) -> int:
+	return objSlot.objRoom.enmKind if objSlot.objRoom != null else -1
+
+
 static func _column_x(intColumn: int) -> float:
 	return (float(intColumn) - float(INT_COLUMNS - 1) * 0.5) * FLT_COLUMN
 
@@ -454,6 +460,7 @@ func _build_row(arrSlots: Array[Slot], fltRow: float) -> void:
 					arrSide.append(fltRow * FLT_SIDE_Z)
 				var fltNear: float = fltRow * (FLT_WALL_OUT + 0.1 if not bolOpen or objNext.bolLink or not objNext.objRoom.bolOpen else FLT_WALL_OUT)
 				_wall_line(true, fltTo, minf(fltNear, fltFar), maxf(fltNear, fltFar), arrSide, true)
+		_zone(Vector2(fltFrom, fltWall), Vector2(fltTo, fltFar), _looks_of(objSlot))
 		for intC: int in range(objSlot.intFrom, objSlot.intTo + 1):
 			_lamp(_column_x(intC), fltRow * FLT_SIDE_Z)
 		intI = objSlot.intTo + 1
@@ -473,6 +480,7 @@ func _build_middle() -> void:
 		var objRoom: TowerRooms.Room = _pick(TowerRooms.Kind.CORE, TowerRooms.INT_WIDE, arrUsed)
 		arrUsed.append(objRoom)
 		var fltFlip: float = -1.0 if objRandom.randf() < 0.5 else 1.0
+		_zone(Vector2(fltFrom, -FLT_IN), Vector2(fltTo, FLT_IN), objRoom.enmKind)
 		_furnish(objRoom, Vector2(fltMiddle, 0.0), fltFlip, 1.0, Rect2(fltFrom + 0.05, -FLT_IN, fltTo - fltFrom - 0.1, FLT_IN * 2.0))
 		if not objRoom.bolOpen:
 			_wall_line(false, -FLT_IN, fltFrom, fltTo, _doors_of(objRoom, 0, fltMiddle, fltFlip), true)

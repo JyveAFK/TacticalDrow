@@ -1,0 +1,451 @@
+[gd_resource type="Resource" script_class="RoomLooks" format=3]
+
+[ext_resource type="Script" path="res://drow/looks/room_looks.gd" id="1_looks"]
+[ext_resource type="Script" path="res://drow/looks/room_look.gd" id="2_room"]
+[ext_resource type="Script" path="res://drow/looks/surface_look.gd" id="3_surface"]
+
+[sub_resource type="Resource" id="offices_floor_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.19, 0.22, 0.28, 1)
+fltRough = 0.95
+strArea = "concrete"
+fltTint = 1.0
+
+[sub_resource type="Resource" id="offices_floor_2"]
+script = ExtResource("3_surface")
+colOwn = Color(0.28, 0.26, 0.24, 1)
+fltRough = 0.93
+strArea = "concrete"
+fltTint = 1.0
+
+[sub_resource type="Resource" id="offices_wall_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.5, 0.52, 0.57, 1)
+fltRough = 0.9
+strArea = "concrete"
+
+[sub_resource type="Resource" id="offices_wall_2"]
+script = ExtResource("3_surface")
+colOwn = Color(0.4, 0.46, 0.52, 1)
+fltRough = 0.88
+strArea = "concrete"
+
+[sub_resource type="Resource" id="offices_ceiling_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.34, 0.35, 0.38, 1)
+fltRough = 0.97
+strArea = "concrete"
+
+[sub_resource type="Resource" id="labs_floor_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.4, 0.45, 0.46, 1)
+fltRough = 0.36
+strArea = "concrete"
+
+[sub_resource type="Resource" id="labs_floor_2"]
+script = ExtResource("3_surface")
+colOwn = Color(0.31, 0.36, 0.37, 1)
+fltRough = 0.7
+strArea = "concrete"
+
+[sub_resource type="Resource" id="labs_wall_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.56, 0.61, 0.61, 1)
+fltRough = 0.7
+strArea = "yellow panels"
+fltTint = 1.0
+
+[sub_resource type="Resource" id="labs_wall_2"]
+script = ExtResource("3_surface")
+colOwn = Color(0.5, 0.56, 0.55, 1)
+fltRough = 0.85
+strArea = "concrete"
+
+[sub_resource type="Resource" id="labs_ceiling_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.42, 0.45, 0.45, 1)
+fltRough = 0.95
+strArea = "concrete"
+
+[sub_resource type="Resource" id="flats_floor_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.33, 0.21, 0.14, 1)
+fltRough = 0.68
+strArea = "planks"
+
+[sub_resource type="Resource" id="flats_floor_2"]
+script = ExtResource("3_surface")
+colOwn = Color(0.25, 0.17, 0.28, 1)
+fltRough = 0.96
+strArea = "concrete"
+fltTint = 1.0
+
+[sub_resource type="Resource" id="flats_wall_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.5, 0.43, 0.44, 1)
+fltRough = 0.93
+strArea = "concrete"
+
+[sub_resource type="Resource" id="flats_wall_2"]
+script = ExtResource("3_surface")
+colOwn = Color(0.38, 0.36, 0.49, 1)
+fltRough = 0.92
+strArea = "concrete"
+
+[sub_resource type="Resource" id="flats_ceiling_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.36, 0.32, 0.34, 1)
+fltRough = 0.97
+strArea = "concrete"
+
+[sub_resource type="Resource" id="servers_floor_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.13, 0.145, 0.17, 1)
+fltRough = 0.84
+strArea = "tyre tread"
+fltTint = 1.0
+
+[sub_resource type="Resource" id="servers_floor_2"]
+script = ExtResource("3_surface")
+colOwn = Color(0.22, 0.24, 0.27, 1)
+fltRough = 0.62
+fltMetal = 0.4
+strArea = "tread plate"
+
+[sub_resource type="Resource" id="servers_wall_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.3, 0.34, 0.4, 1)
+fltRough = 0.7
+fltMetal = 0.3
+strArea = "steel sheet"
+
+[sub_resource type="Resource" id="servers_wall_2"]
+script = ExtResource("3_surface")
+colOwn = Color(0.38, 0.42, 0.48, 1)
+fltRough = 0.88
+strArea = "concrete"
+
+[sub_resource type="Resource" id="servers_ceiling_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.17, 0.19, 0.22, 1)
+fltRough = 0.88
+fltMetal = 0.1
+strArea = "steel sheet"
+
+[sub_resource type="Resource" id="guards_floor_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.26, 0.28, 0.23, 1)
+fltRough = 0.9
+strArea = "concrete"
+
+[sub_resource type="Resource" id="guards_floor_2"]
+script = ExtResource("3_surface")
+colOwn = Color(0.17, 0.17, 0.165, 1)
+fltRough = 0.86
+strArea = "tyre tread"
+fltTint = 1.0
+
+[sub_resource type="Resource" id="guards_wall_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.43, 0.44, 0.37, 1)
+fltRough = 0.92
+strArea = "concrete"
+
+[sub_resource type="Resource" id="guards_wall_2"]
+script = ExtResource("3_surface")
+colOwn = Color(0.34, 0.38, 0.32, 1)
+fltRough = 0.82
+strArea = "yellow panels"
+fltTint = 1.0
+
+[sub_resource type="Resource" id="guards_ceiling_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.32, 0.32, 0.29, 1)
+fltRough = 0.97
+strArea = "concrete"
+
+[sub_resource type="Resource" id="stores_floor_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.32, 0.3, 0.27, 1)
+fltRough = 0.94
+strArea = "concrete"
+
+[sub_resource type="Resource" id="stores_floor_2"]
+script = ExtResource("3_surface")
+colOwn = Color(0.26, 0.25, 0.24, 1)
+fltRough = 0.64
+fltMetal = 0.4
+strArea = "tread plate"
+
+[sub_resource type="Resource" id="stores_wall_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.45, 0.41, 0.35, 1)
+fltRough = 0.95
+strArea = "concrete"
+
+[sub_resource type="Resource" id="stores_wall_2"]
+script = ExtResource("3_surface")
+colOwn = Color(0.34, 0.33, 0.32, 1)
+fltRough = 0.74
+fltMetal = 0.25
+strArea = "steel sheet"
+
+[sub_resource type="Resource" id="stores_ceiling_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.24, 0.23, 0.21, 1)
+fltRough = 0.97
+strArea = "concrete"
+
+[sub_resource type="Resource" id="board_floor_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.19, 0.105, 0.07, 1)
+fltRough = 0.36
+strArea = "planks"
+
+[sub_resource type="Resource" id="board_floor_2"]
+script = ExtResource("3_surface")
+colOwn = Color(0.2, 0.08, 0.09, 1)
+fltRough = 0.96
+strArea = "concrete"
+fltTint = 1.0
+
+[sub_resource type="Resource" id="board_wall_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.3, 0.18, 0.12, 1)
+fltRough = 0.66
+strArea = "planks"
+
+[sub_resource type="Resource" id="board_wall_2"]
+script = ExtResource("3_surface")
+colOwn = Color(0.45, 0.38, 0.32, 1)
+fltRough = 0.88
+strArea = "concrete"
+
+[sub_resource type="Resource" id="board_ceiling_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.32, 0.27, 0.23, 1)
+fltRough = 0.95
+strArea = "concrete"
+
+[sub_resource type="Resource" id="empty_floor_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.25, 0.25, 0.26, 1)
+fltRough = 0.97
+strArea = "concrete"
+
+[sub_resource type="Resource" id="empty_floor_2"]
+script = ExtResource("3_surface")
+colOwn = Color(0.3, 0.285, 0.26, 1)
+fltRough = 0.95
+strArea = "concrete"
+
+[sub_resource type="Resource" id="empty_wall_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.4, 0.41, 0.43, 1)
+fltRough = 0.96
+strArea = "concrete"
+
+[sub_resource type="Resource" id="empty_ceiling_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.2, 0.2, 0.21, 1)
+fltRough = 0.98
+strArea = "concrete"
+
+[sub_resource type="Resource" id="core_floor_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.24, 0.25, 0.27, 1)
+fltRough = 0.92
+strArea = "concrete"
+
+[sub_resource type="Resource" id="core_floor_2"]
+script = ExtResource("3_surface")
+colOwn = Color(0.16, 0.165, 0.18, 1)
+fltRough = 0.85
+strArea = "tyre tread"
+fltTint = 1.0
+
+[sub_resource type="Resource" id="core_wall_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.46, 0.47, 0.5, 1)
+fltRough = 0.92
+strArea = "concrete"
+
+[sub_resource type="Resource" id="core_wall_2"]
+script = ExtResource("3_surface")
+colOwn = Color(0.36, 0.39, 0.44, 1)
+fltRough = 0.9
+strArea = "concrete"
+
+[sub_resource type="Resource" id="core_ceiling_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.29, 0.3, 0.32, 1)
+fltRough = 0.97
+strArea = "concrete"
+
+[sub_resource type="Resource" id="security_floor_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.14, 0.15, 0.18, 1)
+fltRough = 0.84
+strArea = "tyre tread"
+fltTint = 1.0
+
+[sub_resource type="Resource" id="security_wall_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.26, 0.29, 0.34, 1)
+fltRough = 0.7
+fltMetal = 0.3
+strArea = "steel sheet"
+
+[sub_resource type="Resource" id="security_ceiling_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.17, 0.18, 0.21, 1)
+fltRough = 0.88
+fltMetal = 0.1
+strArea = "steel sheet"
+
+[sub_resource type="Resource" id="vault_floor_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.2, 0.2, 0.23, 1)
+fltRough = 0.5
+fltMetal = 0.5
+strArea = "tread plate"
+
+[sub_resource type="Resource" id="vault_wall_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.29, 0.28, 0.32, 1)
+fltRough = 0.56
+fltMetal = 0.45
+strArea = "steel sheet"
+
+[sub_resource type="Resource" id="vault_ceiling_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.19, 0.18, 0.2, 1)
+fltRough = 0.85
+fltMetal = 0.15
+strArea = "steel sheet"
+
+[sub_resource type="Resource" id="corridor_floor_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.22, 0.23, 0.26, 1)
+fltRough = 0.86
+strArea = "concrete"
+
+[sub_resource type="Resource" id="corridor_floor_2"]
+script = ExtResource("3_surface")
+colOwn = Color(0.15, 0.16, 0.18, 1)
+fltRough = 0.84
+strArea = "tyre tread"
+fltTint = 1.0
+
+[sub_resource type="Resource" id="corridor_floor_3"]
+script = ExtResource("3_surface")
+colOwn = Color(0.29, 0.28, 0.27, 1)
+fltRough = 0.9
+strArea = "concrete"
+
+[sub_resource type="Resource" id="corridor_wall_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.47, 0.48, 0.53, 1)
+fltRough = 0.9
+strArea = "concrete"
+
+[sub_resource type="Resource" id="corridor_wall_2"]
+script = ExtResource("3_surface")
+colOwn = Color(0.39, 0.42, 0.47, 1)
+fltRough = 0.9
+strArea = "concrete"
+
+[sub_resource type="Resource" id="corridor_ceiling_1"]
+script = ExtResource("3_surface")
+colOwn = Color(0.28, 0.29, 0.32, 1)
+fltRough = 0.96
+strArea = "concrete"
+
+[sub_resource type="Resource" id="offices"]
+script = ExtResource("2_room")
+arrFloors = Array[ExtResource("3_surface")]([SubResource("offices_floor_1"), SubResource("offices_floor_2")])
+arrWalls = Array[ExtResource("3_surface")]([SubResource("offices_wall_1"), SubResource("offices_wall_2")])
+arrCeilings = Array[ExtResource("3_surface")]([SubResource("offices_ceiling_1")])
+
+[sub_resource type="Resource" id="labs"]
+script = ExtResource("2_room")
+arrFloors = Array[ExtResource("3_surface")]([SubResource("labs_floor_1"), SubResource("labs_floor_2")])
+arrWalls = Array[ExtResource("3_surface")]([SubResource("labs_wall_1"), SubResource("labs_wall_2")])
+arrCeilings = Array[ExtResource("3_surface")]([SubResource("labs_ceiling_1")])
+
+[sub_resource type="Resource" id="flats"]
+script = ExtResource("2_room")
+arrFloors = Array[ExtResource("3_surface")]([SubResource("flats_floor_1"), SubResource("flats_floor_2")])
+arrWalls = Array[ExtResource("3_surface")]([SubResource("flats_wall_1"), SubResource("flats_wall_2")])
+arrCeilings = Array[ExtResource("3_surface")]([SubResource("flats_ceiling_1")])
+
+[sub_resource type="Resource" id="servers"]
+script = ExtResource("2_room")
+arrFloors = Array[ExtResource("3_surface")]([SubResource("servers_floor_1"), SubResource("servers_floor_2")])
+arrWalls = Array[ExtResource("3_surface")]([SubResource("servers_wall_1"), SubResource("servers_wall_2")])
+arrCeilings = Array[ExtResource("3_surface")]([SubResource("servers_ceiling_1")])
+
+[sub_resource type="Resource" id="guards"]
+script = ExtResource("2_room")
+arrFloors = Array[ExtResource("3_surface")]([SubResource("guards_floor_1"), SubResource("guards_floor_2")])
+arrWalls = Array[ExtResource("3_surface")]([SubResource("guards_wall_1"), SubResource("guards_wall_2")])
+arrCeilings = Array[ExtResource("3_surface")]([SubResource("guards_ceiling_1")])
+
+[sub_resource type="Resource" id="stores"]
+script = ExtResource("2_room")
+arrFloors = Array[ExtResource("3_surface")]([SubResource("stores_floor_1"), SubResource("stores_floor_2")])
+arrWalls = Array[ExtResource("3_surface")]([SubResource("stores_wall_1"), SubResource("stores_wall_2")])
+arrCeilings = Array[ExtResource("3_surface")]([SubResource("stores_ceiling_1")])
+
+[sub_resource type="Resource" id="board"]
+script = ExtResource("2_room")
+arrFloors = Array[ExtResource("3_surface")]([SubResource("board_floor_1"), SubResource("board_floor_2")])
+arrWalls = Array[ExtResource("3_surface")]([SubResource("board_wall_1"), SubResource("board_wall_2")])
+arrCeilings = Array[ExtResource("3_surface")]([SubResource("board_ceiling_1")])
+
+[sub_resource type="Resource" id="empty"]
+script = ExtResource("2_room")
+arrFloors = Array[ExtResource("3_surface")]([SubResource("empty_floor_1"), SubResource("empty_floor_2")])
+arrWalls = Array[ExtResource("3_surface")]([SubResource("empty_wall_1")])
+arrCeilings = Array[ExtResource("3_surface")]([SubResource("empty_ceiling_1")])
+
+[sub_resource type="Resource" id="core"]
+script = ExtResource("2_room")
+arrFloors = Array[ExtResource("3_surface")]([SubResource("core_floor_1"), SubResource("core_floor_2")])
+arrWalls = Array[ExtResource("3_surface")]([SubResource("core_wall_1"), SubResource("core_wall_2")])
+arrCeilings = Array[ExtResource("3_surface")]([SubResource("core_ceiling_1")])
+
+[sub_resource type="Resource" id="security"]
+script = ExtResource("2_room")
+arrFloors = Array[ExtResource("3_surface")]([SubResource("security_floor_1")])
+arrWalls = Array[ExtResource("3_surface")]([SubResource("security_wall_1")])
+arrCeilings = Array[ExtResource("3_surface")]([SubResource("security_ceiling_1")])
+
+[sub_resource type="Resource" id="vault"]
+script = ExtResource("2_room")
+arrFloors = Array[ExtResource("3_surface")]([SubResource("vault_floor_1")])
+arrWalls = Array[ExtResource("3_surface")]([SubResource("vault_wall_1")])
+arrCeilings = Array[ExtResource("3_surface")]([SubResource("vault_ceiling_1")])
+
+[sub_resource type="Resource" id="corridor"]
+script = ExtResource("2_room")
+arrFloors = Array[ExtResource("3_surface")]([SubResource("corridor_floor_1"), SubResource("corridor_floor_2"), SubResource("corridor_floor_3")])
+arrWalls = Array[ExtResource("3_surface")]([SubResource("corridor_wall_1"), SubResource("corridor_wall_2")])
+arrCeilings = Array[ExtResource("3_surface")]([SubResource("corridor_ceiling_1")])
+
+[resource]
+script = ExtResource("1_looks")
+dicRooms = Dictionary[int, ExtResource("2_room")]({
+0: SubResource("offices"),
+1: SubResource("labs"),
+2: SubResource("flats"),
+3: SubResource("servers"),
+4: SubResource("guards"),
+5: SubResource("stores"),
+6: SubResource("board"),
+7: SubResource("empty"),
+8: SubResource("core"),
+9: SubResource("security"),
+10: SubResource("vault")
+})
+resCorridor = SubResource("corridor")
