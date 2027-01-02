@@ -249,7 +249,7 @@ func _make_cabin(vc3At: Vector3) -> Cabin:
 	objOut.nodAt.position = vc3At
 	add_child(objOut.nodAt)
 	const FLT_IN: float = TowerPlan.FLT_LIFT_HALF
-	var matMetal: StandardMaterial3D = Tower._look(Color(0.3, 0.32, 0.37), 0.35, 0.6)
+	var matMetal: StandardMaterial3D = Tower._look(Color(0.3, 0.32, 0.37), 0.5, 0.6)
 	var matGlow: StandardMaterial3D = Tower._glow(COL_INSIDE, 1.6)
 	_box(objOut.nodAt, Vector3(FLT_IN * 2.0, 0.08, FLT_IN * 2.0), Vector3(0.0, 2.66, 0.0), matMetal)
 	_box(objOut.nodAt, Vector3(1.6, 0.03, 1.6), Vector3(0.0, 2.6, 0.0), matGlow)
@@ -291,12 +291,12 @@ static func _box(nodIn: Node3D, vc3Size: Vector3, vc3At: Vector3, matLook: Mater
 	mshBox.material = matLook
 	var nodBox: MeshInstance3D = MeshInstance3D.new()
 	nodBox.mesh = mshBox
-	# Its metal is on the city's texture sheet, if there is one; what glows isn't.
+	# Its metal follows the shine picked in the options, and is on the city's texture sheet, if there is one; what glows isn't.
 	var matPlain: StandardMaterial3D = matLook as StandardMaterial3D
 	var intArea: int = SheetParts.area(SheetParts.RES_LOOKS.strLift)
-	if intArea >= 0 and matPlain != null and not matPlain.emission_enabled:
+	if matPlain != null and not matPlain.emission_enabled:
 		var objSheet: SheetParts.Builder = SheetParts.Builder.new()
-		objSheet.add(mshBox.get_faces(), matPlain.albedo_color, intArea)
+		objSheet.add(mshBox.get_faces(), matPlain.albedo_color, intArea, SheetParts.finish_of(matPlain))
 		var mshSheet: ArrayMesh = ArrayMesh.new()
 		objSheet.put(mshSheet)
 		nodBox.mesh = mshSheet

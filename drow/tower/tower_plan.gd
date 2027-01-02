@@ -97,6 +97,16 @@ class Area:
 	var arrBeside: Array[int] = []
 
 
+## A room, for what its floor, walls and ceiling look like (RoomLooks).
+class Zone:
+	extends RefCounted
+	var rctAt: Rect2 = Rect2()
+	## TowerRooms.Kind, or -1: as a corridor.
+	var intKind: int = -1
+	## Which one of the looks that kind has.
+	var intPick: int = 0
+
+
 ## Something to find: where it stands and what it is.
 class Find:
 	extends RefCounted
@@ -135,6 +145,10 @@ class Level:
 	## How long and how deep the floor is.
 	var vc2Size: Vector2 = Vector2.ZERO
 	var arrAreas: Array[Area] = []
+	var arrZones: Array[Zone] = []
+	## As in Zone, for all that is in none of them.
+	var intKind: int = -1
+	var intPick: int = 0
 	var arrFinds: Array[Find] = []
 	var arrDisplays: Array[Display] = []
 
@@ -240,6 +254,16 @@ func _span(vc3A: Vector3, vc3B: Vector3, intLook: int, bolSolid: bool = true) ->
 	return _add((vc3A + vc3B) * 0.5, (vc3B - vc3A).abs(), intLook, bolSolid)
 
 
+## A room between x and x and z and z, in any order, for its looks.
+func _zone(vc2A: Vector2, vc2B: Vector2, intKind: int) -> void:
+	var objZone: Zone = Zone.new()
+	objZone.rctAt = Rect2(vc2A, vc2B - vc2A).abs()
+	objZone.intKind = intKind
+	# In turn, and from another one on each floor; not by objRandom, which would change the building.
+	objZone.intPick = arrLevels.size() * 3 + objNow.arrZones.size()
+	objNow.arrZones.append(objZone)
+
+
 ## A screen you use; fltFaces: along z, 1 or -1.
 func _display(vc3At: Vector3, vc2Size: Vector2, fltFaces: float, enmWhat: DisplayKind) -> Display:
 	var objDisplay: Display = Display.new()
@@ -269,6 +293,7 @@ func _level(intLevel: int) -> void:
 	objNow = Level.new()
 	objNow.fltY = height_of(intLevel)
 	arrLevels.append(objNow)
+	objNow.intPick = arrLevels.size()
 	arrTaken.clear()
 	arrTaken.append(Rect2(-2.6, vc2Lift.y - 4.2, 5.2, 7.0)) # In front of the lift.
 	_slab(intLevel)
@@ -494,6 +519,7 @@ func _crate(fltX: float, fltZ: float, vc3Size: Vector3) -> void:
 ## Open offices, with a meeting room behind glass at either end.
 func _offices() -> void:
 	objNow.strName = "Offices"
+	objNow.intKind = TowerRooms.Kind.OFFICES
 	objNow.colLamp = Color(0.8, 0.9, 1.0)
 	_wall_across(-6.5, [-7.5, 4.0], Look.WALL)
 	_wall_across(7.0, [-3.0, 8.0], Look.WALL)
@@ -505,6 +531,7 @@ func _offices() -> void:
 ## Rows of racks, taller than you.
 func _servers() -> void:
 	objNow.strName = "Servers"
+	objNow.intKind = TowerRooms.Kind.SERVERS
 	objNow.colLamp = Color(0.45, 0.75, 1.0)
 	_wall_across(0.0, [-8.0, 2.6])
 	if bolQuiet: # Over the two doors, on the side you come from.
@@ -524,6 +551,7 @@ func _servers() -> void:
 ## The directors' lounge: pillars, planters, sofas and a bar.
 func _lounge() -> void:
 	objNow.strName = "Lounge"
+	objNow.intKind = TowerRooms.Kind.BOARD
 	objNow.colLamp = Color(1.0, 0.72, 0.5)
 	if _take(0.0, -9.6, Vector2(7.0, 0.8)):
 		_stand(0.0, -9.6, Vector3(7.0, 1.12, 0.8), Look.WOOD)
@@ -543,6 +571,7 @@ func _lounge() -> void:
 ## Security's stores: crates, high and low.
 func _stores() -> void:
 	objNow.strName = "Stores"
+	objNow.intKind = TowerRooms.Kind.STORES
 	objNow.colLamp = Color(1.0, 0.85, 0.6)
 	_wall_across(-3.6, [-3.4, 8.2])
 	_wall_across(6.0, [-8.2, 3.6])
@@ -559,6 +588,7 @@ func _stores() -> void:
 ## The bottom floor: the vault in the middle with what you came for, and barriers round it.
 func _vault() -> void:
 	objNow.strName = "Vault"
+	objNow.intKind = TowerRooms.Kind.VAULT
 	objNow.colLamp = Color(1.0, 0.45, 0.4)
 	var fltHigh: float = FLT_STOREY - FLT_SLAB
 	const FLT_X: float = 4.5

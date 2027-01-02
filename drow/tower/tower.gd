@@ -68,7 +68,7 @@ func setup(objNewPlan: TowerPlan, nodNewNav: NavTiles, nodNewCamera: Node3D) -> 
 	var nodGlass: StaticBody3D = _body(INT_GLASS_LAYER)
 	for intLevel: int in range(objPlan.arrLevels.size()):
 		var objLevel: TowerPlan.Level = objPlan.arrLevels[intLevel]
-		_draw_level(objLevel, ARR_RENDER_LAYERS[intLevel % 2])
+		_draw_level(intLevel, ARR_RENDER_LAYERS[intLevel % 2])
 		_hang_lamps(intLevel, self)
 		hang_fans(intLevel, self)
 		nodDoors.make_floor(intLevel)
@@ -243,40 +243,22 @@ static func is_glass(objPart: TowerPlan.Part) -> bool:
 	return objPart.intLook == TowerPlan.Look.GLASS or objPart.intLook == TowerPlan.INT_UNSEEN_GLASS
 
 
-static func _place_of(objPart: TowerPlan.Part) -> Transform3D:
-	return Transform3D(Basis(Vector3.RIGHT, objPart.fltLean), objPart.vc3At)
-
-
 static func _add_shape(nodBody: StaticBody3D, objPart: TowerPlan.Part) -> void:
 	var shpBox: BoxShape3D = BoxShape3D.new()
 	shpBox.size = objPart.vc3Size
 	var nodShape: CollisionShape3D = CollisionShape3D.new()
 	nodShape.shape = shpBox
-	nodShape.transform = _place_of(objPart)
+	nodShape.transform = TowerMesh.place_of(objPart)
 	nodBody.add_child(nodShape)
 
 
-## A box's faces: the way out, then the two ways along it.
-const ARR_FACES: Array[Array] = [
-	[Vector3.UP, Vector3.RIGHT, Vector3.BACK], [Vector3.DOWN, Vector3.RIGHT, Vector3.FORWARD],
-	[Vector3.RIGHT, Vector3.BACK, Vector3.UP], [Vector3.LEFT, Vector3.FORWARD, Vector3.UP],
-	[Vector3.BACK, Vector3.LEFT, Vector3.UP], [Vector3.FORWARD, Vector3.RIGHT, Vector3.UP]]
-
-
 static func _add_faces(pckTo: PackedVector3Array, objPart: TowerPlan.Part) -> void:
-	var trnPart: Transform3D = _place_of(objPart)
-	var vc3Half: Vector3 = objPart.vc3Size * 0.5
-	for arrFace: Array in ARR_FACES:
-		var vc3Out: Vector3 = (arrFace[0] as Vector3) * vc3Half
-		var vc3U: Vector3 = (arrFace[1] as Vector3) * vc3Half
-		var vc3V: Vector3 = (arrFace[2] as Vector3) * vc3Half
-		# Clockwise from outside, as Godot has it.
-		for vc3P: Vector3 in [vc3Out - vc3U - vc3V, vc3Out + vc3U - vc3V, vc3Out + vc3U + vc3V, vc3Out - vc3U - vc3V, vc3Out + vc3U + vc3V, vc3Out - vc3U + vc3V] as Array[Vector3]:
-			pckTo.append(trnPart * vc3P)
+	for intFace: int in range(TowerMesh.ARR_FACES.size()):
+		TowerMesh.add_face(pckTo, objPart, intFace)
 
 
-func _draw_level(objLevel: TowerPlan.Level, intLayer: int) -> void:
-	add_child(_show_mesh(objLevel, mesh_of(objLevel, arrLooks), intLayer))
+func _draw_level(intLevel: int, intLayer: int) -> void:
+	add_child(_show_mesh(objPlan.arrLevels[intLevel], TowerMesh.make(objPlan, intLevel, arrLooks), intLayer))
 
 
 static func _show_mesh(objLevel: TowerPlan.Level, mshAll: ArrayMesh, intLayer: int) -> MeshInstance3D:
@@ -285,37 +267,6 @@ static func _show_mesh(objLevel: TowerPlan.Level, mshAll: ArrayMesh, intLayer: i
 	nodMesh.mesh = mshAll
 	nodMesh.layers = intLayer
 	return nodMesh
-
-
-## All of a floor in one mesh: a surface for all the looks that are on the city's texture sheet (SheetParts), and one for each of the others.
-static func mesh_of(objLevel: TowerPlan.Level, arrLooksOf: Array[Material]) -> ArrayMesh:
-	var mshAll: ArrayMesh = ArrayMesh.new()
-	var objSheet: SheetParts.Builder = SheetParts.Builder.new()
-	for intLook: int in range(arrLooksOf.size()):
-		var intArea: int = SheetParts.area(SheetParts.RES_LOOKS.dicTower.get(intLook, ""))
-		var pckVerts: PackedVector3Array = PackedVector3Array()
-		var pckNormals: PackedVector3Array = PackedVector3Array()
-		for objPart: TowerPlan.Part in objLevel.arrParts:
-			if objPart.intLook != intLook:
-				continue
-			_add_faces(pckVerts, objPart)
-			var basPart: Basis = Basis(Vector3.RIGHT, objPart.fltLean)
-			for arrFace: Array in ARR_FACES:
-				for intI: int in range(6):
-					pckNormals.append(basPart * (arrFace[0] as Vector3))
-		if pckVerts.is_empty():
-			continue
-		if intArea >= 0:
-			objSheet.add(pckVerts, (arrLooksOf[intLook] as StandardMaterial3D).albedo_color, intArea)
-			continue
-		var arrSurface: Array = []
-		arrSurface.resize(Mesh.ARRAY_MAX)
-		arrSurface[Mesh.ARRAY_VERTEX] = pckVerts
-		arrSurface[Mesh.ARRAY_NORMAL] = pckNormals
-		mshAll.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrSurface)
-		mshAll.surface_set_material(mshAll.get_surface_count() - 1, arrLooksOf[intLook])
-	objSheet.put(mshAll)
-	return mshAll
 
 
 func _hang_lamps(intLevel: int, nodIn: Node3D) -> void:
@@ -344,13 +295,14 @@ func hang_fans(intLevel: int, nodIn: Node3D) -> void:
 		nodIn.add_child(nodFan)
 
 
+## The colours and finish of everything but the floors, walls and ceilings of rooms: those are in drow/looks/room_looks.tres.
 func _make_looks() -> void:
 	arrLooks.resize(TowerPlan.Look.size())
 	arrLooks[TowerPlan.Look.FLOOR] = _look(Color(0.2, 0.2, 0.24), 0.35, 0.1)
 	arrLooks[TowerPlan.Look.WALL] = _look(Color(0.48, 0.49, 0.55), 0.8)
-	arrLooks[TowerPlan.Look.DARK] = _look(Color(0.16, 0.16, 0.2), 0.55, 0.3)
-	arrLooks[TowerPlan.Look.METAL] = _look(Color(0.27, 0.29, 0.33), 0.45, 0.6)
-	arrLooks[TowerPlan.Look.WOOD] = _look(Color(0.24, 0.15, 0.1), 0.5)
+	arrLooks[TowerPlan.Look.DARK] = _look(Color(0.16, 0.16, 0.2), 0.72, 0.2)
+	arrLooks[TowerPlan.Look.METAL] = _look(Color(0.27, 0.29, 0.33), 0.6, 0.5)
+	arrLooks[TowerPlan.Look.WOOD] = _look(Color(0.24, 0.15, 0.1), 0.62)
 	arrLooks[TowerPlan.Look.PLANT] = _look(Color(0.1, 0.26, 0.16), 0.9)
 	arrLooks[TowerPlan.Look.CEILING] = _look(Color(0.42, 0.42, 0.47), 0.9)
 	arrLooks[TowerPlan.Look.PAD] = _look(Color(0.26, 0.26, 0.29), 0.8)
@@ -362,7 +314,7 @@ func _make_looks() -> void:
 	matGlass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	matGlass.cull_mode = BaseMaterial3D.CULL_DISABLED
 	arrLooks[TowerPlan.Look.GLASS] = matGlass
-	arrLooks[TowerPlan.Look.WHITE] = _look(Color(0.72, 0.75, 0.78), 0.4)
+	arrLooks[TowerPlan.Look.WHITE] = _look(Color(0.72, 0.75, 0.78), 0.5)
 	arrLooks[TowerPlan.Look.CLOTH] = _look(Color(0.27, 0.1, 0.34), 0.95)
 	arrLooks[TowerPlan.Look.GOO] = _glow(Color(0.25, 1.0, 0.45), 1.6)
 

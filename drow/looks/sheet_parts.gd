@@ -5,13 +5,19 @@ extends RefCounted
 
 const RES_LOOKS: SheetLooks = preload("res://drow/looks/sheet_looks.tres")
 const SHD_PARTS: Shader = preload("res://drow/looks/sheet_parts.gdshader")
+const FLT_SHINE: float = 0.5
 ## Taken over from the city's material, so both show the same pictures.
 const ARR_SHARED: Array[String] = ["area_colour", "area_finish", "area_repeats", "normal_strength"]
 
+## For Builder.add(): nothing of its own.
+const VC3_SHEETS: Vector3 = Vector3(-1.0, 0.0, 0.0)
+
 static var matParts: ShaderMaterial = null
+## How much indoors shines (Options, Picture): 0 nothing does, FLT_SHINE as the looks have it, 1 much more.
+static var fltShine: float = FLT_SHINE
 
 
-## Triangles that get the sheet, put together in one surface.
+## Triangles with their own colour and finish, and an area of the sheet or none, put together in one surface.
 class Builder:
 	extends RefCounted
 	var pckVerts: PackedVector3Array = PackedVector3Array()
@@ -20,9 +26,11 @@ class Builder:
 	var pckColours: PackedColorArray = PackedColorArray()
 	var pckUvs: PackedVector2Array = PackedVector2Array()
 	var pckAreas: PackedVector2Array = PackedVector2Array()
+	var pckFinish: PackedFloat32Array = PackedFloat32Array()
 
-	## Flat triangles, three corners each, clockwise from outside. The sheet lies along each face in metres, upright on walls.
-	func add(pckFaces: PackedVector3Array, colOwn: Color, intArea: int) -> void:
+	## Flat triangles, three corners each, clockwise from outside. The sheet lies along each face in metres, upright on walls. intArea: -1 for none.
+	## vc3Finish: how rough, how metallic, and how much the colour replaces the sheet's; VC3_SHEETS: all as the sheet has it.
+	func add(pckFaces: PackedVector3Array, colOwn: Color, intArea: int, vc3Finish: Vector3 = VC3_SHEETS) -> void:
 		for intI: int in range(0, pckFaces.size(), 3):
 			var vc3A: Vector3 = pckFaces[intI]
 			var vc3N: Vector3 = (pckFaces[intI + 2] - vc3A).cross(pckFaces[intI + 1] - vc3A).normalized()
@@ -39,6 +47,7 @@ class Builder:
 				pckColours.append(colOwn)
 				pckUvs.append(Vector2(vc3P.dot(vc3T), -vc3P.dot(vc3Up)))
 				pckAreas.append(Vector2(float(intArea), 0.0))
+				pckFinish.append_array([vc3Finish.x, vc3Finish.y, vc3Finish.z])
 
 	## Adds them to a mesh as one more surface, if there are any.
 	func put(mshTo: ArrayMesh) -> void:
@@ -52,8 +61,20 @@ class Builder:
 		arrSurface[Mesh.ARRAY_COLOR] = pckColours
 		arrSurface[Mesh.ARRAY_TEX_UV] = pckUvs
 		arrSurface[Mesh.ARRAY_TEX_UV2] = pckAreas
-		mshTo.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrSurface)
+		arrSurface[Mesh.ARRAY_CUSTOM0] = pckFinish
+		mshTo.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrSurface, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 		mshTo.surface_set_material(mshTo.get_surface_count() - 1, SheetParts.material())
+
+
+## The finish of a plain material, for Builder.add().
+static func finish_of(matFrom: StandardMaterial3D) -> Vector3:
+	return Vector3(matFrom.roughness, matFrom.metallic, RES_LOOKS.fltTint)
+
+
+static func set_shine(fltNew: float) -> void:
+	fltShine = fltNew
+	if matParts != null:
+		matParts.set_shader_parameter("indoor_shine", fltShine)
 
 
 ## The number of the area with this name, or -1: stay plain.
@@ -65,6 +86,7 @@ static func material() -> ShaderMaterial:
 	if matParts == null:
 		matParts = ShaderMaterial.new()
 		matParts.shader = SHD_PARTS
+		set_shine(fltShine)
 	follow()
 	return matParts
 

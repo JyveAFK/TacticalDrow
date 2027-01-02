@@ -43,6 +43,7 @@ func _check_all() -> void:
 	for arrRows: Array in TowerRooms.ARR_LOBBIES:
 		if arrRows.size() != TowerRooms.INT_DEEP or arrRows.any(func(strRow: String) -> bool: return strRow.length() != 5):
 			_wrong("A lobby isn't 5 by 10")
+	_check_looks()
 	print("%d rooms looked at" % TowerRooms.all().size())
 	var intFirst: int = 1
 	var intSeeds: int = INT_SEEDS
@@ -71,6 +72,20 @@ func _check_all() -> void:
 	print("%d buildings looked at for a way to fall out" % intAirSeen)
 	print("ALL GOOD" if intWrong == 0 else "%d THINGS WRONG" % intWrong)
 	quit(0 if intWrong == 0 else 1)
+
+
+## Every kind of room has a floor, walls and a ceiling (drow/looks/room_looks.tres), and the areas they name are on the sheet.
+func _check_looks() -> void:
+	var resLayout: SheetLayout = SheetLayout.load_shared()
+	for intKind: int in range(-1, TowerRooms.Kind.size()):
+		var resRoom: RoomLook = TowerMesh.RES_ROOMS.resCorridor if intKind < 0 else TowerMesh.RES_ROOMS.dicRooms.get(intKind)
+		var strWho: String = "Corridors" if intKind < 0 else str(TowerRooms.Kind.keys()[intKind])
+		if resRoom == null or resRoom.arrFloors.is_empty() or resRoom.arrWalls.is_empty() or resRoom.arrCeilings.is_empty():
+			_wrong("%s: no looks for the floor, the walls or the ceiling" % strWho)
+			continue
+		for resLook: SurfaceLook in resRoom.arrFloors + resRoom.arrWalls + resRoom.arrCeilings:
+			if resLook.strArea != "" and resLayout.area(resLook.strArea) < 0:
+				_wrong("%s: the sheet has no area called %s" % [strWho, resLook.strArea])
 
 
 func _check_room(objRoom: TowerRooms.Room) -> void:

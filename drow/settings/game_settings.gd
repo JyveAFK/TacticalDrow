@@ -26,6 +26,8 @@ const INT_MAX_SEED: int = 99999999
 
 static var dicVolume: Dictionary[String, float] = {"Master": 0.9, "Music": 0.6, "Effects": 0.8}
 static var bolFullscreen: bool = false
+## How much the rooms shine (SheetParts.fltShine).
+static var fltIndoorShine: float = SheetParts.FLT_SHINE
 static var dicDefaultEvents: Dictionary[String, Array] = {}
 static var bolSetUp: bool = false
 
@@ -48,6 +50,7 @@ static func setup() -> void:
 
 static func apply() -> void:
 	CityChunk.set_puddles(bolPuddles)
+	SheetParts.set_shine(fltIndoorShine)
 	for strBus: String in dicVolume:
 		var intIndex: int = AudioServer.get_bus_index(strBus)
 		if intIndex >= 0:
@@ -71,6 +74,7 @@ static func save_settings() -> void:
 	objConfig.set_value("view", "puddles", bolPuddles)
 	objConfig.set_value("view", "search_shadows", bolSearchShadows)
 	objConfig.set_value("view", "reflections", intReflections)
+	objConfig.set_value("view", "indoor_shine", fltIndoorShine)
 	objConfig.set_value("view", "sheet_picked", intSheet)
 	objConfig.set_value("view", "traffic", intTraffic)
 	objConfig.set_value("view", "vehicle_era", VehicleOptions.intVehicleEra)
@@ -103,6 +107,7 @@ static func load_settings() -> void:
 	bolPuddles = bool(objConfig.get_value("view", "puddles", bolPuddles))
 	bolSearchShadows = bool(objConfig.get_value("view", "search_shadows", bolSearchShadows))
 	intReflections = clampi(int(objConfig.get_value("view", "reflections", intReflections)), 0, STR_REFLECTION_NAMES.size() - 1)
+	fltIndoorShine = clampf(float(objConfig.get_value("view", "indoor_shine", fltIndoorShine)), 0.0, 1.0)
 	# Not "sheet": older versions saved that without anyone picking it.
 	intSheet = clampi(int(objConfig.get_value("view", "sheet_picked", intSheet)), 0, STR_SHEET_NAMES.size() - 1)
 	intTraffic = clampi(int(objConfig.get_value("view", "traffic", intTraffic)), 0, STR_TRAFFIC_NAMES.size() - 1)
