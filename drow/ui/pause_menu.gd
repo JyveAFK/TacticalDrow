@@ -1,6 +1,6 @@
 class_name PauseMenu
 extends Control
-## Esc (or pad Start) in the city: the game pauses, with Resume, Options, Back to the start
+## Esc (or pad Start) in the city: the game pauses, with Resume, Options, Lag recordings (opens their folder), Back to the start
 ## and Back to title. Adapted from SolarPunkGlider's pause menu.
 
 signal resume_pressed
@@ -28,6 +28,7 @@ func _ready() -> void:
 	nodColumn.add_child(Ui.button("Options", func() -> void:
 		nodMenu.visible = false
 		nodOptions.visible = true, 46.0))
+	nodColumn.add_child(Ui.button("Lag recordings", LagRecorder.open_folder, 46.0))
 	nodColumn.add_child(Ui.button("Back to the start", func() -> void: restart_pressed.emit(), 46.0))
 	nodColumn.add_child(Ui.button("Back to title", func() -> void: title_pressed.emit(), 46.0))
 	nodMenu.custom_minimum_size = Vector2(380, 0)

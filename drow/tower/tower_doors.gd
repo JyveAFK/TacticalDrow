@@ -10,6 +10,8 @@ const FLT_STAYS: float = 0.6
 const FLT_SECONDS: float = 0.28
 const FLT_EVERY: float = 0.1
 const FLT_THICK: float = 0.07
+## What keeps the moon out behind them is thinner by this much on either side, metres, so that it throws no shadow on the door itself.
+const FLT_SHADE_IN: float = 0.02
 
 
 class Pair:
@@ -85,6 +87,7 @@ func make_floor(intLevel: int) -> void:
 			var nodMesh: MeshInstance3D = MeshInstance3D.new()
 			nodMesh.layers = objPair.intLayer
 			nodMesh.visibility_range_end = 70.0
+			nodMesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # _shade() does, for all at once.
 			nodLeaf.add_child(nodMesh)
 			objPair.nodAt.add_child(nodLeaf)
 			objPair.arrLeaves.append(nodLeaf)
@@ -93,13 +96,32 @@ func make_floor(intLevel: int) -> void:
 			objPair.nodLamp = MeshInstance3D.new()
 			objPair.nodLamp.position.y = TowerPlan.FLT_DOOR_HIGH + 0.26
 			objPair.nodLamp.layers = objPair.intLayer
+			objPair.nodLamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			objPair.nodAt.add_child(objPair.nodLamp)
 		_show_lock(objPair)
 		_put(objPair)
 		arrPairs.append(objPair)
+	if not arrPairs.is_empty():
+		nodAll.add_child(_shade(arrPairs))
 	add_child(nodAll)
 	dicFloors[intLevel] = arrPairs
 	dicNodes[intLevel] = nodAll
+
+
+## Keeps the moon from shining through the doors of a floor: all of them in one mesh that is only seen in the shadows, shut whether they are or not. Each leaf on its
+## own was most of what the moon's shadows cost.
+func _shade(arrPairs: Array[Pair]) -> MeshInstance3D:
+	var objTool: SurfaceTool = SurfaceTool.new()
+	for objPair: Pair in arrPairs:
+		var mshShut: BoxMesh = BoxMesh.new()
+		mshShut.size = Vector3(objPair.objDoor.fltWide, TowerPlan.FLT_DOOR_HIGH, FLT_THICK - FLT_SHADE_IN * 2.0)
+		objTool.append_from(mshShut, 0, objPair.nodAt.transform * Transform3D(Basis.IDENTITY, Vector3.UP * TowerPlan.FLT_DOOR_HIGH * 0.5))
+	var nodOut: MeshInstance3D = MeshInstance3D.new()
+	nodOut.name = "Shade"
+	nodOut.mesh = objTool.commit()
+	nodOut.layers = arrPairs[0].intLayer
+	nodOut.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	return nodOut
 
 
 func drop_floor(intLevel: int) -> void:

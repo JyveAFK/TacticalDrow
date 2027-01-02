@@ -10,7 +10,7 @@ signal closed
 
 ## The heading, the switch and the buttons, with their margins.
 const FLT_REST: float = 360.0
-const STR_KEYS: String = "Tap a key for the first on its list. Press and hold for the second. Keep holding and scroll for the others, in this order."
+const STR_KEYS: String = "Tap a key for the first on its list. Press and hold for the second. Keep holding and scroll for the others, in this order. Press another of these keys meanwhile to go to its list."
 const STR_PACE: String = "Try it: change something, close this, walk about, and open it again. It is kept."
 
 const STR_TEAM: String = "Each has the guns of their class, which are yours while you are in them, and one skill that only you can set off, from inside."

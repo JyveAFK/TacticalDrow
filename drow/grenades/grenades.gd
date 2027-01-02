@@ -197,6 +197,7 @@ func throw(enmKind: Kind) -> void:
 		return
 	enmThrown = enmKind
 	intThrow = 0
+	nodRifle.bolThrowing = true
 	if nodRifle.nodArms.fltDrawn < 0.5:
 		nodPin.play()
 
@@ -223,11 +224,13 @@ func _physics_process(fltDelta: float) -> void:
 			intThrow = -1
 	elif not bolDraws and nodArms.fltSwing > 0.0:
 		nodArms.fltSwing = minf(nodArms.fltSwing + fltDelta / FLT_SWINGS, 1.0)
+	nodRifle.bolThrowing = intThrow >= 0
 	nodRifle.bolHandAway = bolDraws or intThrow >= 0 or nodArms.fltDrawn > 0.4
 
 
 func _end_throw() -> void:
 	intThrow = -1
+	nodRifle.bolThrowing = false
 	nodRifle.bolHandAway = false
 	_take_in_hand(-1)
 

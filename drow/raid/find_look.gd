@@ -126,6 +126,7 @@ func _box(vc3Size: Vector3, vc3At: Vector3, colLook: Color, bolGlows: bool = tru
 
 func _show_mesh(mshPart: Mesh, vc3At: Vector3, matLook: Material) -> MeshInstance3D:
 	var nodPart: MeshInstance3D = MeshInstance3D.new()
+	nodPart.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	nodPart.mesh = mshPart
 	nodPart.material_override = matLook
 	nodPart.position = vc3At

@@ -87,6 +87,7 @@ func _box(vc3Size: Vector3, vc3At: Vector3, matLook: Material, intLayer: int) ->
 	nodBox.position = vc3At
 	nodBox.layers = intLayer
 	nodBox.visibility_range_end = FLT_SEEN
+	nodBox.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(nodBox)
 	return nodBox
 

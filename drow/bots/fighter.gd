@@ -153,7 +153,14 @@ func _on_downed(objHit: ShotHit) -> void:
 
 # ---------------------------------------------------------------- each tick
 
+## On a clock for the recorder (DrowLag). What each does goes in _tick().
 func _physics_process(fltDelta: float) -> void:
+	var intFrom: int = Time.get_ticks_usec()
+	_tick(fltDelta)
+	LagRecorder.add(DrowLag.intGuards if nodBody.enmSide == HitBody.Party.GUARDS else DrowLag.intTeam, Time.get_ticks_usec() - intFrom)
+
+
+func _tick(fltDelta: float) -> void:
 	fltFallen = move_toward(fltFallen, 1.0 if nodBody.bolDown else 0.0, fltDelta * 3.5)
 	fltCrouch = move_toward(fltCrouch, 1.0 if bolCrouch and not nodBody.bolDown else 0.0, fltDelta / FLT_CROUCH_SECONDS)
 	nodBody.set_high(lerpf(HitBody.FLT_TALL, HitBody.FLT_CROUCHED, fltCrouch))
@@ -171,11 +178,11 @@ func _physics_process(fltDelta: float) -> void:
 		bolHasGoal = false
 		bolGoing = false
 		bolAims = false
-		super(fltDelta)
+		super._physics_process(fltDelta)
 		return
 	fltPressed = maxf(fltPressed - fltDelta * 0.3, 0.0)
 	if _is_stunned(fltDelta) or _suffers(fltDelta):
-		super(fltDelta)
+		super._physics_process(fltDelta)
 		return
 	fltLookWait -= fltDelta
 	if fltLookWait <= 0.0:
@@ -189,7 +196,7 @@ func _physics_process(fltDelta: float) -> void:
 		bolCrouch = false
 		_idle(fltDelta)
 	_shoot(fltDelta)
-	super(fltDelta)
+	super._physics_process(fltDelta)
 
 
 ## A flashbang: it sees nothing for so long, seconds.

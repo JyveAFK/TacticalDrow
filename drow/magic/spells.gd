@@ -250,7 +250,7 @@ func _on_chosen(objChoice: DialList.Choice) -> void:
 
 ## You cast it, if a hand is free and there is the mana; or it says why not.
 func cast(enmKind: Kind) -> void:
-	if not is_ready() or not has_key() or intCasts >= 0 or nodRifle.bolHandAway:
+	if not is_ready() or not has_key() or intCasts >= 0 or nodRifle.bolThrowing:
 		return
 	if not can_pay(enmKind):
 		_note("Not enough mana for a %s: %d of %d" % [ARR_NAMES[enmKind].to_lower(), floori(mana()), ceili(resMagic.cost(enmKind))])

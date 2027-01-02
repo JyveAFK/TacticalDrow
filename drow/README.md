@@ -148,6 +148,9 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   it suits: one of the two laboratory floors and one of the executive floor's. Ceilings are lit by their own room's lamps now; they were nearly black. Furniture, doors and lifts are duller too. Both in the plain look and with a texture
   sheet, where how dull a surface is goes by our numbers, not by the sheet. "Indoor shine" in Options, Picture, turns it all up or down as you look. Run in Godot 4.8 in the cloud: looked at in pictures, plain and with the city's own sheet,
   before and after; the mission checks. Not tested: your own sheet, the frame rate on a real machine.
+- **Finding lag** (2027-01-02): a recorder always remembers the last 30 seconds: each frame's time, the graphics card's and the processor's share, what guards, team and music cost, what is drawn, floor, guards, alarm and where you are.
+  It saves them by itself when the game stays under 45 frames a second, when it is fast again after that, and when one frame takes over 100 ms; F2 saves them any time. The files hold nothing private; Esc, "Lag recordings" opens their folder.
+  F3 pressed again is a fuller page with the same numbers, and whose the pieces in view are. Not tested: a real graphics card.
 - Next, after Jyve has tried the raid: a second building and a skybridge; then landing at the car park, and basements; then sites of up to four buildings that remember what you did.
 - Next: 5 more kinds of mission and the way in and out made richer, 6 a city that reacts, 7 breadth.
 - **Hands that hold the guns** (2027-01-02): on all twelve, in your hands and the team's, each palm lies on the gun and the fingers go round the grip; the grips lean back now, and have a trigger. The silenced burst rifle is held on its hand guard,
@@ -175,6 +178,9 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   needs it. The other classes have no spells. Tab, "Magic", has sliders for costs, damage, healing and reach, and switches for the healer's own casting and for all of it; which spell is the tap and which the hold is on Tab too.
   Run in Godot 4.8 in the cloud: a part of its own in the check, on the test range, whole missions in all three buildings, and looked at in pictures. Not tested: how it feels or sounds, how strong it is for a person, the frame
   rate on a real machine, a real gamepad. The sounds are placeholders.
+- **From dial to dial** (2027-01-02): with one dial's key held, pressing another (1, 2, 3, 4, Q; the pad's D-pad) goes straight to that dial, with its menu up at once. Only the last key counts: letting go of it picks, letting go
+  of the earlier ones does nothing. A grenade you only aimed is put back. On the pad the left shoulder turns the dial that is held, so it doesn't go on to the dreamwalk from one. Run in Godot 4.8 in the cloud: a part of its own in the
+  check of the guns and grenades. Not tested: how it feels, a real gamepad.
 - **Side rooms worth a look, and a journal** (2027-01-02): each wide floor of the raid has up to three rooms off the way with something in them; none of it is needed. Besides armour and security's plans, about
   once in each building: a **guard's radio** (until you are out you hear who on your floor is on the move and where to, and see it on the map), a **panel** that cuts the lights on the floor below, a locked **armoury** (4 seconds to force:
   one more of each grenade and a gun none of your mates has, third on 1), a **trinket** (25 more mana for you and the healer), an executive's **private files**, the clan's **archive** (a terminal, or a mirror in the houses that
@@ -185,10 +191,15 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
 Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run (while your stamina lasts), Space jump, C crouch (Ctrl while held), E (held) a lift's button, the computer, the cameras' switch, what stands in the raid's side rooms; E a guard from behind, or a manhole,
 Q dreamwalk (into who you look at, or who is best; and home; hold and scroll for one of them),
 1 your main gun; hold 1 the other one (in a team mate: theirs). 3 fire bolt; hold 3 blink; hold 3 and scroll: healing pulse. 3 in a team mate: what their class can do (in the healer, hold it for their spells; pad: D-pad right). 4 throw an explosive grenade; hold 4 smoke; hold 4 and scroll: flashbang, tear gas. Right mouse calls a throw off.
-M the raid's map, H call the gunship or send it off, T subway train, Esc menu, F3 frame rate, F4 where bots can walk, F fly over the city and back.
+M the raid's map, H call the gunship or send it off, T subway train, Esc menu, F3 frame rate (again: a fuller page), F2 save the last half minute for finding lag, F4 where bots can walk, F fly over the city and back.
 The team: 2 follow me; hold 2 move there; hold 2 and scroll: cover (by twos; how they start), stick close, hold where you look, attack where you look, fall back behind you. Tab: what is on the keys, which two guns you carry, which class each mate has, how strong magic is, and the journal.
 In the gunship: right mouse zooms at the gun, P the gun or the pilot's seat, G the other door, L land on the roof. Flying: W S A D, Q E sideways, Space up, C down, mouse to look, V view.
 Puddles, reflections and how much rooms shine: Esc, Options.
+- **Less to draw indoors** (2027-01-02): Jyve saw 37 frames a second on the raid's floor 10, and about as many more milliseconds as there were draw calls. Three things, none of which changes the
+  picture: guards on other floors are not drawn, except near the stairs (`TowerMission._show_guards()`; they go on as ever); doors throw one shadow a floor together (`TowerDoors._shade()`), and the
+  small parts of lifts, buttons, screens and cameras none, nor the gunship while you are indoors (`GunshipRide.show_shadow()`); and each gun is one mesh but for what moves (`RifleModel.make()`).
+  Counted in Godot 4.8 in the cloud, looking all round from one spot, the worst view: floor 10 from 1574 draw calls to 757. Not tested: the frame rate on a real machine.
+  Anything new that is small and near many others should have `cast_shadow` off: the moon's shadows draw it up to four times more.
 
 ## Your texture sheet
 
@@ -270,12 +281,12 @@ others: a whole character too, of whom only the arms are shown. Without a model,
 - `fleet/drow_links.gd` (`DrowLinks`): **joins the city and the vehicles to this game**. `fleet/drow_traffic.gd` (`DrowTraffic`) with `fleet/fleet_settings.tres` (`FleetSettings`, `BandCars`): which cars drive and park.
   `fleet/drow_sky.gd` (`DrowSky`) with `fleet/kit_sky_craft.gd` (`KitSkyCraft`): which craft fly.
 - `player/drow_controls.gd` (`DrowControls`): the shooter's keys and pad buttons. The triggers fire and aim here instead of driving.
-- `keys/key_dial.gd` (`KeyDial`): **a dial on a key**: tap, press and hold, scroll; slows time while you point. `keys/dial_list.gd` (`DialList`): what is on it, in your order, and saving that.
+- `keys/key_dial.gd` (`KeyDial`): **a dial on a key**: tap, press and hold, scroll, and on to another with its key; slows time while you point. `keys/dial_list.gd` (`DialList`): what is on it, in your order, and saving that.
   `keys/dial_view.gd` (`DialView`): its menu beside the crosshair. `keys/keys_screen.gd` (`KeysScreen`): Tab: the keys, a page for how you move, one for magic, one for who has which class and the journal (both also on the title). For another dial: a `DialList.shared()`, a `KeyDial` with it, and listen to `chosen`;
   the menu and the screen show it by themselves. The orders' is `Squad.orders_list()`.
 - `combat/rifle.tres` and `combat/weapons/*.tres` (`RifleSettings`, `rifle_settings.gd`): **every number of each gun's feel**, for the Inspector.
 - `combat/rifle.gd` (`Rifle`): your guns, on the camera: which two you carry and their dial, firing, spread, recoil, aiming, reloading, how they move in your hands. Another gun: a `.tres` and a line in `DIC_GUNS`, or `DIC_CLASS_GUNS` for a class's. In a mate's body: their two.
-  `combat/rifle_model.gd` (`RifleModel`): their boxes, and where the hands go on each and how it is loaded (`hold_of()`; `Loads.BELOW` is the magazine from underneath, for an auto crossbow later).
+  `combat/rifle_model.gd` (`RifleModel`): their boxes, joined into one mesh but for what moves (`make_boxes()`: each on its own), and where the hands go on each and how it is loaded (`hold_of()`; `Loads.BELOW` is the magazine from underneath, for an auto crossbow later).
 - `classes/heavy.tres`, `scout.tres`, `healer.tres`, `suppressor.tres` (`TeamClass`, `team_class.gd`): **each class's numbers**: health, guns, how they fight by themselves, their skill, how long it lasts and takes to come back. Also who has which class (`user://drow_team.cfg`).
 - `classes/class_abilities.gd` (`ClassAbilities`): what the four skills do, on 3, and the healing hand. A child of the Squad. In whoever casts, 3 belongs to `Spells`, which has the skill on its dial.
 - `magic/magic.tres` (`MagicSettings`, `magic_settings.gd`): **what magic costs and does**, what there is a slider or a switch for, and keeping yours (`user://drow_magic.cfg`).
@@ -332,11 +343,13 @@ others: a whole character too, of whom only the arms are shown. Without a model,
 - `looks/sheet_parts.gd` (`SheetParts`, + `sheet_parts.gdshader`): the one material of everything in the Tower that doesn't glow, its doors and its lift, plain or from the city's texture sheet, and of the gunship when a sheet is on. It shows the
   buildings' own pictures, and has the "Indoor shine" option. `looks/sheet_looks.gd` (`SheetLooks`), `sheet_looks.tres`: **which area goes where**.
 - `sound/`: placeholder sounds, made by `tools/make_sounds.py`.
+- `lag/drow_lag.gd` (`DrowLag`): **tells the lag recorder** (`addons/lag_recorder`, its README says how to read a file) what goes on: floor, guards, alarm, place, and whose the pieces in view are.
+  The clocks for guards, team, cover, people's bones and music are in `Fighter`, `Fight`, `PersonAnimator` and `DrowMusic`. What a fighter does in a tick goes in `_tick()`, not `_physics_process()`.
 - `tools/check_overlaps.gd`: finds faces of the Tower's boxes in the same place, which flicker. Run it after changing `tower_plan.gd`; the first lines of the
   file say how.
 - `tools/check_rooms.gd`: every drawn room, and wide buildings and raids: right size, all of it can be reached, no way round a locked door, no way to fall out. `-- show=5` draws a building's floors in letters, `-- raid=5` a raid's.
 - `ui/mission_view.gd` (`MissionView`): the mission on your screen: what to do, the way, health, orders, hits, the door gun's heat, the end.
-- `ui/crosshair.gd` (as wide as the spread, and the hit mark), `ui/ammo_label.gd`, `ui/frame_label.gd` (F3), `ui/drow_cover.gd` (the loading cover without the pizza).
+- `ui/crosshair.gd` (as wide as the spread, and the hit mark), `ui/ammo_label.gd`, `ui/frame_label.gd` (F3, and its fuller page), `ui/drow_cover.gd` (the loading cover without the pizza).
 
 ## City updates
 
@@ -356,5 +369,6 @@ same tool checks that nobody did. After an update, look whether `bubble_city/wor
 
 - `project.godot`: the name gives this game its own settings folder; `game/start_up` runs `GameSettings.setup()` for the city's and the vehicles' own scenes too.
 - `addons/web_gas/`, `addons/web_shared/`: smoke and gas, copied from JyveAFK/WebSDFCloud (MIT; its licence is beside them). Only the paths in them differ: make fixes there.
+- `addons/lag_recorder/`: the lag recorder, made here, but it knows nothing of this game, so that it can get a repository of its own. Keep it that way; after a change run its check (its README).
 - `addons/noise_tunes/`: the music, copied as it is from JyveAFK/NoiseTunes (pull requests 17 and 18). Make changes there, and copy the folder again.
 - `model_characters.cfg`: ours, but it has to be in the project's top folder.
