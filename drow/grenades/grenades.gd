@@ -270,7 +270,7 @@ func launch(resGun: RifleSettings, vc3From: Vector3, vc3Way: Vector3) -> void:
 	var enmKind: Kind = Kind.TEAR if resGun.enmFires == RifleSettings.Fires.GAS else Kind.EXPLOSIVE
 	var vc3Speed: Vector3 = vc3Way * resGun.fltThrow
 	var vc3Out: Vector3 = vc3From + vc3Way * 0.6
-	if not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(vc3From, vc3Out + vc3Way * 0.1, INT_MASK)).is_empty():
+	if _free_share(vc3From, vc3Out + vc3Way * 0.1) < 1.0:
 		vc3Out = vc3From
 	var nodNew: Grenade = Grenade.new()
 	nodNew.make(enmKind, self, _cloud_for(enmKind, way(vc3Out, vc3Speed)[-1]) if dicClouds.has(enmKind) else null)
@@ -288,7 +288,19 @@ func _hand() -> Vector3:
 	var vc3Eye: Vector3 = nodCamera.global_position
 	var vc3Hand: Vector3 = vc3Eye + nodCamera.global_basis.orthonormalized() * Vector3(0.12 if GameSettings.bolLeftHanded else -0.12, 0.0, -0.45)
 	var vc3Past: Vector3 = vc3Hand + vc3Eye.direction_to(vc3Hand) * 0.12
-	return vc3Hand if get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(vc3Eye, vc3Past, INT_MASK)).is_empty() else vc3Eye
+	return vc3Hand if _free_share(vc3Eye, vc3Past) >= 1.0 else vc3Eye
+
+
+## How much of a straight way a grenade gets along before it touches something, 0 to 1. As thick as it is: a line goes past the corner of a rack that it catches on.
+func _free_share(vc3From: Vector3, vc3To: Vector3) -> float:
+	var shpBall: SphereShape3D = SphereShape3D.new()
+	shpBall.radius = Grenade.FLT_RADIUS
+	var prmBall: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	prmBall.shape = shpBall
+	prmBall.transform.origin = vc3From
+	prmBall.motion = vc3To - vc3From
+	prmBall.collision_mask = INT_MASK
+	return get_world_3d().direct_space_state.cast_motion(prmBall)[0]
 
 
 func _speed() -> Vector3:
@@ -307,9 +319,9 @@ func way(vc3From: Vector3, vc3Speed: Vector3) -> PackedVector3Array:
 		vc3At += vc3Speed * fltTick
 		if intI % 3 < 2:
 			continue
-		var dicHit: Dictionary = get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(vc3Last, vc3At, INT_MASK))
-		if not dicHit.is_empty():
-			pckOut.append((dicHit["position"] as Vector3) + (dicHit["normal"] as Vector3) * Grenade.FLT_RADIUS)
+		var fltFree: float = _free_share(vc3Last, vc3At)
+		if fltFree < 1.0:
+			pckOut.append(vc3Last.lerp(vc3At, fltFree))
 			return pckOut
 		pckOut.append(vc3At)
 		vc3Last = vc3At

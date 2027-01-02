@@ -173,7 +173,7 @@ func _flat(vc3At: Vector3) -> Vector3:
 func _find_way() -> void:
 	fltWayAge = 0.0
 	vc3WayTo = vc3Goal
-	pckWay = nodNav.path(global_position, vc3Goal)
+	pckWay = nodNav.path_on(global_position, vc3Goal, pckWay, intCorner)
 	intCorner = mini(1, pckWay.size() - 1) # The first is where it stands.
 
 

@@ -32,6 +32,9 @@ const FLT_RADIUS: float = 0.5
 const FLT_HEIGHT: float = 1.8
 const FLT_CLIMB: float = 0.4
 const FLT_SLOPE: float = 45.0
+## path_on(): a new way that is this much longer than the one somebody is on is no better; and how far apart the two may end, metres.
+const FLT_LONGER: float = 0.05
+const FLT_ENDS: float = 1.0
 
 
 ## A district's triangles by tile (in metres from the tile's corner), and the chunk they came from.
@@ -130,6 +133,22 @@ func nearest(vc3At: Vector3) -> Vector3:
 ## The way there, corner by corner. It ends as near as it gets if there is none.
 func path(vc3From: Vector3, vc3To: Vector3) -> PackedVector3Array:
 	return NavigationServer3D.map_get_path(get_world_3d().navigation_map, vc3From, vc3To, true)
+
+
+## The same for somebody on their way there already: pckOn, now going for its corner intCorner. Godot's way isn't always the shortest, and which one it finds changes from step to
+## step: halfway along a rack it may send you to one end, and a step later to the other. So they keep to theirs unless the new one is as short, as long as they can still
+## get straight to that corner. The first corner is where they stand, as in path().
+func path_on(vc3From: Vector3, vc3To: Vector3, pckOn: PackedVector3Array, intCorner: int) -> PackedVector3Array:
+	var pckNew: PackedVector3Array = path(vc3From, vc3To)
+	if pckNew.is_empty() or intCorner < 1 or intCorner >= pckOn.size() or pckOn[-1].distance_to(pckNew[-1]) > FLT_ENDS:
+		return pckNew
+	var pckLeft: PackedVector3Array = PackedVector3Array([pckNew[0]])
+	pckLeft.append_array(pckOn.slice(intCorner))
+	pckLeft[-1] = pckNew[-1]
+	if length_of(pckNew) <= length_of(pckLeft) + FLT_LONGER:
+		return pckNew
+	var fltStraight: float = pckLeft[0].distance_to(pckLeft[1])
+	return pckLeft if walk(pckLeft[0], pckLeft[1], fltStraight + FLT_ENDS) <= fltStraight + FLT_LONGER else pckNew
 
 
 ## How far it is to walk between two spots near each other, metres; INF if it is further than fltMost, or there is no way. intLayers: also over ways that

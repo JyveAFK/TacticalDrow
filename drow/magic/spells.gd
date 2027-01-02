@@ -17,6 +17,8 @@ const ARR_NAMES: Array[String] = ["Fire bolt", "Healing pulse", "Blink", "Sense 
 const ARR_COLOURS: Array[Color] = [Color(1.0, 0.5, 0.15), Color(0.2, 1.0, 0.45), Color(0.62, 0.35, 1.0), Color(1.0, 0.3, 0.5)]
 const COL_MANA: Color = Color(0.35, 0.55, 1.0)
 const INT_BOLTS: int = 8
+## Fire that would burst this far before what you look at has met something else, metres.
+const FLT_SHORT: float = 0.5
 ## The hand comes up, and it goes off after this long; then it is held out until this long after, seconds.
 const FLT_GOES_OFF: float = 0.13
 const FLT_TAKES: float = 0.34
@@ -314,7 +316,8 @@ func _let_go(enmKind: Kind) -> void:
 	arrMana[_slot()] -= resMagic.cost(enmKind)
 	match enmKind:
 		Kind.BOLT:
-			_throw_fire(_hand(), _looked_at(), nodRifle.nodBody)
+			var vc3To: Vector3 = _looked_at()
+			_throw_fire(_hand_to(vc3To), vc3To, nodRifle.nodBody)
 			nodRifle.vc2Kick += Vector2(randf_range(-0.3, 0.3), 1.0) * 0.012
 		Kind.PULSE:
 			_heal_round(nodRifle.nodWalker.global_position)
@@ -334,6 +337,13 @@ func _hand() -> Vector3:
 	var vc3Hand: Vector3 = vc3Eye + nodCamera.global_basis.orthonormalized() * Vector3(0.15 if GameSettings.bolLeftHanded else -0.15, -0.07, -0.7)
 	var vc3Past: Vector3 = vc3Hand + vc3Eye.direction_to(vc3Hand) * 0.15
 	return vc3Hand if get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(vc3Eye, vc3Past, Combat.INT_SHOT_MASK)).is_empty() else vc3Eye
+
+
+## The same for fire that is to get to vc3To: your eyes too if a corner stands between that and your hand, or it would burst there with the crosshair on a guard.
+func _hand_to(vc3To: Vector3) -> Vector3:
+	var vc3Hand: Vector3 = _hand()
+	var dicHit: Dictionary = get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(vc3Hand, vc3To, Combat.INT_SHOT_MASK))
+	return vc3Hand if dicHit.is_empty() or (dicHit["position"] as Vector3).distance_to(vc3To) < FLT_SHORT else nodCamera.global_position
 
 
 ## What is in the middle of your view.

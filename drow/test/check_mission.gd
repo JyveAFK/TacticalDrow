@@ -15,13 +15,14 @@ extends Node
 ##
 ## raid plays the raid (DungeonPlan): with its floors coming and going, key cards, finds and map (check_raid.gd, check_finds.gd).
 ##
-## The parts: the city is made gently once you play; the door gun's zoom and heat; the gunship turns softly all the way; the gunship lands; roof, every floor, the data, the lift, the gunship home; another go, with the floating origin
+## The parts: whoever goes somewhere gets there without going back and forth (_check_ways()); the city is made gently once you play; the door gun's zoom and heat; the gunship turns softly all the way; the gunship lands; roof, every floor, the data, the lift, the gunship home; another go, with the floating origin
 ## moved in the air; the team's orders, from their dial, and the setup screen; whoever is down stays where they fell when you run over them; dreamwalking: into each mate and home, pushed out, whoever you are in going down, your own body going down; everybody down is lost; starting over in the air; nobody is put in the lift shaft; the quiet way in; the guns and grenades; the team's classes; magic; the dark and seeing in it; how you move; how gung-ho the guards are; the music of each moment; nothing of the streets is made high up (check_streets.gd). Any error Godot reports on the way counts too.
 ## You can't go down here, so a run says nothing about how hard the mission is; it does print what you would have lost. Street and air traffic,
 ## trains, rain and the city's sound stand still, to be quicker.
 
 ## The team must be behind you this long after "fall back", seconds.
 const FLT_FALL_BACK: float = 15.0
+const FLT_ROOM_BEHIND: float = 5.0
 const STR_WORLD: String = "res://drow/world/drow_world.tscn"
 const ARR_STILL: Array[String] = ["AirTraffic", "AirportTraffic", "Blimps", "Trains", "Sound", "SoundSpots", "SignLights", "Rain", "Traffic", "StreetThings"]
 const ARR_KEYS: Array[String] = ["move_forward", "move_back", "move_left", "move_right", "move_use", "move_fast", "drow_fire", "drow_aim"]
@@ -39,6 +40,10 @@ const INT_NOTICES: int = 18
 const INT_DREAMS_EVERY: int = 300
 ## The team has this long to get into the lift, ticks.
 const INT_LIFT_PATIENCE: int = 60 * 30
+
+## _check_ways(): so many on each floor, and how far somebody gets before they ask again, metres.
+const INT_WAYS: int = 40
+const FLT_WAY_STEP: float = 0.3
 
 
 ## Hears every error, also those from other threads.
@@ -266,6 +271,8 @@ func _run() -> void:
 		_finish()
 		return
 	_expect(nodWorld.nodStreamer.bolAhead, "The districts near are there")
+	if not (bolMeasures or bolMusicOnly):
+		_check_ways()
 	objStreets = CheckStreets.new(self, nodWorld)
 	var objQuiet: CheckQuiet = CheckQuiet.new(self, nodWorld)
 	if bolMeasures:
@@ -553,6 +560,8 @@ func _check_orders() -> void:
 		_expect(nodSquad.arrMates.any(func(nodMate: TeamMate) -> bool: return nodMate.nodPerson != null and nodMate.nodPerson.enmSign == Squad.DIC_SIGNS[enmWant]),
 			"One of them gives the hand signal for it")
 		_expect(nodWorld.nodPlayer.nodRifle.nodArms.enmSign == Squad.DIC_SIGNS[enmWant], "So does your own hand")
+		if enmWant == Squad.Order.FALL_BACK:
+			_find_room_behind()
 		await _seconds(6.0 if enmWant in [Squad.Order.CLOSE, Squad.Order.FALL_BACK] else 1.0)
 		vc3You = nodWorld.nodPlayer.nodWalker.global_position
 		var fltFar: float = 0.0
@@ -744,10 +753,14 @@ func _check_dream() -> void:
 	nodWorld.nodCombat.flew.connect(cbCount)
 	nodSquad.order(Squad.Order.ATTACK, nodDream.home_body().global_position)
 	var fltTook: float = 0.5
+	var fltAgain: float = 4.0
 	while nodDream.is_out() and fltTook < nodDream.resSettings.fltStay + 5.0:
 		if arrShots[0] == 0: # Alive until your body has shot.
 			for nodFoe2: CorpGuard in arrFoes:
 				nodFoe2.nodBody.fltHealth = nodFoe2.nodBody.fltMost
+				if fltTook >= fltAgain: # Hidden all this time: out where your body sees it.
+					_put_in_sight(nodFoe2, nodDream.home_body())
+			fltAgain = fltTook + 4.0 if fltTook >= fltAgain else fltAgain
 		nodPlayer.nodBody.fltHealth = 100.0
 		nodDream.home_body().fltHealth = 100.0
 		await get_tree().physics_frame
@@ -803,6 +816,19 @@ func _check_dream() -> void:
 
 
 ## How far behind you the one furthest forward is, metres.
+## With your back to a wall they gather round you, for want of room behind you: then to another spot on the roof.
+func _find_room_behind() -> void:
+	var nodSquad: Squad = nodWorld.nodSquad
+	for intI: int in range(40):
+		var vc3You: Vector3 = nodWorld.nodPlayer.nodWalker.global_position
+		if nodSquad.vc3Back.distance_to(vc3You) > FLT_ROOM_BEHIND:
+			return
+		var vc3At: Vector3 = nodWorld.nodTower.random_spot(0)
+		if vc3At != Vector3.INF:
+			nodWorld.nodPlayer.nodWalker.teleport(Transform3D(Basis.IDENTITY, vc3At))
+			nodSquad._pick_back(vc3At)
+
+
 func _least_behind() -> float:
 	var vc3You: Vector3 = nodWorld.nodPlayer.nodWalker.global_position
 	var vc3Back: Vector3 = Vector3.BACK.rotated(Vector3.UP, nodWorld.nodSquad.objPairs.front(vc3You))
@@ -827,6 +853,18 @@ func _fire_once() -> void:
 	Input.action_release("drow_fire")
 
 
+## Somewhere on your floor with nothing between it and somebody, standing or crouched.
+func _put_in_sight(nodGuard: CorpGuard, nodOf: HitBody) -> void:
+	for intI: int in range(200):
+		var vc3At: Vector3 = nodWorld.nodTower.random_spot(nodGuard.intLevel)
+		if vc3At == Vector3.INF or vc3At.distance_to(nodOf.global_position) < 5.0 or vc3At.distance_to(nodOf.global_position) > 20.0:
+			continue
+		if nodWorld.nodFight.is_clear(nodOf.eye(), vc3At + Vector3.UP * 0.8) and nodWorld.nodFight.is_clear(nodOf.eye(), vc3At + Vector3.UP * 1.6):
+			nodGuard.drop_cover()
+			nodGuard.put_at(vc3At, 0.0)
+			return
+
+
 ## Nobody is put where the lift goes.
 func _check_spots() -> void:
 	var nodTower: Tower = nodWorld.nodTower
@@ -842,6 +880,48 @@ func _check_spots() -> void:
 			intBad += int(bolInLift)
 			intGood += int(not bolInLift)
 	_expect(intBad == 0 and intGood > 1000, "Places for guards: %d good, %d in the lift shaft" % [intGood, intBad])
+
+
+## Whoever asks the way again and again as they go gets there, and not by way of back and forth: from all over each floor that is there to its way down.
+func _check_ways() -> void:
+	var nodTower: Tower = nodWorld.nodTower
+	var intLost: int = 0
+	var intAll: int = 0
+	var fltMost: float = 0.0
+	for intLevel: int in range(1, nodWorld.resMission.intFloors):
+		if nodTower.nodFloors != null and not nodTower.nodFloors.is_ready(intLevel):
+			continue
+		var vc3To: Vector3 = nodTower.stairs_top(intLevel) if not nodTower.dicLifts.has(intLevel) else nodTower.way_down(intLevel)
+		for intI: int in range(INT_WAYS):
+			var vc3At: Vector3 = nodTower.random_spot(intLevel)
+			if vc3At == Vector3.INF or nodWorld.nodNav.walk(vc3At, vc3To, 300.0) == INF:
+				continue
+			var fltExtra: float = _walk_over(vc3At, vc3To)
+			intAll += 1
+			intLost += int(fltExtra == INF)
+			fltMost = maxf(fltMost, fltExtra if fltExtra < INF else 0.0)
+	_expect(intLost == 0 and intAll >= 20, "%d ways over the floors, asked for again at every step: %d never got there, the others walked at most %.1f m more than it said at first" % [intAll, intLost, fltMost])
+	seed(intSeed)
+
+
+## How much further than it said at first, metres; INF: never got there.
+func _walk_over(vc3At: Vector3, vc3To: Vector3) -> float:
+	var pckOn: PackedVector3Array = PackedVector3Array()
+	var intCorner: int = 0
+	var fltFirst: float = -1.0
+	var fltWalked: float = 0.0
+	while vc3At.distance_to(vc3To) > 1.0:
+		pckOn = nodWorld.nodNav.path_on(vc3At, vc3To, pckOn, intCorner)
+		intCorner = 1
+		if fltFirst < 0.0:
+			fltFirst = NavTiles.length_of(pckOn)
+		if pckOn.size() < 2 or fltWalked > fltFirst * 2.0 + 5.0:
+			return INF
+		while intCorner < pckOn.size() - 1 and vc3At.distance_to(pckOn[intCorner]) < 0.4:
+			intCorner += 1
+		vc3At = vc3At.move_toward(pckOn[intCorner], FLT_WAY_STEP)
+		fltWalked += FLT_WAY_STEP
+	return fltWalked - fltFirst
 
 
 # ---------------------------------------------------------------- the one who plays
@@ -971,7 +1051,7 @@ func _wants(nodMission: TowerMission) -> Vector3:
 func _walk(nodPlayer: DrowPlayer, vc3To: Vector3, bolStraight: bool) -> void:
 	var vc3Here: Vector3 = nodPlayer.nodWalker.global_position
 	if intTicks % 15 == 0 or pckWay.is_empty():
-		pckWay = nodWorld.nodNav.path(vc3Here, vc3To)
+		pckWay = nodWorld.nodNav.path_on(vc3Here, vc3To, pckWay, intWay)
 		if bolStraight and vc3Here.distance_to(vc3To) < 5.0:
 			pckWay = PackedVector3Array([vc3Here, vc3To])
 		intWay = 1
