@@ -26,8 +26,11 @@ func run() -> void:
 	nodPlayer = nodWorld.nodPlayer
 	objPace = nodPlayer.objPace
 	resPace = objPace.resPace
+	var bolPlain: bool = true
 	for nodGuard: CorpGuard in mission().dicGuards.get(0, []):
+		bolPlain = bolPlain and nodGuard.nodPerson.fltGrace == 0.0
 		nodGuard.queue_free()
+	_expect(bolPlain and nodWorld.nodSquad.arrMates.all(func(nodMate: TeamMate) -> bool: return nodMate.nodPerson.fltGrace > 0.2), "The team steps lightly, the guards as they did")
 	mission().dicGuards[0] = []
 	nodWorld.nodSquad.order(Squad.Order.FOLLOW)
 	arrAt = _pair(6.0)
@@ -169,6 +172,9 @@ func _check_sliders() -> void:
 	await _go(1.5)
 	_is_about(3.1, "The first slider moved, you walk")
 	await _stop()
+	(arrSliders[-1] as HSlider).value = 0.0
+	await _seconds(0.1)
+	_expect(nodWorld.nodSquad.arrMates.all(func(nodMate: TeamMate) -> bool: return nodMate.nodPerson.fltGrace == 0.0), "Grace at 0, and the team steps as the guards do")
 	resPace.fltWalk = 1.0
 	resPace.load_own()
 	_expect(is_equal_approx(resPace.fltWalk, 3.1), "It is kept")

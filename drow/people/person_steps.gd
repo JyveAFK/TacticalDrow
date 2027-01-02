@@ -16,6 +16,14 @@ const FLT_STEP: float = 0.3
 const FLT_STILL: float = 0.25
 ## How far up and down the ground is looked for, metres.
 const FLT_GROUND: float = 0.5
+## With fltGrace at 1: how far the heel is still up as the ball of the foot touches the ground, radians; how far a foot swings out round the other one,
+## metres; and the seconds of FLT_STEP.
+const FLT_BALL_FIRST: float = 0.38
+const FLT_ROUND_BY: float = 0.055
+const FLT_STEP_SOFT: float = 0.42
+## Getting going, the first steps are shorter by this share, for so many seconds, so that no foot is left behind.
+const FLT_FIRST_SHORTER: float = 0.45
+const FLT_FIRST: float = 0.7
 
 
 class Foot:
@@ -41,6 +49,10 @@ var fltPhase: float = 0.0
 var fltDuty: float = 0.6
 var fltStride: float = 1.2
 var fltStood: float = 0.0
+## Seconds since they set off.
+var fltWent: float = 0.0
+## How lightly they step, from 0: a heel first, and down with a tread, to 1: put down without a sound, on the ball of the foot, and rolled off.
+var fltGrace: float = 0.0
 ## func(vc3At: Vector3) -> float: how high the ground is there, both in the person's space.
 var cbGround: Callable = Callable()
 
@@ -65,14 +77,19 @@ func tick(fltDelta: float, trnMoved: Transform3D, arrHomes: Array[Transform3D], 
 	var fltTurned: float = trnMoved.basis.get_euler().y
 	fltDuty = lerpf(lerpf(0.62, 0.5, smoothstep(0.8, 2.6, fltPace)), 0.35, fltRun)
 	fltStride = (0.75 + 0.48 * fltPace) * fltShort
+	# A little longer forward; shorter back, where a long one would make them dip.
+	fltStride *= 1.0 + fltGrace * lerpf(0.05, -0.2, smoothstep(0.3, 0.8, _backwards(arrHomes[0], vc3Way)))
+	fltStride *= 1.0 - FLT_FIRST_SHORTER * smoothstep(0.0, 0.7, fltGrace) * (1.0 - smoothstep(0.0, FLT_FIRST, fltWent))
 	if bolMoves:
 		if fltStood > 0.1: # Off with the foot that is further behind.
 			var intBack: int = 0 if (arrFeet[0].vc3At - arrFeet[1].vc3At).dot(vc3Way) < 0.0 else 1
 			fltPhase = fltDuty if intBack == 0 else fposmod(fltDuty - 0.5, 1.0)
 		fltStood = 0.0
+		fltWent += fltDelta
 		fltPhase = fposmod(fltPhase + fltPace * fltDelta / fltStride, 1.0)
 	else:
 		fltStood += fltDelta
+		fltWent = 0.0
 	for intI: int in range(2):
 		var objFoot: Foot = arrFeet[intI]
 		var vc3Home: Vector3 = arrHomes[intI].origin
@@ -94,18 +111,25 @@ func tick(fltDelta: float, trnMoved: Transform3D, arrHomes: Array[Transform3D], 
 		if objFoot.bolSwings:
 			if not objFoot.bolGait: # It was being put right: that is finished first.
 				vc3Land = vc3Home
-			var fltQuick: float = fltPace / fltStride / (1.0 - fltDuty) if bolMoves and objFoot.bolGait else 1.0 / FLT_STEP
+			var fltQuick: float = fltPace / fltStride / (1.0 - fltDuty) if bolMoves and objFoot.bolGait else 1.0 / lerpf(FLT_STEP, FLT_STEP_SOFT, fltGrace)
 			var fltBefore: float = objFoot.fltSwing
 			objFoot.fltSwing = minf(objFoot.fltSwing + fltDelta * maxf(fltQuick, 1.6), 1.0)
 			if fltBefore < 0.6 and objFoot.fltSwing >= 0.6: # Once more, now that it is nearly there.
 				objFoot.fltGround = _ground(vc3Land)
-			_swing(objFoot, vc3Land, fltHomeTurn, fltAhead, fltRun, fltPace)
+			_swing(objFoot, -1.0 if intI == 0 else 1.0, vc3Land, fltHomeTurn, fltAhead, fltRun, fltPace)
 		else:
 			# On the ground: flat, and the heel comes up as the body leaves it behind.
 			var fltBehind: float = (vc3Home - objFoot.vc3At).dot(vc3Way) * fltAhead if bolMoves else 0.0
-			objFoot.fltPitch = lerpf(objFoot.fltPitch, clampf((fltBehind - 0.1) * 2.4, 0.0, 0.9), 1.0 - exp(-16.0 * fltDelta))
+			# With grace it comes down slowly from the ball, and is up again sooner.
+			var fltHeel: float = clampf((fltBehind - lerpf(0.1, 0.05, fltGrace)) * lerpf(2.4, 2.8, fltGrace), 0.0, 0.9)
+			objFoot.fltPitch = lerpf(objFoot.fltPitch, fltHeel, 1.0 - exp(-(lerpf(16.0, 11.0, fltGrace) if fltHeel < objFoot.fltPitch else 16.0) * fltDelta))
 	# On one knee the right foot stands on its toes.
 	arrFeet[1].fltPitch = maxf(arrFeet[1].fltPitch, fltKnee * 1.05)
+
+
+## 1: straight back, 0: to the side, -1: ahead.
+func _backwards(trnHome: Transform3D, vc3Way: Vector3) -> float:
+	return trnHome.basis.z.dot(vc3Way)
 
 
 func _is_due(intI: int, bolMoves: bool, vc3Home: Vector3, fltHomeTurn: float) -> bool:
@@ -119,7 +143,7 @@ func _is_due(intI: int, bolMoves: bool, vc3Home: Vector3, fltHomeTurn: float) ->
 	return fltOff > (FLT_OFF_LONG if fltStood > FLT_SETTLED else FLT_OFF) or absf(angle_difference(objFoot.fltTurn, fltHomeTurn)) > FLT_TWIST
 
 
-func _swing(objFoot: Foot, vc3Land: Vector3, fltHomeTurn: float, fltAhead: float, fltRun: float, fltPace: float) -> void:
+func _swing(objFoot: Foot, fltSide: float, vc3Land: Vector3, fltHomeTurn: float, fltAhead: float, fltRun: float, fltPace: float) -> void:
 	var fltS: float = objFoot.fltSwing
 	var fltAlong: float = fltS * fltS * (3.0 - 2.0 * fltS)
 	var vc3To: Vector3 = Vector3(vc3Land.x, objFoot.fltGround, vc3Land.z)
@@ -128,9 +152,14 @@ func _swing(objFoot: Foot, vc3Land: Vector3, fltHomeTurn: float, fltAhead: float
 	var bolUp: bool = objFoot.fltGround > objFoot.vc3From.y
 	objFoot.vc3At.y = lerpf(objFoot.vc3From.y, objFoot.fltGround, smoothstep(0.0, 0.55, fltS) if bolUp else smoothstep(0.35, 1.0, fltS))
 	var fltLift: float = lerpf(lerpf(0.05, 0.09, clampf(fltPace / 2.0, 0.0, 1.0)), 0.3, fltRun * maxf(fltAhead, 0.3))
-	objFoot.vc3At.y += fltLift * sin(PI * pow(fltS, 0.85))
+	var fltArc: float = sin(PI * pow(fltS, 0.85))
+	# With grace it is lifted early, and is nearly still when it touches the ground; and goes round the other foot, as they step almost in one line.
+	objFoot.vc3At.y += fltLift * lerpf(fltArc, pow(sin(PI * pow(fltS, 0.75)), 2.0), fltGrace)
+	if objFoot.bolGait:
+		objFoot.vc3At += Basis(Vector3.UP, fltHomeTurn).x * (fltSide * FLT_ROUND_BY * fltGrace * absf(fltAhead) * fltArc)
 	objFoot.fltTurn = lerp_angle(objFoot.fltTurnFrom, fltHomeTurn, fltAlong)
 	var fltLands: float = -0.32 * fltAhead * (1.0 - 0.7 * fltRun) * clampf(fltPace / 1.5, 0.0, 1.0)
+	fltLands = lerpf(fltLands, FLT_BALL_FIRST * clampf(fltPace, 0.35, 1.0), smoothstep(0.0, 0.8, fltGrace))
 	var fltTucked: float = lerpf(0.35, 1.0, fltRun) * maxf(fltAhead, 0.0) * clampf(fltPace / 1.5, 0.0, 1.0)
 	objFoot.fltPitch = lerpf(lerpf(objFoot.fltPitchFrom, fltTucked, smoothstep(0.0, 0.4, fltS)), fltLands, smoothstep(0.35, 0.95, fltS))
 	if fltS >= 1.0:

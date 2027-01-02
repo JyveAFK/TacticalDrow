@@ -161,6 +161,10 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   and the options and pause menus. The game plays as before. What changed: Options has no Driving and Testing tabs, screen shake or touch buttons (they did nothing here), "Building textures" can also show the sheet that comes with the city, and the
   city has what was added to BubbleCity since 31 December (deserts far out, marks on the streets, landing pads on blimps). Run in Godot 4.8 in the cloud, the old version beside the new one: whole missions in all three buildings,
   walking, flying off and back, falling through the world, manholes, swimming, the subway, options saved by the old version, pictures. Not tested: a real machine, your own models and sheet.
+- **Elves step lightly** (2027-01-02): the team walks its own way now: on the balls of their feet, which touch down almost without a tread, nearly in one line, the head and the rifle level, short first steps, leaning into a start and out of a
+  stop. "Grace" on Tab, "Movement", says how much: 0 is as before, 0.7 to begin with, 1 like a cat. The scout has the most of it and the heavy the least (`fltGrace` in their `.tres`). The guards are people and move as they did. Nobody is faster or slower,
+  quieter or harder to hit for it. Run in Godot 4.8 in the cloud: the people check measures it (walking, the head goes up and down 0.7 cm instead of 3.8; running 4.0 instead of 6.4), whole missions, and looked at in pictures. Not tested: how it
+  looks to a person in play, your own models.
 
 Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run (while your stamina lasts), Space jump, C crouch (Ctrl while held), E (held) a lift's button, the computer, the cameras' switch; E a guard from behind, or a manhole,
 Q dreamwalk (into who you look at, or who is best; and home; hold and scroll for one of them),
@@ -188,7 +192,7 @@ and `drow/tools/check_rooms.gd` (`godot --headless --path . -s drow/tools/check_
 press F6. A milestone that adds something to the mission adds its part to this check.
 
 The people's movements have a check of their own, half a minute: `godot --headless --path . --fixed-fps 60 res://drow/test/people.tscn -- --check`.
-Opened in the editor (F6), the same scene shows all they do side by side, on your own models too.
+Opened in the editor (F6), the same scene shows all they do side by side, on your own models too, with the "Grace" slider: the team in front changes with it, the guards behind don't.
 
 ## Your own characters
 
@@ -268,7 +272,8 @@ others: a whole character too, of whom only the arms are shown. Without a model,
   shoots. `bots/fighter_settings.gd`: **how well**: `guards/guard.tres` and `squad/mate.tres`. `bots/fight.gd` (`Fight`): who is where, what each side
   knows, shots heard, finding cover. `bots/person_model.gd` (`PersonModel`): how people look: your own model, the mannequin, or the first boxes.
 - `people/person_animator.gd` (`PersonAnimator`): moves a person, whoever's model it is: all the poses, the hand signals (`_sign()`), falling and getting up. `people/person_pose.gd`
-  (`PersonPose`): one pose, and mixing them. `people/person_steps.gd` (`PersonSteps`): where the feet go. `people/human_bones.gd` (`HumanBones`): finds and turns
+  (`PersonPose`): one pose, and mixing them. `people/person_steps.gd` (`PersonSteps`): where the feet go. **How lightly they step** is `fltGrace` in both: the slider (`PaceSettings`) times `FighterSettings.fltGrace`, which is 0 for
+  whoever is no elf; for elves among the guards, later, set it in their `.tres`. `people/human_bones.gd` (`HumanBones`): finds and turns
   the bones of any humanoid skeleton. `people/mannequin.gd` (`Mannequin`): the dark elf and the guard the game comes with, made in code.
 - `people/own_arms.gd` (`OwnArms`): your arms, on the camera: cut out of a whole character, put on the Rifle each frame, reloading and signalling. Where the hands go in
   each signal is in `_signal_hand()`.

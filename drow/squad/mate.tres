@@ -7,6 +7,7 @@
 script = ExtResource("1_set")
 resRifle = ExtResource("2_rifle")
 fltRestores = 10.0
+fltGrace = 1.0
 fltSeesAside = 110.0
 fltFirst = 4.5
 fltBest = 1.5

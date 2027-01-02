@@ -19,6 +19,9 @@ extends Resource
 ## The team: a guard's comes from fltGungHo.
 @export var fltRun: float = 4.6
 
+## Elves: how lightly they move, times the "Grace" slider on Tab, "Movement" (PersonAnimator.fltGrace). 0, for everybody else: as people do. Only how it looks.
+@export_range(0.0, 1.5, 0.05) var fltGrace: float = 0.0
+
 ## Show them as the first placeholders, built from boxes and hardly moving, instead of the animated people: to compare.
 @export var bolBoxes: bool = false
 

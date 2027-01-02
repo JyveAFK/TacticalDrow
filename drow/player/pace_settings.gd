@@ -16,6 +16,9 @@ const STR_USUAL: String = "res://drow/player/pace.tres"
 ## Seconds you can run when rested, and seconds from nothing left to rested.
 @export var fltStamina: float = 6.0
 @export var fltRecover: float = 9.0
+## How lightly the elves of the team move: 0 as everybody else does, 1 like a cat. Only how they look, not how fast they are; each class has its share of it
+## (FighterSettings.fltGrace).
+@export var fltGrace: float = 0.7
 
 @export_group("Not on the sliders")
 ## Out of breath until this much of it is back, 0 to 1.
@@ -70,6 +73,7 @@ static func dials() -> Array[Dial]:
 		Dial.new("fltStop", "Stopping", "From your full walk to standing", 0.05, 1.0, "s"),
 		Dial.new("fltStamina", "Stamina", "How long you can run when rested", 1.0, 30.0, "s"),
 		Dial.new("fltRecover", "Recovering", "From out of breath to rested", 1.0, 30.0, "s"),
+		Dial.new("fltGrace", "Grace", "How lightly your elves step; 0: as guards do", 0.0, 1.0, ""),
 	]
 
 
