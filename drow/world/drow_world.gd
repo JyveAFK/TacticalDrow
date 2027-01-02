@@ -310,8 +310,7 @@ func _make_ui() -> void:
 	nodCover = DrowCover.new()
 	nodCover.name = "Cover"
 	nodLoading = CityLoading.new()
-	nodLoading.setup(self, nodCover, nodStreamer, objLayout, nodOrigin.world_x(vc3Start.x), nodOrigin.world_z(vc3Start.z), nodSound, null,
-		[nodAir.nodDraw.make_next, nodAirports.nodDraw.make_next.bind(true)], func() -> int: return nodAir.nodDraw.arrTodo.size() + nodAirports.nodDraw.arrTodo.size())
+	nodLoading.setup(self, nodCover, nodStreamer, objLayout, nodOrigin.world_x(vc3Start.x), nodOrigin.world_z(vc3Start.z), nodSound, null, [], func() -> int: return 0)
 	nodCover.cbIsReady = _is_ready
 	# Then until the frames are steady: what the graphics card does for the first time is done behind the cover too.
 	nodCover.fltSettle = 0.5
@@ -319,6 +318,18 @@ func _make_ui() -> void:
 	nodCover.cleared.connect(nodClock.start)
 	nodCoverLayer.add_child(nodCover)
 	_add(nodLoading, "Loading")
+
+
+## Makes the next model of what flies or stands about the streets, behind the cover; in play the first seconds would stutter. False once all are made.
+## CityLoading could do the craft, but makes several at once after a long frame, and the music would be silent for longer.
+func _make_next() -> bool:
+	if nodAir.nodDraw.make_next():
+		return true
+	if not nodAirports.nodDraw.arrTodo.is_empty():
+		nodAirports.nodDraw.make_next(true)
+		return true
+	nodThings.make_ready()
+	return false
 
 
 ## The skyscraper is known: the city is built round it.
@@ -377,9 +388,9 @@ func _drop_tower() -> void:
 ## For the cover: the city is built, and you stand in it.
 func _is_ready() -> bool:
 	if not bolDeployed:
-		if not nodLoading.is_ready():
+		# One a call, while the districts are being built on other threads.
+		if _make_next() or not nodLoading.is_ready():
 			return false
-		nodThings.make_ready() # Behind the cover, or the first seconds of play would stutter.
 		if nodTower == null:
 			_make_tower()
 			return false
