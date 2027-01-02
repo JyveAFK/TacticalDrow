@@ -1,7 +1,7 @@
 class_name KeyDial
 extends Node
 ## A dial on a key: tap it for the first of its list, press and hold for the second, and scroll while you hold for any other; letting go picks it, aiming
-## calls it off. On a pad the left shoulder goes on to the next and the right one back, so the right stick stays free for pointing. While what is picked is about a spot you look at,
+## calls it off. Pressing another dial's key meanwhile goes to that one, and letting go of the first does nothing then. On a pad the left shoulder goes on to the next and the right one back, so the right stick stays free for pointing. While what is picked is about a spot you look at,
 ## time slows a little. DialView shows it. For another one (spells): make a DialList, add a KeyDial with it, and listen to chosen.
 
 signal chosen(objChoice: DialList.Choice)
@@ -13,7 +13,7 @@ const FLT_HOLD: float = 0.22
 const FLT_SLOW: float = 0.35
 const FLT_SLOW_SECONDS: float = 0.12
 
-## The one whose key is down: one at a time.
+## The one whose key was pressed last, while it is down: one at a time.
 static var nodHeld: KeyDial
 ## The one that slows time.
 static var nodSlows: KeyDial
@@ -21,8 +21,10 @@ static var nodSlows: KeyDial
 var objList: DialList
 ## Whether it can be used now: () -> bool.
 var cbReady: Callable
-## The menu is up: the key has been held for long enough.
+## The menu is up: the key has been held for long enough, or another dial's menu was up when it was pressed.
 var bolOpen: bool = false
+## It is still on the tap, and goes on to the press and hold by itself once the key has been held for long enough.
+var bolTap: bool = false
 var intAt: int = 0
 var fltHeld: float = 0.0
 
@@ -57,11 +59,18 @@ func call_off() -> void:
 
 
 func _unhandled_input(evInput: InputEvent) -> void:
-	if nodHeld == null and not get_tree().paused and evInput.is_action_pressed(objList.strAction) and cbReady.call():
-		nodHeld = self
-		fltHeld = 0.0
-		intAt = 0
-		get_viewport().set_input_as_handled()
+	if nodHeld == self or get_tree().paused or not evInput.is_action_pressed(objList.strAction) or not cbReady.call():
+		return
+	if nodHeld != null:
+		if evInput.is_action("drow_dial_up") or evInput.is_action("drow_dial_down"): # The pad's shoulder turns the dial that is held.
+			return
+		bolOpen = nodHeld.bolOpen
+		nodHeld.call_off()
+	nodHeld = self
+	fltHeld = 0.0
+	intAt = 0
+	bolTap = true
+	get_viewport().set_input_as_handled()
 
 
 ## Before anybody else, while the key is down: the wheel and the shoulder mean something else then.
@@ -87,6 +96,7 @@ func _input(evInput: InputEvent) -> void:
 
 
 func _turn(intBy: int) -> void:
+	bolTap = false
 	intAt = posmod(intAt + intBy, objList.on_key().size())
 
 
@@ -96,7 +106,8 @@ func _process(fltDelta: float) -> void:
 		if get_tree().paused or not cbReady.call() or not Input.is_action_pressed(objList.strAction):
 			call_off()
 		fltHeld += fltReal
-		if nodHeld == self and not bolOpen and fltHeld >= FLT_HOLD:
+		if nodHeld == self and bolTap and fltHeld >= FLT_HOLD:
+			bolTap = false
 			bolOpen = true
 			intAt = mini(1, objList.on_key().size() - 1)
 	_slow(fltReal)

@@ -1,6 +1,6 @@
 class_name CheckWeapons
 extends CheckQuiet
-## Guns and grenades, for check_mission.gd ("weapons" for this alone): the dial, each gun firing and loading, who hears a silenced one, carrying two others,
+## Guns and grenades, for check_mission.gd ("weapons" for this alone): the dial, going from one dial to another, each gun firing and loading, who hears a silenced one, carrying two others,
 ## a team mate's guns while you are in them (the rest about classes: check_classes.gd), and what each grenade does to guards, to what anybody sees and to you. On the first floor, with guards put there.
 
 var nodRifle: Rifle
@@ -26,6 +26,7 @@ func run() -> void:
 	await _go_to_floor(1)
 	await _check_hearing()
 	await _check_throw()
+	await _check_switch()
 	await _check_explosive()
 	await _check_flash()
 	await _check_smoke()
@@ -243,6 +244,86 @@ func _check_throw() -> void:
 	await _dial("drow_grenades", 0)
 	await _seconds(0.3)
 	_expect(nodGrenades.arrLeft[0] == 0 and nodGrenades.fltNote > 0.0 and nodGrenades.intThrow < 0, "Two, and then there are none left")
+
+
+func _pad(intButton: JoyButton, bolPressed: bool) -> void:
+	var evPad: InputEventJoypadButton = InputEventJoypadButton.new()
+	evPad.button_index = intButton
+	evPad.pressed = bolPressed
+	Input.parse_input_event(evPad)
+
+
+## From dial to dial with the keys still down: only the last one counts.
+func _check_switch() -> void:
+	var nodSquad: Squad = nodWorld.nodSquad
+	var nodSpells: Spells = nodWorld.nodSpells
+	var enmOrderWas: Squad.Order = nodSquad.enmOrder
+	var arrLeftWas: Array[int] = nodGrenades.arrLeft.duplicate()
+	var strGunWas: String = nodRifle.objGun.strKey
+	nodCheck.set("bolSlowed", true)
+	nodCheck.call("_press", "drow_weapons", true)
+	await _seconds(0.5)
+	nodCheck.call("_press", "drow_orders", true)
+	await _seconds(0.05)
+	_expect(KeyDial.nodHeld == nodSquad.nodDial and nodSquad.nodDial.bolOpen and nodSquad.nodDial.intAt == 0 and not nodRifle.nodDial.bolOpen, "Another number while one is held: its menu is up at once, on the tap")
+	await _seconds(0.5)
+	_expect(nodSquad.nodDial.intAt == 1, "And goes on to the press and hold")
+	nodCheck.call("_press", "drow_weapons", false)
+	await _seconds(0.1)
+	_expect(KeyDial.nodHeld == nodSquad.nodDial and nodRifle.objNext == null and nodRifle.objGun.strKey == strGunWas, "Letting go of the first does nothing")
+	nodCheck.call("_press", "drow_grenades", true)
+	await _seconds(1.0)
+	_expect(nodGrenades.nodDial.is_pointing() and nodRifle.bolHandAway and not nodSquad.nodDial.is_pointing() and is_equal_approx(Engine.time_scale, KeyDial.FLT_SLOW), "On to the grenades: one is in your hand, and time stays slow")
+	nodCheck.call("_press", "drow_weapons", true)
+	await _seconds(0.6)
+	nodCheck.call("_press", "drow_orders", false)
+	nodCheck.call("_press", "drow_grenades", false)
+	await _seconds(0.1)
+	_expect(KeyDial.nodHeld == nodRifle.nodDial and nodRifle.nodDial.intAt == 1 and is_equal_approx(Engine.time_scale, 1.0), "Back to the weapons from there, and time goes on as before")
+	nodCheck.call("_press", "drow_weapons", false)
+	await _seconds(1.5)
+	_expect(nodRifle.objGun.strKey != strGunWas and nodGrenades.arrLeft == arrLeftWas and nodSquad.enmOrder == enmOrderWas, "The other gun comes up, and nothing was thrown or ordered on the way")
+	await _dial("drow_weapons", 0)
+	await _seconds(1.0)
+	nodCheck.call("_press", "drow_grenades", true)
+	await _seconds(0.8)
+	nodCheck.call("_tap", "drow_weapons")
+	await _seconds(0.1)
+	_expect(nodRifle.objNext == null and KeyDial.nodHeld == null, "A tap on the way is a tap: the gun you have already")
+	nodCheck.call("_press", "drow_grenades", false)
+	await _seconds(0.5)
+	nodSpells.refill()
+	nodCheck.call("_press", "drow_grenades", true)
+	await _seconds(0.8)
+	nodCheck.call("_tap", "drow_ability")
+	await _seconds(0.1)
+	_expect(nodSpells.intCasts == nodSpells.nodDial.objList.on_key()[0].intWhich and nodGrenades.arrLeft == arrLeftWas, "With a grenade in hand, a tap on 3 casts, and the grenade is put back")
+	nodCheck.call("_press", "drow_grenades", false)
+	await _seconds(1.5)
+	# The pad's left shoulder is the dreamwalk's key too, but turns the dial that is held.
+	_pad(JOY_BUTTON_DPAD_LEFT, true)
+	await _seconds(0.5)
+	_pad(JOY_BUTTON_DPAD_UP, true)
+	_pad(JOY_BUTTON_DPAD_LEFT, false)
+	await _seconds(0.05)
+	_pad(JOY_BUTTON_LEFT_SHOULDER, true)
+	_pad(JOY_BUTTON_LEFT_SHOULDER, false)
+	await _seconds(0.5)
+	_expect(KeyDial.nodHeld == nodSquad.nodDial and nodSquad.nodDial.intAt == 1, "The pad goes from dial to dial too, and its shoulder turns the one it is on")
+	for bolPressed: bool in [true, false] as Array[bool]:
+		var evKey: InputEventKey = InputEventKey.new()
+		evKey.physical_keycode = KEY_Q
+		evKey.pressed = bolPressed
+		Input.parse_input_event(evKey)
+		if bolPressed:
+			await _seconds(0.5)
+			_expect(KeyDial.nodHeld == nodSquad.nodDream.nodDial, "Q goes to the team mates")
+			nodCheck.call("_tap", "drow_aim")
+			await _seconds(0.1)
+	_pad(JOY_BUTTON_DPAD_UP, false)
+	await _seconds(0.3)
+	_expect(KeyDial.nodHeld == null and nodSquad.nodDream.intIn == DreamWalk.HOME and nodSquad.enmOrder == enmOrderWas and is_equal_approx(Engine.time_scale, 1.0), "Aiming calls it all off")
+	nodCheck.set("bolSlowed", false)
 
 
 func _check_explosive() -> void:
