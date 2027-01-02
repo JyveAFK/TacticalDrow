@@ -21,6 +21,7 @@ const DIC_ACTIONS: Dictionary[String, String] = {
 ## Of those, starting over at a touch and flying over the city: only while testing (bolDebug).
 const ARR_TESTING: Array[String] = ["city_unstick", "city_play", "fly_forward", "fly_back", "fly_left", "fly_right", "fly_up", "fly_down", "fly_fast"]
 const STR_BUSES: Array[String] = ["Music", "Effects"]
+const STR_GUARDS_NAMES: Array[String] = ["As the mission says", "Half of them veterans", "Half of them in armour", "Both"]
 const STR_PATH: String = "user://settings.cfg"
 ## As it was when this game still had the pizza game's settings, so nothing that was saved then is lost.
 const INT_SETTINGS_VERSION: int = 4
@@ -38,6 +39,8 @@ static var bolLeftHanded: bool = false
 static var bolDebug: bool = OS.has_feature("editor")
 ## The lag recorder runs, if bolDebug is on too: records_lag().
 static var bolLagRecorder: bool = true
+## Tougher guards than the mission says, to try them, by STR_GUARDS_NAMES; only if bolDebug is on (TowerMissionSettings).
+static var intTryGuards: int = 0
 
 
 ## Loads what was saved and sets up input actions and audio buses, the first time only.
@@ -97,6 +100,7 @@ static func save_settings() -> void:
 	objConfig.set_value("fly", "speed", fltFlySpeed)
 	objConfig.set_value("play", "left_handed", bolLeftHanded)
 	objConfig.set_value("debug", "lag_recorder", bolLagRecorder)
+	objConfig.set_value("debug", "try_guards", intTryGuards)
 	objConfig.set_value("city", "seed", intCitySeed)
 	objConfig.set_value("city", "weather", intWeather)
 	objConfig.set_value("city", "region_preset", intRegionPreset)
@@ -132,6 +136,7 @@ static func load_settings() -> void:
 	bolInvertY = bool(objConfig.get_value("fly", "invert_y", bolInvertY))
 	bolLeftHanded = bool(objConfig.get_value("play", "left_handed", bolLeftHanded))
 	bolLagRecorder = bool(objConfig.get_value("debug", "lag_recorder", bolLagRecorder))
+	intTryGuards = clampi(int(objConfig.get_value("debug", "try_guards", intTryGuards)), 0, STR_GUARDS_NAMES.size() - 1)
 	fltFlySpeed = float(objConfig.get_value("fly", "speed", fltFlySpeed))
 	intCitySeed = clampi(int(objConfig.get_value("city", "seed", intCitySeed)), 0, INT_MAX_SEED)
 	intWeather = clampi(int(objConfig.get_value("city", "weather", intWeather)), 0, CityWeather.STR_CHOICE_NAMES.size() - 1)

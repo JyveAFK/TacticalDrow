@@ -7,6 +7,8 @@ extends AnimatableBody3D
 signal hurt(objHit: ShotHit)
 signal downed(objHit: ShotHit)
 signal up_again
+## Their body armour is done for.
+signal plates_cracked
 
 enum Party { TEAM, GUARDS }
 
@@ -41,6 +43,12 @@ var fltSinceHurt: float = 100.0
 var fltHelped: float = 0.0
 ## How tall it is now, metres.
 var fltHigh: float = FLT_TALL
+## Body armour: what it takes before it cracks, all of it and what is left (0: none), and the share of a hit that gets through meanwhile.
+var fltPlatesMost: float = 0.0
+var fltPlates: float = 0.0
+var fltPlatesLet: float = 0.25
+## Asked for each hit, if there is one: takes the ShotHit and gives the share of its damage that is felt (Fighter.gets_through).
+var cbGetsThrough: Callable
 var shpTrunk: BoxShape3D
 var nodTrunk: CollisionShape3D
 var nodHead: CollisionShape3D
@@ -88,14 +96,34 @@ func share() -> float:
 	return clampf(fltHealth / fltMost, 0.0, 1.0)
 
 
+func wear_plates(resPlates: PlateSettings) -> void:
+	fltPlatesMost = resPlates.fltPlates
+	fltPlates = fltPlatesMost
+	fltPlatesLet = resPlates.fltLets
+
+
+## The share of a hit that gets through the body armour, which takes the rest and may crack. The head isn't covered.
+func plates_let(objHit: ShotHit) -> float:
+	if fltPlates <= 0.0 or objHit.bolInside or objHit.intShape == INT_HEAD or objHit.fltDamage <= 0.0:
+		return 1.0
+	var fltBlow: float = objHit.fltDamage * objHit.fltBreaks
+	var fltOver: float = maxf(fltBlow - fltPlates, 0.0)
+	fltPlates = maxf(fltPlates - fltBlow, 0.0)
+	objHit.bolOnPlates = fltPlates > 0.0
+	if fltPlates <= 0.0:
+		plates_cracked.emit()
+	return lerpf(fltPlatesLet, 1.0, fltOver / fltBlow)
+
+
 func take_hit(objHit: ShotHit) -> void:
 	if bolDown:
 		return
-	fltHealth -= objHit.fltDamage * (objHit.fltHeadTimes if objHit.intShape == INT_HEAD else 1.0) * fltFeels
+	var fltShare: float = float(cbGetsThrough.call(objHit)) if cbGetsThrough.is_valid() else plates_let(objHit)
+	fltHealth -= objHit.fltDamage * (objHit.fltHeadTimes if objHit.intShape == INT_HEAD else 1.0) * fltFeels * fltShare
 	fltHealth = maxf(fltHealth, fltLeast)
 	fltSinceHurt = 0.0
 	if fltHealth > 0.0:
-		objHit.enmResult = ShotHit.Result.HURT
+		objHit.enmResult = ShotHit.Result.PLATES if objHit.bolOnPlates else ShotHit.Result.HURT
 		hurt.emit(objHit)
 		return
 	objHit.enmResult = ShotHit.Result.DOWN
