@@ -199,7 +199,7 @@ func alarm() -> void:
 
 func _tick(fltDelta: float) -> void:
 	if fltShout > 0.0:
-		fltShout -= fltDelta
+		fltShout -= fltDelta * nodBody.objHinders.wits()
 		if fltShout <= 0.0 and not nodBody.bolDown:
 			for nodBot: Fighter in nodFight.arrBots:
 				if nodBot is CorpGuard and (nodBot as CorpGuard).intLevel == intLevel and not nodBot.bolAlert:

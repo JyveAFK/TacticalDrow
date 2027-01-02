@@ -39,6 +39,8 @@ var fltFace: float = 0.0
 var bolAims: bool = false
 ## It turns no faster than this, radians a second.
 var fltTurnsMost: float = INF
+## It gets along at this share of its speed: less in a snare.
+var fltLegs: float = 1.0
 ## Down, or getting up: it makes room for nobody, minds no cars and doesn't turn.
 var bolLies: bool = false
 var pckWay: PackedVector3Array = PackedVector3Array()
@@ -126,6 +128,7 @@ func _physics_process(fltDelta: float) -> void:
 	else:
 		vc3Move += _keep_apart()
 		_mind_cars(fltDelta)
+	vc3Move *= fltLegs
 	var fltWas: float = fltHeading
 	super(fltDelta)
 	if bolAims or vc3Move.length() < 0.1:
@@ -186,7 +189,7 @@ func _watch_gain(fltDelta: float) -> void:
 		return
 	if bolHoldsForCar:
 		return
-	fltNoGain += fltDelta
+	fltNoGain += fltDelta * fltLegs # In a snare it takes longer, and is not stuck.
 	if fltNoGain < FLT_STUCK:
 		return
 	fltNoGain = 0.0

@@ -7,6 +7,7 @@ extends Node
 ## weapons tries the guns and grenades alone (check_weapons.gd); fans the big fans of the wide building (check_fans.gd); pace how you move (check_pace.gd).
 ## classes tries the team's classes, their guns and what each of them can do (check_classes.gd).
 ## magic tries the spells alone: yours and the healer's (check_spells.gd).
+## suppress tries the two Suppressors alone (check_suppressors.gd).
 ## dark tries the dark, night sight, the goggles and the senses (check_dark.gd).
 ## guards tries how gung-ho each kind of guard is (check_guards.gd).
 ## music tries the sound of the music alone, in real time, so without --fixed-fps (check_music.gd).
@@ -63,7 +64,7 @@ class Ears:
 		var strHeard: String = "%s (%s:%d)" % [strWhy if strWhy != "" else strCode, strFile, intLine]
 		mtxHeard.lock()
 		dicHeard[strHeard] = int(dicHeard.get(strHeard, 0)) + 1
-		bolBroken = bolBroken or strFile.ends_with("check_mission.gd") or strFile.ends_with("check_quiet.gd") or strFile.ends_with("check_wide.gd") or strFile.ends_with("check_raid.gd") or strFile.ends_with("check_lift.gd") or strFile.ends_with("check_weapons.gd") or strFile.ends_with("check_fans.gd") or strFile.ends_with("check_pace.gd") or strFile.ends_with("check_music.gd") or strFile.ends_with("check_streets.gd") or strFile.ends_with("check_guards.gd") or strFile.ends_with("check_classes.gd") or strFile.ends_with("check_spells.gd") or strFile.ends_with("check_finds.gd") or strFile.ends_with("check_dark.gd") or strFile.ends_with("check_campaign.gd")
+		bolBroken = bolBroken or strFile.ends_with("check_mission.gd") or strFile.ends_with("check_quiet.gd") or strFile.ends_with("check_wide.gd") or strFile.ends_with("check_raid.gd") or strFile.ends_with("check_lift.gd") or strFile.ends_with("check_weapons.gd") or strFile.ends_with("check_fans.gd") or strFile.ends_with("check_pace.gd") or strFile.ends_with("check_music.gd") or strFile.ends_with("check_streets.gd") or strFile.ends_with("check_guards.gd") or strFile.ends_with("check_classes.gd") or strFile.ends_with("check_spells.gd") or strFile.ends_with("check_suppressors.gd") or strFile.ends_with("check_finds.gd") or strFile.ends_with("check_dark.gd") or strFile.ends_with("check_campaign.gd")
 		mtxHeard.unlock()
 
 
@@ -77,6 +78,7 @@ var bolQuietOnly: bool = false
 var bolWeaponsOnly: bool = false
 var bolClassesOnly: bool = false
 var bolMagicOnly: bool = false
+var bolSuppressOnly: bool = false
 var bolDarkOnly: bool = false
 var bolFansOnly: bool = false
 var bolPaceOnly: bool = false
@@ -153,6 +155,8 @@ func _ready() -> void:
 			bolClassesOnly = true
 		elif strArg == "magic":
 			bolMagicOnly = true
+		elif strArg == "suppress":
+			bolSuppressOnly = true
 		elif strArg == "dark":
 			bolDarkOnly = true
 		elif strArg == "fans":
@@ -310,6 +314,10 @@ func _run() -> void:
 		await CheckClasses.new(self, nodWorld).run()
 		_finish()
 		return
+	if bolSuppressOnly:
+		await CheckSuppressors.new(self, nodWorld).run()
+		_finish()
+		return
 	if bolMagicOnly:
 		await CheckSpells.new(self, nodWorld).run()
 		_finish()
@@ -352,6 +360,7 @@ func _run() -> void:
 		await CheckWeapons.new(self, nodWorld).run()
 		await CheckClasses.new(self, nodWorld).run()
 		await CheckSpells.new(self, nodWorld).run()
+		await CheckSuppressors.new(self, nodWorld).run()
 		await CheckDark.new(self, nodWorld).run()
 		await CheckPace.new(self, nodWorld).run()
 		seed(intSeed) # The guards' part goes by chance: the same spots whatever came before it.

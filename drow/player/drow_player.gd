@@ -155,6 +155,7 @@ func _drive() -> void:
 		nodWalker.vc3Move = Vector3.ZERO
 		nodWalker.bolJump = false
 	if not nodWalker.bolSwimming:
+		objPace.fltLegs = nodBody.objHinders.legs()
 		objPace.drive(nodWalker, nodRifle, fltLow, nodRifle == null or not nodRifle.is_busy(), get_physics_process_delta_time())
 
 
