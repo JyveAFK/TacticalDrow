@@ -56,7 +56,7 @@ func setup(objNewPlan: TowerPlan, nodNewNav: NavTiles, nodNewCamera: Node3D) -> 
 	nodDoors = TowerDoors.new()
 	add_child(nodDoors)
 	nodDoors.setup(objPlan, ARR_RENDER_LAYERS)
-	nodLift = _make_lift(_on_floor(objPlan.shaft_of(objPlan.intFloors), objPlan.intFloors), _on_floor(objPlan.shaft_of(0), 0), 0)
+	nodLift = _make_lift(_on_floor(objPlan.shaft_of(objPlan.last()), objPlan.last()), _on_floor(objPlan.shaft_of(0), 0), 0)
 	var objWide: WidePlan = objPlan as WidePlan
 	if objWide != null:
 		for intLevel: int in range(objPlan.intFloors):

@@ -32,6 +32,16 @@ const STR_RAID: String = "res://drow/mission/raid.tres"
 @export var fltTrinket: float = 25.0
 @export var intMoreGrenades: int = 1
 
+## The raid: what you are sent for, in a word and as something to do, and what the screen says once it is done, before ". Get to the lift".
+@export var strGoal: String = "data"
+@export var strTake: String = "take the data"
+@export var strHave: String = "You have it"
+## Once it is done, the lights on that floor go out.
+@export var bolCutsLights: bool = false
+## Somebody has been at the building's power: this share of its lamps is dead, and no camera works.
+@export_range(0.0, 1.0, 0.05) var fltLampsOut: float = 0.0
+@export var bolCamerasOut: bool = false
+
 ## The quiet way in: nobody on the roof, guards who don't know you are there, cameras and an alarm (drow/quiet). Off: you storm the roof.
 @export var bolQuiet: bool = false
 ## Guards for the quiet way in, counted as arrGuards.
@@ -64,7 +74,14 @@ const STR_RAID: String = "res://drow/mission/raid.tres"
 @export var bolAutopilotOnly: bool = false
 
 
+## The campaign's job these are the settings for, or null: a mission by itself.
+var resJob: CampaignJob
+
+
+## While you play a campaign: its next job's.
 static func chosen() -> TowerMissionSettings:
+	if Campaign.bolOn:
+		return Campaign.settings()
 	var strFile: String = ([STR_RAID, STR_WIDE, STR_TOWER] as Array[String])[enmBuilding]
 	if not dicHeld.has(strFile):
 		dicHeld[strFile] = load(strFile) as TowerMissionSettings
@@ -73,10 +90,22 @@ static func chosen() -> TowerMissionSettings:
 
 ## The building, from its number.
 func plan() -> TowerPlan:
+	if resJob != null:
+		return Campaign.plan(self)
 	if bolRaid:
 		return DungeonPlan.raid(raid_seed(), intTopFloors, intFloors, is_quiet())
 	var intOne: int = intSeed if intSeed != 0 else randi()
 	return WidePlan.build(intOne, intFloors, is_quiet()) if bolWide else TowerPlan.make(intOne, intFloors, is_quiet())
+
+
+## What you know of it before you go in.
+func known(objPlan: DungeonPlan) -> RaidKnown:
+	var dicBefore: Dictionary[int, Array] = {}
+	return RaidKnown.new(objPlan, fltIntel, strGoal, dicBefore if resJob == null else Campaign.dicSeen)
+
+
+func goal_name() -> String:
+	return strGoal.left(1).to_upper() + strGoal.substr(1)
 
 
 ## The raid keeps its building until another_raid().

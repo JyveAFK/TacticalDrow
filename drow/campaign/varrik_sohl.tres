@@ -1,0 +1,65 @@
+[gd_resource type="Resource" script_class="CampaignPlan" format=3]
+
+[ext_resource type="Script" path="res://drow/campaign/campaign_plan.gd" id="1_plan"]
+[ext_resource type="Script" path="res://drow/campaign/campaign_job.gd" id="2_job"]
+[ext_resource type="Resource" path="res://drow/lore/clans/varrik_sohl.tres" id="3_clan"]
+[ext_resource type="Resource" path="res://drow/mission/raid.tres" id="4_raid"]
+
+[sub_resource type="Resource" id="generator"]
+script = ExtResource("2_job")
+strKey = "generator"
+strTitle = "the generator"
+strWords = "Their building runs on a generator of its own. Overload it, and get out before they find their torches."
+strDone = "The generator is burnt out: most of their lamps are dead, and every camera."
+intFloor = 4
+enmWhat = 7
+enmRooms = 5
+dicSettings = Dictionary[StringName, Variant]({
+&"bolCutsLights": true,
+&"strGoal": "generator",
+&"strHave": "The generator is burnt out",
+&"strTake": "overload the generator"
+})
+dicLeaves = Dictionary[StringName, Variant]({
+&"bolCamerasOut": true,
+&"fltLampsOut": 0.65
+})
+
+[sub_resource type="Resource" id="servers"]
+script = ExtResource("2_job")
+strKey = "servers"
+strTitle = "the server room"
+strWords = "One floor further down are their servers. Copy the building's plans, and wipe the rest. They have put veterans on since your last visit."
+strDone = "Their servers are wiped, and you have the plans: every floor is on your map."
+intFloor = 5
+enmWhat = 8
+enmRooms = 3
+dicSettings = Dictionary[StringName, Variant]({
+&"fltVeterans": 0.35,
+&"strGoal": "servers",
+&"strHave": "You have the plans",
+&"strTake": "wipe the servers"
+})
+dicLeaves = Dictionary[StringName, Variant]({
+&"fltIntel": 1.0
+})
+
+[sub_resource type="Resource" id="vault"]
+script = ExtResource("2_job")
+strKey = "vault"
+strTitle = "the vault"
+strWords = "The vault is at the very bottom. What is in it is worth more to them than the building. They know by now that you will come."
+strDone = "The vault is empty."
+intFloor = 6
+enmRooms = 10
+dicSettings = Dictionary[StringName, Variant]({
+&"fltVeterans": 0.35
+})
+
+[resource]
+script = ExtResource("1_plan")
+strKey = "varrik_sohl"
+resClan = ExtResource("3_clan")
+resSettings = ExtResource("4_raid")
+arrJobs = Array[ExtResource("2_job")]([SubResource("generator"), SubResource("servers"), SubResource("vault")])
+strEnd = "Varrik-Sohl Holdings has nothing left to guard."

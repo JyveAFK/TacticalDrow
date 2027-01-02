@@ -1,5 +1,5 @@
 extends Control
-## The title: the quiet way in, storming the roof, which building, who is in the team and the journal (KeysScreen), Options, Quit. Either way in shows the raid's briefing first (Briefing), then the loading cover, and opens the city (drow/world/drow_world.tscn).
+## The title: the campaign, or a mission by itself: the quiet way in, storming the roof, which building, who is in the team and the journal (KeysScreen), Options, Quit. Either way in shows the raid's briefing first (Briefing), then the loading cover, and opens the city (drow/world/drow_world.tscn).
 
 const STR_WORLD_SCENE: String = "res://drow/world/drow_world.tscn"
 const COL_BACK: Color = Color(0.025, 0.012, 0.045)
@@ -9,7 +9,9 @@ const COL_BACK: Color = Color(0.025, 0.012, 0.045)
 
 var nodMenu: PanelContainer
 var nodOptions: OptionsMenu
+## The campaign; the first one, for the keys.
 var nodDeploy: Button
+var nodProgress: Label
 var nodBuilding: Button
 var nodBriefing: Briefing
 var nodTeam: KeysScreen
@@ -31,8 +33,14 @@ func _ready() -> void:
 	nodMenu.custom_minimum_size = Vector2(420, 0)
 	var nodColumn: VBoxContainer = nodMenu.get_child(0) as VBoxContainer
 	nodColumn.add_child(Ui.title("Tactical Drow", 48))
-	nodDeploy = Ui.main_button("Quiet way in", _choose.bind(TowerMissionSettings.Way.QUIET))
+	Campaign.bolOn = false
+	nodDeploy = Ui.main_button("", _open_campaign)
 	nodColumn.add_child(nodDeploy)
+	nodProgress = Ui.soft("", 16)
+	nodProgress.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nodColumn.add_child(nodProgress)
+	_name_campaign()
+	nodColumn.add_child(Ui.button("Quiet way in", _choose.bind(TowerMissionSettings.Way.QUIET), 46.0))
 	nodColumn.add_child(Ui.button("Storm the roof", _choose.bind(TowerMissionSettings.Way.LOUD), 46.0))
 	nodBuilding = Ui.button("", _switch_building, 46.0)
 	nodColumn.add_child(nodBuilding)
@@ -62,6 +70,8 @@ func _ready() -> void:
 	add_child(nodBriefing)
 	nodBriefing.deploy.connect(_deploy)
 	nodBriefing.closed.connect(func() -> void:
+		Campaign.bolOn = false
+		_name_campaign()
 		nodBriefing.hide()
 		nodMenu.show()
 		nodDeploy.grab_focus())
@@ -87,6 +97,26 @@ func _switch_building() -> void:
 
 func _name_building() -> void:
 	nodBuilding.text = "Building: %s" % (["raid, a dungeon to explore", "wide, with rooms", "the first tower"] as Array[String])[TowerMissionSettings.enmBuilding]
+
+
+func _name_campaign() -> void:
+	nodDeploy.text = "Campaign"
+	var strState: String = "%d jobs in one building, saved as you go" % Campaign.shared().arrJobs.size()
+	if Campaign.is_finished():
+		strState = "done. Play it again in another building"
+	elif Campaign.is_begun():
+		strState = "%s, %s" % [Campaign.progress(), Campaign.job().strTitle]
+	nodProgress.text = "%s: %s" % [Campaign.shared().resClan.strName, strState]
+
+
+## Its briefing has the two ways in.
+func _open_campaign() -> void:
+	if Campaign.is_finished():
+		Campaign.start_over()
+	Campaign.bolOn = true
+	nodMenu.hide()
+	nodBriefing.show()
+	nodBriefing.open()
 
 
 func _choose(enmWay: TowerMissionSettings.Way) -> void:

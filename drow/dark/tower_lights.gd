@@ -127,6 +127,18 @@ func cut(intLevel: int) -> void:
 	went_out.emit(intLevel)
 
 
+## This share of all lamps under the roof has been dead since before you came: the same ones each time for the same building. Before any floor is there.
+func wreck(fltShare: float) -> void:
+	var objDice: RandomNumberGenerator = RandomNumberGenerator.new()
+	for intLevel: int in range(1, objPlan.arrLevels.size()):
+		objDice.seed = hash([roundi(objPlan.height_of(intLevel) * 10.0), intLevel, "lamps"])
+		var arrDead: Array[int] = []
+		for intI: int in range(objPlan.arrLevels[intLevel].arrLamps.size() + objPlan.arrLevels[intLevel].arrDim.size()):
+			if objDice.randf() < fltShare:
+				arrDead.append(intI)
+		dicBroken[intLevel] = arrDead
+
+
 ## Broken lamps stay broken.
 func mend(intLevel: int) -> void:
 	if not is_dark(intLevel):

@@ -2,7 +2,7 @@ extends SceneTree
 ## Checks the hand-made rooms (TowerRooms) and the buildings made of them, the wide one (WidePlan) and the raid (DungeonPlan): the drawings are the right size and use only known letters, every
 ## door and the ends of the middle rows are free, and in each of a few buildings you can walk from where you come in to every door, the way down, the
 ## cameras' switch, the big fans, the data and the lift out. Nobody can fall out of any of them, or of the first tower. In the raid also: to the key card before the locked door, and not past that without it.
-##   godot --headless --path . -s drow/tools/check_rooms.gd   It must end in "ALL GOOD". Half a minute. -- seeds=30 for more buildings, -- show=5 draws the floors of a wide one, -- raid=5 those of a raid.
+##   godot --headless --path . -s drow/tools/check_rooms.gd   It must end in "ALL GOOD". Half a minute. -- seeds=30 for more buildings, -- show=5 draws the floors of a wide one, -- raid=5 those of a raid, -- campaign looks at the campaign's only.
 
 const STR_LETTERS: String = ".^-|+#=Hdtbrkl" + "TcCpPsBaSOe"
 const INT_SEEDS: int = 10
@@ -47,11 +47,14 @@ func _check_all() -> void:
 	print("%d rooms looked at" % TowerRooms.all().size())
 	var intFirst: int = 1
 	var intSeeds: int = INT_SEEDS
+	var bolCampaign: bool = false
 	for strArg: String in OS.get_cmdline_user_args():
 		if strArg.begins_with("seeds="):
 			intSeeds = int(strArg.trim_prefix("seeds="))
 		elif strArg.begins_with("from="):
 			intFirst = int(strArg.trim_prefix("from="))
+		elif strArg == "campaign":
+			bolCampaign = true
 		elif strArg.begins_with("show="):
 			_show(WidePlan.build(int(strArg.trim_prefix("show=")), INT_FLOORS, true))
 			quit()
@@ -61,8 +64,12 @@ func _check_all() -> void:
 			quit()
 			return
 	for intSeed: int in range(intFirst, intFirst + intSeeds):
+		if bolCampaign:
+			await _check_campaign(intSeed)
+			continue
 		await _check_building(WidePlan.build(intSeed, INT_FLOORS, true), "Building %d" % intSeed)
 		await _check_building(DungeonPlan.raid(intSeed, INT_RAID_TOP, INT_RAID_FLOORS, true), "Raid %d" % intSeed)
+		await _check_campaign(intSeed)
 		_check_shut(TowerPlan.make(intSeed, INT_FLOORS, true), "Tower %d" % intSeed)
 		_check_shut(WidePlan.build(intSeed, INT_FLOORS, true), "Building %d" % intSeed)
 		_check_shut(DungeonPlan.raid(intSeed, INT_RAID_TOP, INT_RAID_FLOORS, true), "Raid %d" % intSeed)
@@ -72,6 +79,55 @@ func _check_all() -> void:
 	print("%d buildings looked at for a way to fall out" % intAirSeen)
 	print("ALL GOOD" if intWrong == 0 else "%d THINGS WRONG" % intWrong)
 	quit(0 if intWrong == 0 else 1)
+
+
+## The campaign's building: the same for every job and either way in, but for the screens and what lies about; and in each you get to what you are sent for, and out.
+func _check_campaign(intSeed: int) -> void:
+	var resWas: TowerMissionSettings = Campaign.resHeld
+	var arrPlans: Array[DungeonPlan] = []
+	for intJob: int in range(Campaign.shared().arrJobs.size()):
+		var resJob: TowerMissionSettings = Campaign.shared().resSettings.duplicate() as TowerMissionSettings
+		resJob.resJob = Campaign.shared().arrJobs[intJob]
+		resJob.intSeed = intSeed
+		var arrBoth: Array[DungeonPlan] = []
+		for enmWay: TowerMissionSettings.Way in [TowerMissionSettings.Way.QUIET, TowerMissionSettings.Way.LOUD] as Array[TowerMissionSettings.Way]:
+			TowerMissionSettings.enmAsked = enmWay
+			arrBoth.append(Campaign.plan(resJob))
+		var strWho: String = "Campaign %d, job %d" % [intSeed, intJob + 1]
+		if _marks(arrBoth[0], [], true) != _marks(arrBoth[1], [], true):
+			_wrong("%s: another building when you storm it" % strWho)
+		var arrEnds: Array[int] = [arrBoth[0].last()] # There one of them has a shutter for a door.
+		if not arrPlans.is_empty():
+			arrEnds.append(arrPlans[-1].last())
+		if not arrPlans.is_empty() and _marks(arrPlans[-1], arrEnds, false) != _marks(arrBoth[0], arrEnds, false):
+			_wrong("%s: another building than the job before" % strWho)
+		arrPlans.append(arrBoth[0])
+		if intJob < Campaign.shared().arrJobs.size() - 1: # The last is as any raid.
+			await _check_building(arrBoth[0], strWho)
+	Campaign.resHeld = resWas
+
+
+## Where everything is, to compare two buildings; without the doors of some floors, and without what lies about, which may differ, if not bolAll.
+func _marks(objPlan: DungeonPlan, arrNoDoors: Array[int], bolAll: bool) -> Array[String]:
+	var arrOut: Array[String] = []
+	for intLevel: int in range(objPlan.arrLevels.size()):
+		var objLevel: TowerPlan.Level = objPlan.arrLevels[intLevel]
+		for objArea: TowerPlan.Area in objLevel.arrAreas:
+			arrOut.append("area %s %s %d" % [objArea.rctAt, objArea.strName, objArea.enmWhat])
+		for objDoor: TowerPlan.Door in objLevel.arrDoors:
+			if not arrNoDoors.has(intLevel) or objDoor.enmLock != TowerPlan.Lock.NONE:
+				arrOut.append("door %s %d" % [DungeonPlan.door_key(intLevel, objDoor), objDoor.enmLock])
+		for vc3Lamp: Vector3 in objLevel.arrLamps + objLevel.arrDim:
+			arrOut.append("lamp %s" % vc3Lamp)
+		for objFan: TowerPlan.Fan in objLevel.arrFans:
+			arrOut.append("fan %s" % objFan.vc3At)
+		for objFind: TowerPlan.Find in objLevel.arrFinds:
+			if bolAll or objFind.enmWhat == TowerPlan.FindKind.CARD:
+				arrOut.append("find %s" % objFind.vc3At)
+		if bolAll:
+			for objPart: TowerPlan.Part in objLevel.arrParts:
+				arrOut.append("part %s %s" % [objPart.vc3At, objPart.vc3Size])
+	return arrOut
 
 
 ## Every kind of room has a floor, walls and a ceiling (drow/looks/room_looks.tres), and the areas they name are on the sheet.
@@ -157,7 +213,7 @@ func _check_through(objRoom: TowerRooms.Room, strWho: String) -> void:
 
 
 func _check_building(objPlan: WidePlan, strWhich: String) -> void:
-	var intFloors: int = objPlan.intFloors
+	var intFloors: int = objPlan.last()
 	var ridMap: RID = NavigationServer3D.map_create()
 	NavigationServer3D.map_set_cell_size(ridMap, NavTiles.FLT_CELL)
 	NavigationServer3D.map_set_cell_height(ridMap, NavTiles.FLT_CELL_HIGH)
