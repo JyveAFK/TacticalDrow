@@ -101,10 +101,10 @@ func setup_fighter(nodNewFight: Fight, nodNewNav: NavTiles, resNewFighter: Fight
 		nodPose = nodLook.get_node("Pose") as Node3D
 	nodBody = HitBody.new()
 	nodBody.setup(enmSide, resFighter.fltHealth, resFighter.fltRestores)
-	nodBody.objHinders.arrResists = [resFighter.fltResistsSnare, resFighter.fltResistsSlow]
-	nodBody.objHinders.fltResistsJammer = resFighter.fltResistsJammer
 	nodBody.cbGetsThrough = gets_through
 	nodBody.plates_cracked.connect(_on_plates_cracked)
+	nodBody.objHinders.arrResists = [resFighter.fltResistsSnare, resFighter.fltResistsSlow]
+	nodBody.objHinders.fltResistsJammer = resFighter.fltResistsJammer
 	add_child(nodBody)
 	nodBody.hurt.connect(_on_hurt)
 	nodBody.downed.connect(_on_downed)
@@ -209,11 +209,11 @@ func _on_plates_cracked() -> void:
 func _on_hurt(objHit: ShotHit) -> void:
 	if nodPerson != null and not nodBody.bolDown:
 		nodPerson.hurt(objHit.vc3Way)
+	if objHit.bolOnPlates:
+		nodCombat.clank(objHit.vc3At)
 	if objHit.bolSickness:
 		alarm()
 		return
-	if objHit.bolOnPlates:
-		nodCombat.clank(objHit.vc3At)
 	keep_down(0.35)
 	if objHit.fltStuns > 0.0 and not nodBody.bolDown:
 		stun(objHit.fltStuns)

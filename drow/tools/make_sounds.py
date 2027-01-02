@@ -311,6 +311,19 @@ def dark():
     save("sense_life", beat + np.sin(2 * np.pi * 392 * t) * np.sin(np.pi * t / 1.1) ** 2 * 0.2, 0.5)
 
 
+def plates():
+    """A bullet on body armour, and the armour cracking."""
+    n = int(0.3 * RATE)
+    t = np.arange(n) / RATE
+    ring = sum(np.sin(2 * np.pi * f * t) * a * fade(n, d) for f, a, d in ((740, 0.7, 0.05), (1180, 0.5, 0.04), (1930, 0.25, 0.025)))
+    save("plate", ring + noise(0.3, 300, 3500) * fade(n, 0.01), 0.55)
+    n = int(0.7 * RATE)
+    t = np.arange(n) / RATE
+    late = lambda at, d: np.exp(-((t - at).clip(0)) / d) * (t >= at)
+    snap = noise(0.7, 400, 6000) * (late(0.0, 0.03) * 1.4 + late(0.05, 0.02) * 0.8 + late(0.42, 0.03) * 0.5)
+    save("plates_crack", snap + np.sin(2 * np.pi * 95 * t) * fade(n, 0.07) * 1.2 + np.sin(2 * np.pi * 620 * t) * late(0.42, 0.06) * 0.35, 0.75)
+
+
 def suppressors():
     """The Suppressors': lightning and the wand filling again, something thrown, foam, thorns, the slow, a disease coming out, and the brain jammer."""
     n = int(0.8 * RATE)
@@ -333,19 +346,6 @@ def suppressors():
     n = RATE
     t = np.arange(n) / RATE
     save("jammer", np.sin(2 * np.pi * (2600 * t + 30 * np.sin(2 * np.pi * 13 * t))) * np.sin(np.pi * t) ** 2 * 0.4 + np.sin(2 * np.pi * 120 * t) * fade(n, 0.1) * 0.8, 0.2)
-
-
-def plates():
-    """A bullet on body armour, and the armour cracking."""
-    n = int(0.3 * RATE)
-    t = np.arange(n) / RATE
-    ring = sum(np.sin(2 * np.pi * f * t) * a * fade(n, d) for f, a, d in ((740, 0.7, 0.05), (1180, 0.5, 0.04), (1930, 0.25, 0.025)))
-    save("plate", ring + noise(0.3, 300, 3500) * fade(n, 0.01), 0.55)
-    n = int(0.7 * RATE)
-    t = np.arange(n) / RATE
-    late = lambda at, d: np.exp(-((t - at).clip(0)) / d) * (t >= at)
-    snap = noise(0.7, 400, 6000) * (late(0.0, 0.03) * 1.4 + late(0.05, 0.02) * 0.8 + late(0.42, 0.03) * 0.5)
-    save("plates_crack", snap + np.sin(2 * np.pi * 95 * t) * fade(n, 0.07) * 1.2 + np.sin(2 * np.pi * 620 * t) * late(0.42, 0.06) * 0.35, 0.75)
 
 
 def boss():
@@ -416,6 +416,6 @@ abilities()
 magic()
 radio()
 dark()
-suppressors()
 plates()
+suppressors()
 boss()
