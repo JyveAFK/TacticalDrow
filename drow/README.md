@@ -375,7 +375,7 @@ others: a whole character too, of whom only the arms are shown. Without a model,
   file say how.
 - `tools/check_rooms.gd`: every drawn room, and wide buildings and raids: right size, all of it can be reached, no way round a locked door, no way to fall out. `-- show=5` draws a building's floors in letters, `-- raid=5` a raid's.
 - `ui/mission_view.gd` (`MissionView`): the mission on your screen: what to do, the way, health, orders, hits, the door gun's heat, the end.
-- `ui/crosshair.gd` (as wide as the spread, and the hit mark), `ui/ammo_label.gd`, `ui/frame_label.gd` (F3, and its fuller page), `ui/drow_cover.gd` (the loading cover without the pizza).
+- `ui/crosshair.gd` (as wide as the spread, and the hit mark), `ui/ammo_label.gd`, `ui/frame_label.gd` (F3, and its fuller page), `ui/drow_cover.gd` (the loading cover without the pizza, and this game's words for what the city says it is doing, `DIC_WORDS`).
 
 ## City updates
 
@@ -389,7 +389,7 @@ godot --headless --path . -s neon_shared/tools/parts.gd -- --update=model_overri
 ```
 
 `model_override` comes straight from ModelOverride, as NeonShared's copy is an older one without the Characters tab. Never change any of them here: make the change in its own repository, then update. Without the part after `--` the
-same tool checks that nobody did. After an update, look whether `bubble_city/world/city_world.gd` starts something new that belongs in `DrowWorld` too, then do "Checking a change".
+same tool checks that nobody did. After an update, look whether `bubble_city/world/city_world.gd` starts something new that belongs in `DrowWorld` too, and whether `city_loading.gd` still says what `DIC_WORDS` in `ui/drow_cover.gd` goes by, then do "Checking a change".
 
 ### Ours outside drow/
 
