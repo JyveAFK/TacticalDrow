@@ -12,5 +12,6 @@ fltStart = 0.25
 fltStop = 0.15
 fltStamina = 6.0
 fltRecover = 9.0
+fltGrace = 0.7
 fltCaught = 0.45
 fltShakeDeg = 0.8

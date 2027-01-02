@@ -2,10 +2,12 @@ class_name PeopleShow
 extends Node3D
 ## The people and all they do, side by side: open drow/test/people.tscn and press F6. Two rows, the team in front and the guards behind; the same is
 ## done by both, one thing after another under its name. Your own models in user_models are shown too. Arrow keys or the mouse turn the view, the wheel
-## goes nearer, Space holds the time, Esc quits.
+## goes nearer, Space holds the time, Esc quits. "Grace" at the top is the same slider as on Tab, "Movement", and is kept: the team changes, the guards
+## go on as they are.
 ##
 ## As a check: godot --headless --path . --fixed-fps 60 res://drow/test/people.tscn -- --check ends in "ALL GOOD" if feet stay put, hands stay on the
-## rifle, and nothing jumps. Pictures (needs a display): -- --out=FOLDER
+## rifle, nothing jumps, and the team walks more lightly than the guards. Pictures (needs a display): -- --out=FOLDER. Both with the game's own grace, or
+## --grace=0.3 for another.
 
 ## What each one does: its name, and the seconds it is shown for.
 const ARR_DOES: Array[String] = ["stand", "ready", "aim", "walk", "run", "back", "left", "right", "turn", "crouch", "creep", "fire", "reload", "hurt", "fall", "lie and get up", "help", "sit",
@@ -19,6 +21,9 @@ const FLT_JUMP: float = 0.17
 ## In these the left elbow is at least so far out from the shoulder, metres.
 const ARR_ELBOW_OUT: Array[String] = ["stand", "ready", "walk", "run", "turn", "crouch", "creep"]
 const FLT_ELBOW_OUT: float = 0.03
+## In these the team's heads go up and down by less than this share of the guards', and their feet come down slower than this share, as the game comes.
+const ARR_LIGHT: Array[String] = ["walk", "run"]
+const FLT_LIGHTER: float = 0.75
 
 var arrPeople: Array[PersonAnimator] = []
 var arrPlaces: Array[Vector3] = []
@@ -35,6 +40,10 @@ var fltLeastOut: float = 1.0
 var dicOut: Dictionary[String, float] = {}
 var arrSaid: Array[String] = []
 var dicLast: Dictionary[int, PackedVector3Array] = {}
+var fltGrace: float = 0.0
+## By who: how low and how high the head was, and how fast a foot came down at the most.
+var dicTread: Dictionary[int, Vector3] = {}
+var dicFeet: Dictionary[int, float] = {}
 
 
 func _ready() -> void:
@@ -42,7 +51,14 @@ func _ready() -> void:
 		bolCheck = bolCheck or strArg == "--check"
 		if strArg.begins_with("--out="):
 			strOut = strArg.trim_prefix("--out=")
+	var bolTries: bool = bolCheck or strOut != ""
+	fltGrace = (load(PaceSettings.STR_USUAL) as PaceSettings).fltGrace if bolTries else PaceSettings.shared().fltGrace
+	for strArg: String in OS.get_cmdline_user_args():
+		if strArg.begins_with("--grace="):
+			fltGrace = float(strArg.trim_prefix("--grace="))
 	_stage()
+	if not bolTries:
+		_slider()
 	for intRow: int in range(2):
 		for intI: int in range(ARR_DOES.size()):
 			var nodNew: PersonAnimator = PersonModel.animated(intRow == 1, Squad.ARR_LINES[intI % 3], Squad.ARR_NAMES[intI % 3] if intRow == 0 else "")
@@ -102,6 +118,32 @@ func _stage() -> void:
 	_look()
 
 
+func _slider() -> void:
+	var nodLayer: CanvasLayer = CanvasLayer.new()
+	add_child(nodLayer)
+	var nodRow: HBoxContainer = HBoxContainer.new()
+	nodRow.position = Vector2(24.0, 18.0)
+	nodRow.add_theme_constant_override("separation", 12)
+	nodLayer.add_child(nodRow)
+	var nodName: Label = Label.new()
+	nodName.text = "Grace  %.2f" % fltGrace
+	nodName.custom_minimum_size.x = 110.0
+	var nodSlider: HSlider = HSlider.new()
+	nodSlider.max_value = 1.0
+	nodSlider.step = PaceSettings.FLT_STEP
+	nodSlider.value = fltGrace
+	nodSlider.custom_minimum_size.x = 340.0
+	nodSlider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	nodSlider.focus_mode = Control.FOCUS_NONE # The arrow keys turn the view.
+	nodSlider.value_changed.connect(func(fltNew: float) -> void:
+		fltGrace = fltNew
+		nodName.text = "Grace  %.2f" % fltNew
+		PaceSettings.shared().fltGrace = fltNew
+		PaceSettings.shared().save_own())
+	nodRow.add_child(nodName)
+	nodRow.add_child(nodSlider)
+
+
 func _look() -> void:
 	var vc3To: Vector3 = Vector3(0.0, 0.9, -3.0)
 	nodCamera.position = vc3To + Basis.from_euler(Vector3(vc2Turn.y, vc2Turn.x, 0.0)) * Vector3(0.0, 0.0, fltFar)
@@ -136,6 +178,7 @@ func step(fltDelta: float) -> void:
 	var fltNow: float = fmod(fltTime, FLT_ROUND)
 	for intI: int in range(arrPeople.size()):
 		_do(arrPeople[intI], ARR_DOES[intI % ARR_DOES.size()], arrPlaces[intI], fltWas, fltNow, fltDelta)
+		arrPeople[intI].fltGrace = fltGrace if intI < ARR_DOES.size() else 0.0
 		arrPeople[intI].animate(fltDelta)
 
 
@@ -217,6 +260,7 @@ func _check() -> void:
 		step(1.0 / 60.0)
 		for intWho: int in range(arrPeople.size()):
 			_look_at_one(intWho, ARR_DOES[intWho % ARR_DOES.size()])
+	_check_light()
 	# Far off or unseen they are moved seldom, in big steps.
 	for intI: int in range(int(FLT_ROUND * 10.0)):
 		step(0.1)
@@ -234,6 +278,33 @@ func _check() -> void:
 	print("one person takes %.3f ms a frame here" % (float(Time.get_ticks_usec() - intStart) / 60000.0 / float(arrPeople.size())))
 	print("ALL GOOD" if intWrong == 0 else "%d WRONG" % intWrong)
 	get_tree().quit(0 if intWrong == 0 else 1)
+
+
+## The team against the guards, who do the same the old way.
+func _check_light() -> void:
+	for strDoes: String in ARR_LIGHT:
+		var vc3Elf: Vector3 = dicTread[ARR_DOES.find(strDoes)]
+		var vc3Guard: Vector3 = dicTread[ARR_DOES.find(strDoes) + ARR_DOES.size()]
+		print("%s: the head goes up and down %.3f m (a guard's %.3f), a foot comes down at %.2f m/s (%.2f)" % [strDoes, vc3Elf.y - vc3Elf.x, vc3Guard.y - vc3Guard.x, vc3Elf.z, vc3Guard.z])
+		if fltGrace >= 0.5 and (vc3Elf.y - vc3Elf.x > (vc3Guard.y - vc3Guard.x) * FLT_LIGHTER or vc3Elf.z > vc3Guard.z * FLT_LIGHTER):
+			_wrong(strDoes, "the team doesn't walk more lightly than the guards")
+
+
+## Once they are well on their way: how the head goes up and down, and how fast a foot is in the last moment before it stands.
+func _look_at_tread(intWho: int) -> void:
+	var bolOn: bool = fltTime > 1.8 and fltTime < 4.5
+	var vc3Is: Vector3 = dicTread.get(intWho, Vector3(INF, -INF, 0.0))
+	var fltHead: float = arrPeople[intWho].objBones.at(HumanBones.Bone.HEAD).y
+	for intI: int in range(2):
+		var objFoot: PersonSteps.Foot = arrPeople[intWho].objSteps.arrFeet[intI]
+		var intKey: int = intWho * 2 + intI
+		if bolOn and dicFeet.has(intKey) and not objFoot.bolSwings:
+			vc3Is.z = maxf(vc3Is.z, (dicFeet[intKey] - objFoot.vc3At.y) * 60.0)
+		dicFeet.erase(intKey)
+		if objFoot.bolSwings:
+			dicFeet[intKey] = objFoot.vc3At.y
+	if bolOn:
+		dicTread[intWho] = Vector3(minf(vc3Is.x, fltHead), maxf(vc3Is.y, fltHead), vc3Is.z)
 
 
 ## No side of the mannequins is inside out: you would look into their limbs.
@@ -298,6 +369,8 @@ func _most(strWhat: String) -> float:
 
 
 func _look_at_one(intWho: int, strDoes: String) -> void:
+	if strDoes in ARR_LIGHT:
+		_look_at_tread(intWho)
 	var nodWho: PersonAnimator = arrPeople[intWho]
 	var nodBones: Skeleton3D = nodWho.objBones.nodBones
 	var trnBones: Transform3D = nodBones.global_transform

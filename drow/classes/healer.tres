@@ -23,6 +23,7 @@ colTracer = Color(0.3, 1, 0.5, 1)
 script = ExtResource("2_fighter")
 resRifle = SubResource("rifle")
 fltRestores = 10.0
+fltGrace = 1.0
 fltSeesAside = 110.0
 fltFirst = 4.5
 fltBest = 1.7

@@ -31,6 +31,9 @@ const VC3_OUT_BY: Vector3 = Vector3(-0.08, 0.02, -0.02)
 const FLT_KNEEL: float = 0.5
 const FLT_CROUCH: float = 0.62
 const FLT_SEAT: float = 0.11
+## With fltGrace at 1: this share of the way from side to side between their feet is left as they walk, and this share of how the rifle and the hips bob.
+const FLT_LINE: float = 0.3
+const FLT_STEADY: float = 0.25
 
 # --- what the person does ---
 ## In the world, metres a second.
@@ -52,6 +55,9 @@ var bolHelps: bool = false
 var vc3Helps: Vector3 = Vector3.ZERO
 ## Whom a hand signal is for: they look there.
 var vc3Audience: Vector3 = Vector3.INF
+## How lightly they move, for elves: 0 as people do; 1: on the balls of their feet and almost in one line, the head and the rifle level, leaning into a
+## start and out of a stop. Only how it looks: nobody gets faster. A bit more than 1 works too.
+var fltGrace: float = 0.0
 ## Every frame, however far off and seen or not (for the checks).
 var bolAlways: bool = false
 ## What can be stood on.
@@ -282,6 +288,7 @@ func _is_turn() -> bool:
 func animate(fltDelta: float) -> void:
 	var trnNow: Transform3D = get_global_transform_interpolated().orthonormalized()
 	_fltClock += fltDelta
+	objSteps.fltGrace = clampf(fltGrace, 0.0, 1.0)
 	_ease(fltDelta, trnNow)
 	var arrHomes: Array[Transform3D] = _homes()
 	var trnMoved: Transform3D = trnNow.affine_inverse() * _trnLast
@@ -332,7 +339,7 @@ func _ease(fltDelta: float, trnNow: Transform3D) -> void:
 	vc3Want = Vector3.ZERO if bolSits or bolDown else Vector3(vc3Want.x, 0.0, vc3Want.z)
 	var vc3Was: Vector3 = _vc3Way
 	_vc3Way = _vc3Way.lerp(vc3Want, 1.0 - exp(-14.0 * fltDelta))
-	_vc3Push = _vc3Push.lerp((_vc3Way - vc3Was) / maxf(fltDelta, 0.001), 1.0 - exp(-7.0 * fltDelta))
+	_vc3Push = _vc3Push.lerp((_vc3Way - vc3Was) / maxf(fltDelta, 0.001), 1.0 - exp(-lerpf(7.0, 4.5, objSteps.fltGrace) * fltDelta))
 	var fltPace: float = _vc3Way.length()
 	fltRunning = _towards(Part.RUNNING, fltRunning, smoothstep(2.9, 4.6, fltPace), 8.0, fltDelta)
 	fltMoving = _to(Part.MOVING, fltMoving, fltPace > 0.3, 9.0, fltDelta)
@@ -403,9 +410,12 @@ func _homes() -> Array[Transform3D]:
 	var arrOut: Array[Transform3D] = []
 	# Aiming, the left foot is a little in front.
 	var fltBlade: float = maxf(fltAiming, fltReadied * 0.6) * (1.0 - fltMoving)
+	# With grace they step almost in one line, going forward or back.
+	var fltAlong: float = absf(_vc3Way.rotated(Vector3.UP, -_fltPelvisYaw).z) / maxf(_vc3Way.length(), 0.3)
+	var fltLine: float = lerpf(1.0, FLT_LINE, minf(fltGrace, 1.2) * fltMoving * fltAlong)
 	for intI: int in range(2):
 		var fltSide: float = -1.0 if intI == 0 else 1.0
-		var vc3At: Vector3 = Vector3(fltSide * lerpf(0.11, 0.075, fltRunning), 0.0, 0.0)
+		var vc3At: Vector3 = Vector3(fltSide * lerpf(0.11, 0.075, fltRunning) * fltLine, 0.0, 0.0)
 		vc3At += Vector3(fltSide * 0.025, 0.0, fltSide * 0.13) * fltBlade
 		vc3At = vc3At.lerp(Vector3(-0.13, 0.0, -0.27) if intI == 0 else Vector3(0.13, 0.0, 0.34), fltKnee)
 		vc3At.x += fltSide * 0.03 * fltLow * (1.0 - fltKnee)
@@ -420,6 +430,7 @@ func _stand(fltDelta: float) -> PersonPose:
 	var fltPace: float = _vc3Way.length()
 	var fltTurnOver: float = objSteps.fltPhase * TAU
 	var fltWalks: float = clampf(fltPace / 2.4, 0.0, 1.0) * fltMoving
+	var fltBobs: float = lerpf(1.0, FLT_STEADY, objSteps.fltGrace)
 	for intI: int in range(2):
 		var objFoot: PersonSteps.Foot = objSteps.arrFeet[intI]
 		var vc3Hang: Vector3 = Vector3(-0.1 if intI == 0 else 0.1, 0.12, -0.1 if intI == 0 else 0.12)
@@ -429,6 +440,8 @@ func _stand(fltDelta: float) -> PersonPose:
 		objOut.pckKnee[intI] = Vector3(-sin(fltOut), 0.0, -cos(fltOut)) + Vector3(-0.12 if intI == 0 else 0.12, 0.0, 0.0) * (1.0 - fltRunning)
 	# As high as they stand, or as the legs reach: that is where the bob of walking comes from.
 	var fltTall: float = objBones.fltAnkle + objBones.fltLeg * lerpf(lerpf(0.985, 0.965, fltWalks), 0.9, fltRunning)
+	# With grace the knees stay a little bent, so that the hips need not go up and down over each foot.
+	fltTall -= objBones.fltLeg * 0.018 * smoothstep(0.0, 0.8, objSteps.fltGrace) * fltWalks
 	var fltWant: float = lerpf(lerpf(fltTall, FLT_CROUCH, fltLow), FLT_KNEEL, fltKnee)
 	var vc3Middle: Vector3 = Vector3(0.0, 0.0, 0.03 * fltLow * (1.0 - fltKnee))
 	# Over whichever foot carries them.
@@ -443,17 +456,17 @@ func _stand(fltDelta: float) -> PersonPose:
 		if not objSteps.arrFeet[intI].bolSwings or fltMoving < 0.5:
 			fltWant = minf(fltWant, fltMost)
 	_fltHips = lerpf(_fltHips, fltWant, 1.0 - exp(-(16.0 if fltMoving > 0.5 else 10.0) * fltDelta))
-	vc3Middle.y = _fltHips + fltRunning * 0.035 * sin(fltTurnOver * 2.0 + 1.0)
+	vc3Middle.y = _fltHips + fltRunning * 0.035 * fltBobs * sin(fltTurnOver * 2.0 + 1.0)
 	objOut.vc3Hips = vc3Middle
 	# The hips and the shoulders turn against each other with the steps, and the body leans the way it goes and is pushed.
 	var fltSwing: float = sin(fltTurnOver + 0.4) * fltWalks * lerpf(0.1, 0.2, fltRunning)
-	var vc3Lean: Vector3 = (_vc3Way * lerpf(0.026, 0.038, fltRunning) + _vc3Push.limit_length(20.0) * 0.007).limit_length(0.34)
+	var vc3Lean: Vector3 = (_vc3Way * lerpf(0.026, 0.038, fltRunning) + _vc3Push.limit_length(20.0) * 0.007 * (1.0 + 0.9 * fltGrace)).limit_length(0.34)
 	var qtnLean: Quaternion = Quaternion.from_euler(Vector3(vc3Lean.z, 0.0, -vc3Lean.x))
 	objOut.qtnPelvis = Quaternion(Vector3.UP, _fltPelvisYaw + fltSwing) * Quaternion.from_euler(Vector3(-0.2 * fltLow, 0.0, 0.03 * sin(fltTurnOver) * fltWalks))
 	objOut.qtnPelvis = qtnLean.slerp(Quaternion.IDENTITY, 0.5) * objOut.qtnPelvis
 	var fltBreath: float = sin(_fltClock * 1.7) * 0.012
 	var fltBent: float = -0.05 * fltReadied - lerpf(0.42, 0.2, fltKnee) * fltLow + fltBreath
-	objOut.qtnChest = qtnLean * PersonPose.turned(fltBent, _fltPelvisYaw * 0.25 - fltSwing * 0.7, sin(_fltClock * 0.42) * -0.015)
+	objOut.qtnChest = qtnLean * PersonPose.turned(fltBent, _fltPelvisYaw * 0.25 - fltSwing * lerpf(0.7, 0.45, objSteps.fltGrace), sin(_fltClock * 0.42) * -0.015)
 	objOut.qtnHead = qtnLean.slerp(Quaternion.IDENTITY, 0.7) * PersonPose.turned(-0.04 + _vc2Look.y, _vc2Look.x)
 	return objOut
 
@@ -462,8 +475,9 @@ func _stand(fltDelta: float) -> PersonPose:
 
 ## The rifle low, up and ready, across the chest while running, or at the shoulder; the arms go with it.
 func _carry(objPose: PersonPose, _trnNow: Transform3D) -> void:
-	var fltBob: float = sin(objSteps.fltPhase * TAU * 2.0) * fltMoving
-	var fltSway: float = sin(objSteps.fltPhase * TAU) * fltMoving
+	var fltBobs: float = lerpf(1.0, FLT_STEADY, objSteps.fltGrace)
+	var fltBob: float = sin(objSteps.fltPhase * TAU * 2.0) * fltMoving * fltBobs
+	var fltSway: float = sin(objSteps.fltPhase * TAU) * fltMoving * fltBobs
 	var qtnChest: Quaternion = objPose.qtnChest
 	# Low: across the body, the muzzle down to the left. Ready: higher and straighter. Running: up across the chest.
 	# So near that the left arm stays well bent: nearly straight, its elbow could only lie against the body.

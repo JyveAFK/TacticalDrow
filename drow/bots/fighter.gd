@@ -308,6 +308,7 @@ func _clean_air() -> Vector3:
 ## Tells the animated person what they do.
 func _show() -> void:
 	nodPerson.vc3Speed = velocity
+	nodPerson.fltGrace = resFighter.fltGrace * PaceSettings.shared().fltGrace
 	nodPerson.bolOnFloor = is_on_floor()
 	nodPerson.bolSits = bolSeated
 	nodPerson.bolCrouch = bolCrouch and not bolSeated
