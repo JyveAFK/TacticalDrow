@@ -15,6 +15,8 @@ extends Resource
 @export var fltHealth: float = 100.0
 ## Health that comes back a second, a while after the last hit (0: none).
 @export var fltRestores: float = 0.0
+## Body armour (drow/guards/body_armour.tres), for a kind that always wears it. Null: none. Guards may be given it by the mission as well.
+@export var resPlates: PlateSettings
 @export var fltWalk: float = 2.4
 ## The team: a guard's comes from fltGungHo.
 @export var fltRun: float = 4.6

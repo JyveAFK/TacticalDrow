@@ -23,6 +23,8 @@ const FLT_TRACER_LONG: float = 5.0
 const FLT_TRACER_THICK: float = 0.022
 const FLT_MARK: float = 0.09
 const INT_BOLTS: int = 10
+## Body armour that came off: so many pieces lie about at once.
+const INT_PIECES: int = 12
 ## A spark that jumps on does this share of the damage, and stuns for this share of the time.
 const FLT_JUMP_SHARE: float = 0.5
 
@@ -37,7 +39,19 @@ class Tracer:
 	var fltSpeed: float = 1.0
 
 
+## A piece of body armour, falling until it lies.
+class Piece:
+	extends RefCounted
+	var nodMesh: MeshInstance3D
+	var vc3Speed: Vector3 = Vector3.ZERO
+	var vc3Axis: Vector3 = Vector3.RIGHT
+	var fltFloor: float = 0.0
+	var bolLies: bool = true
+
+
 var arrTracers: Array[Tracer] = []
+var arrPieces: Array[Piece] = []
+var intPiece: int = 0
 var arrSparks: Array[GPUParticles3D] = []
 var arrSounds: Array[AudioStreamPlayer3D] = []
 var nodMarks: MultiMeshInstance3D
@@ -49,6 +63,7 @@ var arrFlashes: Array[Sprite3D] = []
 var arrFlashLeft: Array[float] = []
 var arrShots: Array[AudioStreamPlayer3D] = []
 var nodCough: AudioStreamPlayer3D
+var nodClank: AudioStreamPlayer3D
 var intFlash: int = 0
 var intShot: int = 0
 var intTracer: int = 0
@@ -84,6 +99,17 @@ func _ready() -> void:
 	_make_sounds(arrCoughs, 1, "res://drow/sound/cough.wav", 5.0, 50.0)
 	nodCough = arrCoughs[0]
 	nodCough.max_polyphony = 3
+	var arrClanks: Array[AudioStreamPlayer3D] = []
+	_make_sounds(arrClanks, 1, "res://drow/sound/plate.wav", 9.0, 120.0)
+	nodClank = arrClanks[0]
+	nodClank.max_polyphony = 4
+	for intI: int in range(INT_PIECES):
+		var objPiece: Piece = Piece.new()
+		objPiece.nodMesh = MeshInstance3D.new()
+		objPiece.nodMesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		objPiece.nodMesh.visible = false
+		add_child(objPiece.nodMesh)
+		arrPieces.append(objPiece)
 	var texGlow: Texture2D = Rifle.glow()
 	for intI: int in range(INT_FLASHES):
 		var nodFlash: Sprite3D = Sprite3D.new()
@@ -139,14 +165,60 @@ func thump(vc3At: Vector3) -> void:
 
 ## A lamp that is shot out.
 func smash(vc3At: Vector3) -> void:
+	_one_off("res://drow/sound/lamp_breaks.wav", vc3At, 8.0)
+
+
+func _one_off(strPath: String, vc3At: Vector3, fltLoud: float) -> void:
 	var nodSound: AudioStreamPlayer3D = arrShots[intShot]
 	intShot = (intShot + 1) % INT_SHOTS
 	nodSound.position = to_local(vc3At)
-	nodSound.stream = load("res://drow/sound/lamp_breaks.wav") as AudioStream
+	nodSound.stream = load(strPath) as AudioStream
 	nodSound.volume_db = 0.0
-	nodSound.unit_size = 8.0
+	nodSound.unit_size = fltLoud
 	nodSound.pitch_scale = randf_range(0.9, 1.1)
 	nodSound.play()
+
+
+## A bullet on body armour that holds.
+func clank(vc3At: Vector3) -> void:
+	nodClank.position = to_local(vc3At)
+	nodClank.pitch_scale = randf_range(0.9, 1.15)
+	nodClank.play()
+
+
+## Body armour that is done for.
+func crack(vc3At: Vector3) -> void:
+	_one_off("res://drow/sound/plates_crack.wav", vc3At, 12.0)
+
+
+## A piece of it falls off, in the world: from where, how fast, and down to which height.
+func shed(mshPiece: Mesh, trnFrom: Transform3D, vc3Speed: Vector3, fltFloor: float) -> void:
+	var objPiece: Piece = arrPieces[intPiece]
+	intPiece = (intPiece + 1) % INT_PIECES
+	# Its mesh is made where it was worn: turn it about its own middle instead.
+	var vc3Middle: Vector3 = mshPiece.get_aabb().get_center()
+	objPiece.nodMesh.mesh = mshPiece
+	objPiece.nodMesh.global_transform = trnFrom
+	objPiece.nodMesh.set_meta(&"middle", vc3Middle)
+	objPiece.nodMesh.visible = true
+	objPiece.vc3Speed = vc3Speed
+	objPiece.vc3Axis = Vector3.UP.cross(vc3Speed).normalized() if absf(vc3Speed.normalized().y) < 0.99 else Vector3.RIGHT
+	objPiece.fltFloor = fltFloor
+	objPiece.bolLies = false
+
+
+func _fall(objPiece: Piece, fltDelta: float) -> void:
+	objPiece.vc3Speed.y -= 9.8 * fltDelta
+	var nodMesh: MeshInstance3D = objPiece.nodMesh
+	var vc3Local: Vector3 = nodMesh.get_meta(&"middle")
+	var vc3At: Vector3 = nodMesh.global_transform * vc3Local + objPiece.vc3Speed * fltDelta
+	var basNow: Basis = Basis(objPiece.vc3Axis, 2.2 * fltDelta) * nodMesh.global_basis
+	if vc3At.y < objPiece.fltFloor + 0.14: # Flat on the floor, hollow side down.
+		objPiece.bolLies = true
+		vc3At.y = objPiece.fltFloor + 0.1
+		var vc3Out: Vector3 = Vector3(0.0, 0.0, signf(vc3Local.z))
+		basNow = Basis(Quaternion((basNow * vc3Out).normalized(), Vector3.UP)) * basNow
+	nodMesh.global_transform = Transform3D(basNow, vc3At - basNow * vc3Local)
 
 
 ## Somebody in tear gas.
@@ -163,6 +235,9 @@ func shift(vc3Offset: Vector3) -> void:
 	for objTracer: Tracer in arrTracers:
 		objTracer.vc3From -= vc3Offset
 		objTracer.nodStreak.position -= vc3Offset
+	for objPiece: Piece in arrPieces:
+		objPiece.nodMesh.position -= vc3Offset
+		objPiece.fltFloor -= vc3Offset.y
 	for nodSpark: GPUParticles3D in arrSparks:
 		nodSpark.position -= vc3Offset
 	for nodSound: AudioStreamPlayer3D in arrSounds + arrShots:
@@ -195,6 +270,7 @@ func shoot(vc3From: Vector3, vc3Way: Vector3, vc3Muzzle: Vector3, resRifle: Rifl
 	objHit.fltDamage = resRifle.damage_at(vc3From.distance_to(vc3End))
 	objHit.fltHeadTimes = resRifle.fltHeadTimes
 	objHit.fltStuns = resRifle.fltStuns
+	objHit.fltBreaks = resRifle.fltBreaks
 	objHit.intShape = int(dicHit["shape"])
 	objHit.nodBy = nodBy
 	var objStruck: Object = dicHit["collider"]
@@ -255,6 +331,9 @@ func clear() -> void:
 	for objTracer: Tracer in arrTracers:
 		objTracer.fltGone = INF
 		objTracer.nodStreak.visible = false
+	for objPiece: Piece in arrPieces:
+		objPiece.nodMesh.visible = false
+		objPiece.bolLies = true
 	for nodFlash: Sprite3D in arrFlashes:
 		nodFlash.visible = false
 	for nodBolt: ArcBolt in arrBolts:
@@ -274,6 +353,9 @@ func _process(fltDelta: float) -> void:
 		if arrFlashes[intI].visible:
 			arrFlashLeft[intI] -= fltDelta
 			arrFlashes[intI].visible = arrFlashLeft[intI] > 0.0
+	for objPiece: Piece in arrPieces:
+		if not objPiece.bolLies:
+			_fall(objPiece, fltDelta)
 	for objTracer: Tracer in arrTracers:
 		if not objTracer.nodStreak.visible:
 			continue

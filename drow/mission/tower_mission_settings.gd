@@ -57,9 +57,11 @@ const STR_RAID: String = "res://drow/mission/raid.tres"
 ## Those who come once you have what you came for: down there, and on the roof when you get back up.
 @export var intChase: int = 4
 @export var intTopGuards: int = 5
-## Tougher guards, as a share of all of them: veterans push in pairs, zealots rush you (drow/guards/veteran.tres and zealot.tres). They look the same for now.
+## Tougher guards, as a share of all of them: veterans come and push in pairs, zealots rush you (drow/guards/veteran.tres and zealot.tres).
 @export_range(0.0, 1.0, 0.05) var fltVeterans: float = 0.0
 @export_range(0.0, 1.0, 0.05) var fltZealots: float = 0.0
+## As a share of all of them, whatever their kind: those in body armour (drow/guards/body_armour.tres).
+@export_range(0.0, 1.0, 0.05) var fltArmoured: float = 0.0
 ## Seconds at the computer, and down before it is over when nobody gets you up.
 @export var fltTakes: float = 3.5
 @export var fltBleeds: float = 25.0
@@ -123,14 +125,41 @@ func is_quiet() -> bool:
 	return bolQuiet if enmAsked == Way.AS_SET else enmAsked == Way.QUIET
 
 
-## What kind the next guard is.
-func guard_kind() -> CorpGuard.Kind:
-	if fltVeterans + fltZealots <= 0.0:
-		return CorpGuard.Kind.SECURITY
-	var fltDice: float = randf()
-	if fltDice < fltZealots:
-		return CorpGuard.Kind.ZEALOT
-	return CorpGuard.Kind.VETERAN if fltDice < fltZealots + fltVeterans else CorpGuard.Kind.SECURITY
+## What kinds so many guards are: veterans by twos, next to each other in the list, then zealots, then ordinary security. What a share leaves over goes by chance.
+func kinds_for(intMany: int) -> Array[CorpGuard.Kind]:
+	var arrOut: Array[CorpGuard.Kind] = []
+	var intPairs: int = mini(_some(intMany * _veterans() * 0.5), floori(intMany * 0.5))
+	for intI: int in range(intPairs * 2):
+		arrOut.append(CorpGuard.Kind.VETERAN)
+	for intI: int in range(mini(_some(intMany * fltZealots), intMany - arrOut.size())):
+		arrOut.append(CorpGuard.Kind.ZEALOT)
+	while arrOut.size() < intMany:
+		arrOut.append(CorpGuard.Kind.SECURITY)
+	return arrOut
+
+
+## Which of so many guards wear body armour.
+func armoured_of(intMany: int) -> Array[bool]:
+	var arrOut: Array[bool] = []
+	arrOut.resize(intMany)
+	var intWear: int = mini(_some(intMany * _armoured()), intMany)
+	if intWear > 0:
+		for intI: int in range(intWear):
+			arrOut[intI] = true
+		arrOut.shuffle()
+	return arrOut
+
+
+func _veterans() -> float:
+	return 0.5 if GameSettings.bolDebug and GameSettings.intTryGuards in [1, 3] else fltVeterans
+
+
+func _armoured() -> float:
+	return 0.5 if GameSettings.bolDebug and GameSettings.intTryGuards in [2, 3] else fltArmoured
+
+
+static func _some(fltMany: float) -> int:
+	return 0 if fltMany <= 0.0 else floori(fltMany + randf())
 
 
 ## How many guards a floor has.

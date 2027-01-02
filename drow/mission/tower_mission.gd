@@ -24,6 +24,9 @@ const FLT_OUTSIDE: float = 0.6
 const FLT_FALLS_LONG: float = 0.8
 const FLT_FALLS_DEEP: float = 5.0
 const FLT_NOTE: float = 4.0
+## The second of two veterans stands this near the first, metres, if that can be had in so many tries.
+const FLT_BESIDE: float = 3.0
+const INT_BESIDE: int = 12
 ## Indoors you see guards on other floors only with you this near the stairs, or with them this near, metres. Looked at this often, seconds.
 const FLT_SEES_STAIRS: float = 16.0
 const FLT_ON_STAIRS: float = 8.0
@@ -68,6 +71,7 @@ var strAfter: String = ""
 var strAgain: String = "Fire to go again"
 ## Something to tell you, for a moment.
 var strNote: String = ""
+var bolToldPlates: bool = false
 var fltNote: float = 0.0
 var fltSeenWait: float = 0.0
 ## The last good place each of you stood at, in the Tower, and for how long they have had nothing under their feet, seconds.
@@ -103,6 +107,7 @@ func setup(resNewSettings: TowerMissionSettings, nodNewTower: Tower, nodNewPlaye
 	nodRide.set_down.connect(_on_set_down)
 	nodRide.lost.connect(_end.bind(false))
 	nodRide.picked_up.connect(_on_picked_up)
+	nodPlayer.nodRifle.landed.connect(_on_landed)
 	if nodFight.nodGrenades != null:
 		nodFight.nodGrenades.cbWash = nodRide.wash_at
 	nodAlarm = _sound("res://drow/sound/alarm.wav", -14.0)
@@ -151,6 +156,13 @@ func _make_screens() -> void:
 			if nodTower.nodFloors != null: # Its floors come and go.
 				nodTower.nodFloors.made.connect(func(intMade: int) -> void: nodScreen.visible = nodScreen.visible or intMade == intLevel)
 				nodTower.nodFloors.dropped.connect(func(intGone: int) -> void: nodScreen.visible = nodScreen.visible and intGone != intLevel)
+
+
+## The first time body armour stops you: what to do about it.
+func _on_landed(objHit: ShotHit) -> void:
+	if objHit.enmResult == ShotHit.Result.PLATES and not bolToldPlates:
+		bolToldPlates = true
+		note("Body armour: aim for the head, or crack it with a grenade or a heavy gun")
 
 
 func note(strNew: String) -> void:
@@ -236,20 +248,34 @@ func _fill(intLevel: int) -> void:
 func _put(intLevel: int, intMany: int, vc3From: Vector3, fltLeast: float, fltMost: float) -> Array[CorpGuard]:
 	var arrOut: Array[CorpGuard] = []
 	var arrAt: Array[Vector3] = []
+	var arrKinds: Array[CorpGuard.Kind] = resSettings.kinds_for(intMany)
+	var arrWear: Array[bool] = resSettings.armoured_of(intMany)
 	var intTries: int = 0
+	var intLast: int = 0
 	while arrOut.size() < intMany and intTries < intMany * 30:
 		intTries += 1
+		var enmKind: CorpGuard.Kind = arrKinds[arrOut.size()]
+		# The second of two veterans stands beside the first, or if there is no room, where there is.
+		var nodFirst: CorpGuard = arrOut[-1] if enmKind == CorpGuard.Kind.VETERAN and not arrOut.is_empty() and arrOut[-1].nodPartner == null else null
+		var bolBeside: bool = nodFirst != null and intTries < intLast + INT_BESIDE
 		var vc3At: Vector3 = nodTower.random_spot(intLevel) if fltMost > 50.0 else nodTower.random_spot(intLevel, vc3From, fltMost)
+		if bolBeside:
+			vc3At = nodTower.random_spot(intLevel, arrAt[-1], FLT_BESIDE)
 		if vc3At == Vector3.INF or vc3At.distance_to(vc3From) < fltLeast or vc3At.distance_to(vc3From) > fltMost:
 			continue
 		var bolFree: bool = true
 		for vc3Other: Vector3 in arrAt:
-			bolFree = bolFree and vc3Other.distance_to(vc3At) > (2.5 if fltMost > 50.0 else 1.1)
-		if not bolFree:
+			bolFree = bolFree and vc3Other.distance_to(vc3At) > (2.5 if fltMost > 50.0 and not bolBeside else 1.1)
+		if not bolFree or (bolBeside and nodNav.walk(arrAt[-1], vc3At, FLT_BESIDE * 1.5) == INF):
 			continue
+		intLast = intTries
 		arrAt.append(vc3At)
 		var nodGuard: CorpGuard = CorpGuard.new()
-		nodGuard.setup_guard(nodTower, intLevel, nodFight, nodNav, resSettings.guard_kind())
+		nodGuard.setup_guard(nodTower, intLevel, nodFight, nodNav, enmKind)
+		if arrWear[arrOut.size()]:
+			nodGuard.wear_plates(load(CorpGuard.STR_PLATES) as PlateSettings)
+		if nodFirst != null:
+			nodFirst.pair_with(nodGuard)
 		add_child(nodGuard)
 		nodGuard.put_at(vc3At, randf() * TAU)
 		nodGuard.nodBody.downed.connect(func(_objHit: ShotHit) -> void: intKilled += 1)

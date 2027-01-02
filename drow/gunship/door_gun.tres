@@ -6,4 +6,5 @@
 script = ExtResource("1_set")
 fltDamage = 26.0
 fltHeadTimes = 2.0
+fltBreaks = 2.5
 fltRange = 450.0

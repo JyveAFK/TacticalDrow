@@ -34,6 +34,10 @@ var nodCombat: Combat
 ## The animated person, or null with FighterSettings.bolBoxes: then nodPose is the part of the boxes that bends and falls over.
 var nodPerson: PersonAnimator
 var nodPose: Node3D
+## The body armour it wears, or null.
+var nodPlates: Node3D
+## How fast it goes with what it wears, as a share of the usual.
+var fltCarry: float = 1.0
 var intBulletMask: int = 0
 ## Knows there is a fight: looks for them, and shoots.
 var bolAlert: bool = false
@@ -97,6 +101,8 @@ func setup_fighter(nodNewFight: Fight, nodNewNav: NavTiles, resNewFighter: Fight
 		nodPose = nodLook.get_node("Pose") as Node3D
 	nodBody = HitBody.new()
 	nodBody.setup(enmSide, resFighter.fltHealth, resFighter.fltRestores)
+	nodBody.cbGetsThrough = gets_through
+	nodBody.plates_cracked.connect(_on_plates_cracked)
 	nodBody.objHinders.arrResists = [resFighter.fltResistsSnare, resFighter.fltResistsSlow]
 	nodBody.objHinders.fltResistsJammer = resFighter.fltResistsJammer
 	add_child(nodBody)
@@ -106,6 +112,8 @@ func setup_fighter(nodNewFight: Fight, nodNewNav: NavTiles, resNewFighter: Fight
 		nodBody.up_again.connect(nodPerson.rise)
 	intRounds = resFighter.resRifle.intMagazine
 	fltLookWait = randf() * FLT_LOOK_EVERY
+	if resFighter.resPlates != null:
+		wear_plates(resFighter.resPlates)
 
 
 func _enter_tree() -> void:
@@ -171,9 +179,38 @@ func _found(nodWho: HitBody) -> void:
 		bolWasFooled = false
 
 
+## Body armour: it takes most of each hit until it cracks, and is heavy.
+func wear_plates(resPlates: PlateSettings) -> void:
+	nodBody.wear_plates(resPlates)
+	fltWalkSpeed *= resPlates.fltCarry / fltCarry
+	fltRunSpeed *= resPlates.fltCarry / fltCarry
+	fltCarry = resPlates.fltCarry
+	if nodPlates == null:
+		nodPlates = GuardKit.plates(nodPerson, nodPose)
+
+
+## The share of a hit that gets through to its health.
+func gets_through(objHit: ShotHit) -> float:
+	return nodBody.plates_let(objHit)
+
+
+func _on_plates_cracked() -> void:
+	if nodPlates == null or not is_inside_tree():
+		return
+	nodCombat.crack(nodBody.chest())
+	GuardKit.shed(nodPlates, nodCombat, global_basis.z * 0.5, global_position.y)
+	nodPlates.queue_free()
+	nodPlates = null
+	fltWalkSpeed /= fltCarry
+	fltRunSpeed /= fltCarry
+	fltCarry = 1.0
+
+
 func _on_hurt(objHit: ShotHit) -> void:
 	if nodPerson != null and not nodBody.bolDown:
 		nodPerson.hurt(objHit.vc3Way)
+	if objHit.bolOnPlates:
+		nodCombat.clank(objHit.vc3At)
 	if objHit.bolSickness:
 		alarm()
 		return
@@ -314,6 +351,7 @@ func _sicken(fltDelta: float) -> void:
 	var objAche: ShotHit = ShotHit.new() # Nobody's, as with tear gas.
 	objAche.fltDamage = MagicSettings.shared().fltSickens * FLT_SICKENS
 	objAche.bolSickness = true
+	objAche.bolInside = true
 	nodBody.take_hit(objAche)
 
 
@@ -364,6 +402,7 @@ func _reel() -> void:
 		return
 	nodCombat.cough(nodBody.eye())
 	var objSting: ShotHit = ShotHit.new() # Nobody's: it doesn't tell them where you are.
+	objSting.bolInside = true
 	objSting.fltDamage = nodFight.nodGrenades.resSettings.fltStings * FLT_COUGHS
 	nodBody.take_hit(objSting)
 

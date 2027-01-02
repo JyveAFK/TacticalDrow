@@ -181,6 +181,7 @@ func _take_down(nodGuard: CorpGuard) -> void:
 	nodPlayer.nodRifle.fltShove = -0.3
 	var objHit: ShotHit = ShotHit.new()
 	objHit.fltDamage = FLT_BLOW
+	objHit.bolInside = true # Under the helmet.
 	objHit.vc3Way = nodPlayer.nodWalker.global_position.direction_to(nodGuard.global_position)
 	nodGuard.nodBody.take_hit(objHit)
 	nodMission.nodFight.nodCombat.thump(nodGuard.nodBody.global_position + Vector3.UP * 1.5)

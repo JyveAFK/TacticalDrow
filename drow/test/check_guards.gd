@@ -1,7 +1,7 @@
 class_name CheckGuards
 extends CheckQuiet
 ## How gung-ho the guards are, for check_mission.gd ("guards" for this alone): ordinary security keeps away, walks, calls others over, shoots at where you
-## were and falls back once it is hurt; veterans push in turns, never alone; a zealot rushes you; and how often they look for cover. On the first floor,
+## were and falls back once it is hurt; veterans push in turns, never alone, stay near each other and walk together; body armour; a zealot rushes you; and how often they look for cover. On the first floor,
 ## with guards put there; you stand still and don't shoot.
 
 const ARR_NAMES: Array[String] = ["security", "veteran", "zealot"]
@@ -16,6 +16,9 @@ func run() -> void:
 	await _check_kinds()
 	await _check_hurt()
 	await _check_pairs()
+	await _check_armour()
+	await _check_walks()
+	_check_mix()
 	await _check_help()
 	await _check_looks()
 	_clear_floor()
@@ -98,10 +101,12 @@ func _check_pairs() -> void:
 	var intBoth: int = 0
 	var intCovered: int = 0
 	var intTicks: int = 0
+	var fltApart: float = 0.0
 	for intTry: int in range(3):
 		var arrAt: Array[Vector3] = _pair(14.0)
 		_place_you(arrAt[0], arrAt[1])
 		var arrTwo: Array[CorpGuard] = [_foe(CorpGuard.Kind.VETERAN, arrAt[1]), _foe(CorpGuard.Kind.VETERAN, nodWorld.nodNav.nearest(arrAt[1] + Vector3(1.5, 0.0, 1.0)))]
+		arrTwo[0].pair_with(arrTwo[1])
 		var arrWas: Array[bool] = [false, false]
 		for intI: int in range(60 * 30):
 			await nodWorld.get_tree().physics_frame
@@ -109,6 +114,7 @@ func _check_pairs() -> void:
 				intPushes += int(arrTwo[intWho].bolPush and not arrWas[intWho])
 				arrWas[intWho] = arrTwo[intWho].bolPush
 			intBoth += int(arrWas[0] and arrWas[1])
+			fltApart += arrTwo[0].global_position.distance_to(arrTwo[1].global_position) / (60.0 * 30.0 * 3.0)
 			if arrWas[0] or arrWas[1]:
 				intTicks += 1
 				intCovered += int(arrTwo[1 if arrWas[0] else 0].nodCovers == arrTwo[0 if arrWas[0] else 1])
@@ -116,6 +122,158 @@ func _check_pairs() -> void:
 		await _seconds(0.2)
 	_expect(intPushes >= 3 and intBoth == 0, "Two veterans push in turns, %d times in 90 s, never both at once" % intPushes)
 	_expect(intCovered > intTicks * 0.9, "And the other covers")
+	_expect(fltApart < 9.0, "They stay %.1f m from each other" % fltApart)
+
+
+func _hit(fltDamage: float, intShape: int = 0, fltBreaks: float = 1.0) -> ShotHit:
+	var objHit: ShotHit = ShotHit.new()
+	objHit.fltDamage = fltDamage
+	objHit.fltBreaks = fltBreaks
+	objHit.intShape = intShape
+	objHit.fltHeadTimes = 3.0
+	objHit.vc3Way = Vector3.FORWARD
+	return objHit
+
+
+## One in body armour, standing still.
+func _plated(vc3At: Vector3) -> CorpGuard:
+	var nodGuard: CorpGuard = _foe(CorpGuard.Kind.SECURITY, vc3At)
+	nodGuard.wear_plates(load(CorpGuard.STR_PLATES) as PlateSettings)
+	nodGuard.process_mode = Node.PROCESS_MODE_DISABLED
+	return nodGuard
+
+
+## How many such hits it takes until a guard is down.
+func _hits_to_down(vc3At: Vector3, bolPlates: bool, resGun: RifleSettings) -> int:
+	var nodGuard: CorpGuard = _plated(vc3At) if bolPlates else _foe(CorpGuard.Kind.SECURITY, vc3At)
+	var intHits: int = 0
+	while not nodGuard.nodBody.bolDown and intHits < 50:
+		intHits += 1
+		nodGuard.nodBody.take_hit(_hit(resGun.fltDamage, 0, resGun.fltBreaks))
+	_clear_floor()
+	return intHits
+
+
+func _check_armour() -> void:
+	var arrAt: Array[Vector3] = _pair(9.0)
+	_place_you(arrAt[0], arrAt[1])
+	for strGun: String in ["rifle", "mate_rifle", "weapons/smg", "weapons/machine_gun", "weapons/minigun", "weapons/crossbow"] as Array[String]:
+		var resGun: RifleSettings = load("res://drow/combat/%s.tres" % strGun) as RifleSettings
+		var intBare: int = _hits_to_down(arrAt[1], false, resGun)
+		var intWorn: int = _hits_to_down(arrAt[1], true, resGun)
+		_expect(intWorn >= intBare and (strGun != "rifle" or intWorn > intBare) and intWorn < intBare * 2 + 2, "%s to the body: %d shots, %d in body armour" % [strGun, intBare, intWorn])
+	var nodGuard: CorpGuard = _plated(arrAt[1])
+	var nodBody: HitBody = nodGuard.nodBody
+	var objFirst: ShotHit = _hit(34.0)
+	nodBody.take_hit(objFirst)
+	_expect(objFirst.enmResult == ShotHit.Result.PLATES and nodBody.fltHealth > 90.0 and nodGuard.nodPlates != null, "Body armour takes most of a shot, and the mark says so")
+	nodBody.take_hit(_hit(34.0))
+	var objLast: ShotHit = _hit(34.0)
+	nodBody.take_hit(objLast)
+	await _seconds(0.1)
+	_expect(objLast.enmResult == ShotHit.Result.HURT and nodGuard.nodPlates == null and nodWorld.nodCombat.arrPieces[0].nodMesh.visible, "The third cracks it, and it comes off")
+	_expect(is_equal_approx(nodGuard.fltCarry, 1.0) and is_equal_approx(nodGuard.fltWalkSpeed, nodGuard.resFighter.fltWalk), "Without it they are as fast as the others")
+	await _seconds(2.0)
+	var objPiece: Combat.Piece = nodWorld.nodCombat.arrPieces[0]
+	var fltHigh: float = (objPiece.nodMesh.global_transform * objPiece.nodMesh.mesh.get_aabb().get_center()).y - nodGuard.global_position.y
+	_expect(objPiece.bolLies and fltHigh > 0.0 and fltHigh < 0.3, "Its pieces lie on the floor, %.2f m up" % fltHigh)
+	_clear_floor()
+	nodGuard = _plated(arrAt[1])
+	nodGuard.nodBody.take_hit(_hit(34.0, HitBody.INT_HEAD))
+	_expect(nodGuard.nodBody.bolDown, "One to the head is still enough")
+	_clear_floor()
+	nodGuard = _plated(arrAt[1])
+	nodGuard.nodBody.take_hit(_hit(MagicSettings.shared().fltBoltDamage))
+	_expect(not nodGuard.nodBody.bolDown and nodGuard.nodBody.fltPlates <= 0.0, "A fire bolt cracks it, and leaves %.0f health" % nodGuard.nodBody.fltHealth)
+	_clear_floor()
+	nodGuard = _plated(arrAt[1])
+	nodGuard.nodBody.take_hit(_hit(nodWorld.nodFight.nodGrenades.resSettings.fltDamage, 0, nodWorld.nodFight.nodGrenades.resSettings.fltBreaks))
+	_expect(nodGuard.nodBody.bolDown, "A grenade beside them is enough")
+	_clear_floor()
+	nodGuard = _plated(arrAt[1])
+	var objGas: ShotHit = _hit(10.0)
+	objGas.bolInside = true
+	nodGuard.nodBody.take_hit(objGas)
+	_expect(is_equal_approx(nodGuard.nodBody.fltHealth, 90.0) and nodGuard.nodBody.fltPlates > 80.0, "Gas goes round it")
+	_clear_floor()
+	await _seconds(0.2)
+
+
+## Two veterans who know of nobody: they walk together. Then one goes down, and the other is by itself until it finds another.
+func _check_walks() -> void:
+	_hide()
+	var arrAt: Array[Vector3] = _pair(3.0, true)
+	var arrTwo: Array[CorpGuard] = []
+	for vc3At: Vector3 in arrAt:
+		var nodGuard: CorpGuard = _foe(CorpGuard.Kind.VETERAN, vc3At)
+		nodGuard.bolAlert = false
+		nodGuard.fltShout = 0.0
+		nodGuard.nodFoe = null
+		arrTwo.append(nodGuard)
+	nodWorld.nodFight.forget_all()
+	arrTwo[0].pair_with(arrTwo[1])
+	var vc3Far: Vector3 = Vector3.INF
+	while vc3Far == Vector3.INF or vc3Far.distance_to(arrAt[0]) < 7.0:
+		vc3Far = nodWorld.nodTower.random_spot(mission().intHere, arrAt[0], 12.0)
+	arrTwo[0].fltIdle = 1000.0
+	arrTwo[0].go_to(vc3Far)
+	await _seconds(12.0)
+	var fltWent: float = arrTwo[0].global_position.distance_to(arrAt[0])
+	var fltApart: float = arrTwo[0].global_position.distance_to(arrTwo[1].global_position)
+	if arrTwo[0].bolAlert or arrTwo[1].bolAlert:
+		nodCheck.call("_say", "       They noticed you: no walk to look at")
+	else:
+		_expect(fltWent > 4.0 and fltApart < 3.5, "One veteran walks %.0f m off, the other is %.1f m from it" % [fltWent, fltApart])
+	arrTwo[0].nodBody.take_hit(_hit(500.0))
+	_expect(arrTwo[1].nodPartner == null, "One down, the other is alone")
+	_clear_floor()
+	await _seconds(0.2)
+	arrTwo.clear()
+	arrAt = _pair(4.0)
+	for intI: int in range(4):
+		arrTwo.append(_foe(CorpGuard.Kind.VETERAN, arrAt[intI % 2] + Vector3.UP * 0.01))
+		arrTwo[-1].process_mode = Node.PROCESS_MODE_DISABLED
+	arrTwo[0].pair_with(arrTwo[1])
+	arrTwo[2].pair_with(arrTwo[3])
+	arrTwo[0].nodBody.take_hit(_hit(500.0))
+	_expect(arrTwo[1].nodPartner == null and arrTwo[1].fltPushWait >= CorpGuard.FLT_ALONE_WAITS, "It holds back")
+	arrTwo[3].nodBody.take_hit(_hit(500.0))
+	_expect(arrTwo[1].nodPartner == arrTwo[2] and arrTwo[2].nodPartner == arrTwo[1], "Two who are left make a new pair")
+	_clear_floor()
+
+
+## The mission's shares: veterans by twos, next to each other, and as many in armour.
+func _check_mix() -> void:
+	var resSettings: TowerMissionSettings = mission().resSettings
+	var arrWas: Array[float] = [resSettings.fltVeterans, resSettings.fltArmoured]
+	resSettings.fltVeterans = 0.0
+	resSettings.fltArmoured = 0.0
+	_expect(not resSettings.kinds_for(9).has(CorpGuard.Kind.VETERAN) and not resSettings.armoured_of(9).has(true), "A mission without tougher guards has none")
+	var intTried: int = GameSettings.intTryGuards
+	GameSettings.intTryGuards = 3
+	_expect(resSettings.kinds_for(8).count(CorpGuard.Kind.VETERAN) == 4 and resSettings.armoured_of(8).count(true) == 4, "Unless the Debug tab asks for them")
+	GameSettings.intTryGuards = intTried
+	resSettings.fltVeterans = 0.5
+	resSettings.fltArmoured = 0.5
+	var intPairs: int = 0
+	var intWear: int = 0
+	var intAlone: int = 0
+	var fltFar: float = 0.0
+	for intTry: int in range(5):
+		_clear_floor()
+		for nodGuard: CorpGuard in mission()._put(mission().intHere, 8, nodWorld.nodPlayer.nodWalker.global_position, 4.0, 100.0):
+			intWear += int(nodGuard.nodPlates != null)
+			if nodGuard.enmKind != CorpGuard.Kind.VETERAN:
+				continue
+			intAlone += int(nodGuard.nodPartner == null)
+			if nodGuard.nodPartner != null and not nodGuard.bolSecond:
+				intPairs += 1
+				fltFar = maxf(fltFar, nodGuard.global_position.distance_to(nodGuard.nodPartner.global_position))
+	resSettings.fltVeterans = arrWas[0]
+	resSettings.fltArmoured = arrWas[1]
+	_expect(intPairs == 10 and intAlone == 0 and intWear == 20, "Half of 40 guards are veterans, in %d pairs at most %.1f m apart, and %d wear armour" % [intPairs, fltFar, intWear])
+	_expect(fltFar < 3.5, "Each pair stands together")
+	_clear_floor()
 
 
 ## One sees you, the other is round some corner: it comes over. Then you are gone, and they go on shooting at where you were.

@@ -8,23 +8,7 @@ const COL_LENS: Color = Color(0.25, 1.0, 0.4)
 
 ## Puts them on, and returns them. nodPerson: null for the boxes, where they go on nodPose.
 static func make(nodPerson: PersonAnimator, nodPose: Node3D) -> Node3D:
-	var nodMesh: MeshInstance3D = MeshInstance3D.new()
-	nodMesh.name = "Goggles"
-	nodMesh.mesh = _mesh()
-	if nodPerson == null:
-		nodPose.add_child(nodMesh)
-		return nodMesh
-	var objBones: HumanBones = nodPerson.objBones
-	var intHead: int = objBones.pckAt[HumanBones.Bone.HEAD]
-	var trnRest: Transform3D = objBones.nodBones.get_bone_global_rest(intHead)
-	var vc3Head: Vector3 = objBones.trnTo.affine_inverse() * trnRest.origin
-	var nodOut: BoneAttachment3D = BoneAttachment3D.new()
-	nodOut.name = "GogglesOn"
-	nodOut.bone_name = objBones.nodBones.get_bone_name(intHead)
-	objBones.nodBones.add_child(nodOut)
-	nodMesh.transform = trnRest.affine_inverse() * objBones.trnTo * Transform3D(Basis.IDENTITY, vc3Head - Vector3(0.0, HumanBones.FLT_USUAL_HEAD, 0.0))
-	nodOut.add_child(nodMesh)
-	return nodOut
+	return GuardKit.hang(_mesh(), "Goggles", nodPerson, nodPose, true)
 
 
 static func _mesh() -> ArrayMesh:
