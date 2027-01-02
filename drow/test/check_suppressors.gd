@@ -173,8 +173,10 @@ func _check_magic() -> void:
 	nodSpells.arrMana[2] = 100.0
 	await _look_at(nodGuard.nodBody)
 	await _dial("drow_ability", 3)
+	# It finds the walls on another thread, which goes by the clock on the wall: with the game's running ahead, and the city still being made on the others, that can look like long.
+	await _until(func() -> bool: return nodSpells.arrLobs.all(func(nodLob: Lob) -> bool: return nodLob.is_idle()) and nodSpells.intCasts < 0, 60.0)
 	var fltTook: float = await _until(func() -> bool: return nodGrenades.is_in_disease(nodGuard.nodBody.eye()), 8.0)
-	_expect(fltTook < 5.0, "A disease cloud is round a guard after %.1f s" % fltTook)
+	_expect(fltTook < 5.0, "A disease cloud is round a guard %.1f s after it came out" % fltTook)
 	_expect(not nodGrenades.is_in_tear_gas(nodGuard.nodBody.eye()), "It is no tear gas")
 	var nodMate: TeamMate = nodSquad.arrMates[0]
 	nodMate.put_at(nodGuard.global_position, 0.0)
