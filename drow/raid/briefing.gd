@@ -69,7 +69,7 @@ func open() -> void:
 		var nodChance: Label = Ui.soft("%s." % Growth.chance_words(resMission.level()), 18)
 		nodChance.add_theme_color_override("font_color", ([RaidMap.COL_GOAL, Ui.COL_ACCENT, RaidMap.COL_LOCK] as Array[Color])[Growth.chance(resMission.level())])
 		nodWords.add_child(nodChance)
-	for strLine: String in objKnown.route(Campaign.results().is_empty() or resMission.resJob == null):
+	for strLine: String in objKnown.route(resMission.level() == 0 or (resMission.resJob != null and Campaign.results().is_empty())):
 		nodWords.add_child(Ui.soft(strLine, 17))
 	if resMission.fltIntel > 0.0:
 		for arrMark: Array in [["Red: a locked door", RaidMap.COL_LOCK], ["Orange: barred, opens from one side", RaidMap.COL_BAR], ["Crossed out: nobody gets in there", RaidMap.COL_EDGE.lightened(0.3)],

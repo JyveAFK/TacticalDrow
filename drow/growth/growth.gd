@@ -524,7 +524,7 @@ static func chance(intLevel: int) -> Chance:
 
 ## For the briefing. The numbers only while testing.
 static func chance_words(intLevel: int) -> String:
-	var strOut: String = (["Easy, for the four of you as you are", "An even fight, for the four of you as you are", "Hard, for the four of you as you are"] as Array[String])[chance(intLevel)]
+	var strOut: String = (["Easy for the four of you as you are", "An even fight for the four of you as you are", "Hard for the four of you as you are"] as Array[String])[chance(intLevel)]
 	if GameSettings.bolDebug:
 		strOut += " (team %.1f, mission %d, enemies %.1f)" % [team_power(), intLevel, float(intLevel) + follows(intLevel, team_power())]
 	return strOut
