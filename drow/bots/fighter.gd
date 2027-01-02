@@ -351,6 +351,7 @@ func _sicken(fltDelta: float) -> void:
 	var objAche: ShotHit = ShotHit.new() # Nobody's, as with tear gas.
 	objAche.fltDamage = MagicSettings.shared().fltSickens * FLT_SICKENS
 	objAche.bolSickness = true
+	objAche.bolInside = true
 	nodBody.take_hit(objAche)
 
 
