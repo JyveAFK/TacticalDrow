@@ -10,7 +10,7 @@ const COL_VETERAN: Color = Color(1.0, 0.07, 0.05)
 const ARR_FRONT: Array[Vector3] = [
 	Vector3(0.15, 1.05, 0.14), Vector3(0.185, 1.08, 0.165), Vector3(0.212, 1.2, 0.18), Vector3(0.225, 1.33, 0.185), Vector3(0.2, 1.43, 0.16), Vector3(0.15, 1.47, 0.12)]
 const ARR_BACK: Array[Vector3] = [
-	Vector3(0.15, 1.06, 0.15), Vector3(0.185, 1.09, 0.22), Vector3(0.212, 1.2, 0.245), Vector3(0.225, 1.33, 0.245), Vector3(0.2, 1.44, 0.235), Vector3(0.15, 1.48, 0.15)]
+	Vector3(0.15, 1.06, 0.2), Vector3(0.2, 1.1, 0.3), Vector3(0.22, 1.2, 0.29), Vector3(0.23, 1.33, 0.29), Vector3(0.21, 1.45, 0.29), Vector3(0.15, 1.49, 0.17)] # Over the pack.
 const ARR_COLLAR: Array[Vector3] = [Vector3(0.15, 1.46, 0.135), Vector3(0.155, 1.5, 0.145), Vector3(0.15, 1.565, 0.15)]
 ## How far round each goes from straight ahead or behind, radians.
 const FLT_ROUND: float = 1.3
@@ -69,14 +69,16 @@ static func _plates_mesh(strWhich: StringName) -> ArrayMesh:
 	stlPlate.begin(Mesh.PRIMITIVE_TRIANGLES)
 	if strWhich != &"back":
 		_shell(stlPlate, ARR_FRONT, -1.0, FLT_ROUND)
-		for fltX: float in [-0.075, 0.075] as Array[float]: # Pouches.
-			_box(stlPlate, Vector3(0.11, 0.1, 0.045), Vector3(fltX, 1.13, -0.19))
-		_box(stlLine, Vector3(0.2, 0.014, 0.012), Vector3(0.0, 1.36, -0.197))
+		_box(stlLine, Vector3(0.2, 0.014, 0.012), Vector3(0.0, 1.36, -0.19))
 	if strWhich != &"front":
 		_shell(stlPlate, ARR_BACK, 1.0, FLT_ROUND)
 		_shell(stlPlate, ARR_COLLAR, 1.0, FLT_COLLAR_ROUND)
-		_box(stlLine, Vector3(0.2, 0.014, 0.012), Vector3(0.0, 1.36, 0.256))
+		_box(stlLine, Vector3(0.2, 0.014, 0.012), Vector3(0.0, 1.36, 0.295))
 	stlPlate.generate_normals()
+	stlPlate.index() # Or the boxes added next would be all there is.
+	if strWhich != &"back":
+		for fltX: float in [-0.075, 0.075] as Array[float]: # Pouches.
+			_box(stlPlate, Vector3(0.11, 0.1, 0.045), Vector3(fltX, 1.13, -0.19))
 	stlPlate.set_material(Tower._look(COL_PLATES, 0.5, 0.35))
 	stlLine.set_material(Tower._glow(COL_LINE, 2.5))
 	_dicMeshes[strWhich] = stlLine.commit(stlPlate.commit())

@@ -202,7 +202,7 @@ func _draw_explore(nodExplore: RaidExplore) -> void:
 	if nodExplore.fltNote > 0.0 and nodMission.fltNote <= 0.0:
 		_words(nodExplore.strNote, Vector2(size.x * 0.5, 124.0), 20, COL_GOOD)
 	if nodExplore.nodRadio.fltSays > 0.0:
-		_words("Radio:  %s" % nodExplore.nodRadio.strSays, Vector2(size.x * 0.5, 160.0), 16, COL_WAY)
+		_words("Radio:  %s" % nodExplore.nodRadio.strSays, Vector2(size.x * 0.5, 160.0), 16, Ui.COL_TEXT if nodExplore.nodRadio.bolTalk else COL_WAY)
 	if nodMission.intHere > 0:
 		_words("%s  map" % GameSettings.prompt_text("city_map"), Vector2(size.x - 90.0, 168.0), 15, Ui.COL_SOFT)
 
