@@ -118,7 +118,7 @@ func _make_controls(nodColumn: VBoxContainer) -> void:
 	nodList.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nodScroll.add_child(nodList)
 	for strAction: String in GameSettings.DIC_ACTIONS:
-		if not GameSettings.bolDebug and GameSettings.ARR_FLYING.has(strAction):
+		if not GameSettings.bolDebug and GameSettings.ARR_TESTING.has(strAction):
 			continue
 		var nodBind: Button = Button.new()
 		nodBind.clip_text = true

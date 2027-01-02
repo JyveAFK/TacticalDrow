@@ -127,6 +127,8 @@ var intRound: int = 0
 ## Where it thinks it saw or heard something, or Vector3.INF, and for how long it has been looking into that.
 var vc3Odd: Vector3 = Vector3.INF
 var fltOdd: float = 0.0
+## It saw that something; or else it only heard it.
+var bolSaw: bool = false
 var bolThere: bool = false
 ## How long it has known of you, or found one of its own, and how long since it lost you.
 var fltKnown: float = 0.0
@@ -599,8 +601,10 @@ func _look(fltSince: float) -> void:
 	var fltWas: float = fltNotice
 	var fltGain: float = _sight()
 	if fltGain > 0.0:
+		bolSaw = true
 		fltNotice = minf(fltNotice + fltSince * fltGain, 1.0)
 	elif is_heard():
+		bolSaw = bolSaw and vc3Odd != Vector3.INF
 		fltNotice = maxf(fltNotice, minf(fltNotice + fltSince * resQuiet.fltNoise, FLT_HEARSAY))
 	else:
 		fltNotice = maxf(fltNotice - fltSince * resQuiet.fltForgets, 0.0)
@@ -641,7 +645,7 @@ func is_heard() -> bool:
 	if nodPlayer.fltLow > 0.5 or nodPlayer.nodBody.bolUnseen or nodYou.fltSpeed < 1.0 or nodPlayer.bolSeated or absf(nodYou.global_position.y - global_position.y) > Fight.FLT_FLOOR:
 		return false
 	var fltHears: float = resQuiet.fltHearsRun if nodPlayer.is_running() else resQuiet.fltHearsWalk
-	return nodYou.global_position.distance_to(global_position) < fltHears
+	return nodFight.hears_steps(global_position, nodYou.global_position, fltHears)
 
 
 func _look_for_bodies() -> void:

@@ -16,6 +16,10 @@ const FLT_THROUGH_GAS: float = 0.15
 const INT_SIGHT_MASK: int = 1 | 4
 ## Somebody unseen is seen all the same from this near, metres.
 const FLT_BUMPS_INTO: float = 1.3
+## Steps behind a wall, a window or a shut door are heard only this share as far; what stops them, and how high over the floor they are listened for, metres.
+const FLT_THROUGH_WALLS: float = 1.0 / 3.0
+const INT_SOUND_MASK: int = 1 | Tower.INT_GLASS_LAYER
+const FLT_EARS: float = 1.3
 ## Spots looked at when somebody wants cover.
 const INT_TRIES: int = 14
 const FLT_CAR_ROOM: float = 0.7
@@ -160,6 +164,25 @@ func can_see(vc3Eye: Vector3, nodWho: HitBody, bolHeat: bool = false) -> bool:
 	if not is_clear(vc3Eye, nodWho.chest()) and not is_clear(vc3Eye, nodWho.eye()):
 		return false
 	return bolHeat or nodGrenades == null or nodGrenades.seen_through(vc3Eye, nodWho.chest()) > FLT_THROUGH_GAS
+
+
+## Whether steps at vc3Steps that carry fltFar metres are heard by who stands at vc3Ears. They carry that far straight on, and round a corner or through an open door along
+## the way somebody would walk; through walls and shut doors only FLT_THROUGH_WALLS of it.
+func hears_steps(vc3Ears: Vector3, vc3Steps: Vector3, fltFar: float) -> bool:
+	var fltOff: float = vc3Ears.distance_to(vc3Steps)
+	if fltOff >= fltFar:
+		return false
+	if fltOff < fltFar * FLT_THROUGH_WALLS or _carries(vc3Steps, vc3Ears):
+		return true
+	var pckWay: PackedVector3Array = nodNav.way_within(vc3Steps, vc3Ears, fltFar)
+	for intI: int in range(1, pckWay.size()):
+		if not _carries(pckWay[intI - 1], pckWay[intI]): # The map knows nothing of doors that are shut.
+			return false
+	return not pckWay.is_empty()
+
+
+func _carries(vc3From: Vector3, vc3To: Vector3) -> bool:
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(vc3From + Vector3.UP * FLT_EARS, vc3To + Vector3.UP * FLT_EARS, INT_SOUND_MASK)).is_empty()
 
 
 ## Something loud of nodBy's at vc3At that is no shot: the guards within fltFar metres go for it.

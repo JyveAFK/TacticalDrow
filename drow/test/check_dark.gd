@@ -114,6 +114,15 @@ func _check_torch() -> void:
 	await _seconds(0.1)
 	_expect(nodLights.is_torchlit(nodYou) and nodSight.seen() == NightSight.Seen.TORCH, "It does shine on you once they face you")
 	_expect(await _notices(nodGuard, 4.0), "And then they see you 8 m off")
+	_clear_floor()
+	# Right behind a wall: 0.15 m from its chest, nearer than where the torch hangs.
+	nodGuard = _foe(arrAt[0], arrAt[1])
+	var nodWall: StaticBody3D = _wall(arrAt[1].lerp(arrAt[0], 0.2 / arrAt[0].distance_to(arrAt[1])), arrAt[1])
+	await _until(func() -> bool: return nodGuard.nodTorch != null and nodGuard.nodTorch.bolOn, 6.0)
+	await _seconds(0.5)
+	var nodTorch: GuardTorch = nodGuard.nodTorch
+	_expect(nodWall.to_local(nodTorch.global_position).z * nodWall.to_local(nodGuard.global_position).z > 0.0 and nodTorch.nodBeam.scale.z < 0.1 and nodTorch.nodLight.shadow_enabled and not nodLights.is_torchlit(nodYou), "With a wall before them the torch stays on their side, and its beam ends there")
+	nodWall.free()
 	nodWorld.nodTower.mend_lights(1)
 	fltTook = await _until(func() -> bool: return not nodGuard.nodTorch.bolOn, 6.0)
 	_expect(fltTook < 6.0, "With the lights on the torch goes off")

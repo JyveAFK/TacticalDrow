@@ -90,6 +90,11 @@ func mood() -> Mood:
 	return enmOut
 
 
+## Whether any of those who wonder saw something; or else they only heard you.
+func is_glimpsed() -> bool:
+	return _guards_here().any(func(nodGuard: CorpGuard) -> bool: return nodGuard.vc3Odd != Vector3.INF and nodGuard.bolSaw)
+
+
 ## Seconds until somebody who knows of you raises the alarm, or INF.
 func time_to_alarm() -> float:
 	var fltOut: float = INF

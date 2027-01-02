@@ -154,6 +154,12 @@ func path_on(vc3From: Vector3, vc3To: Vector3, pckOn: PackedVector3Array, intCor
 ## How far it is to walk between two spots near each other, metres; INF if it is further than fltMost, or there is no way. intLayers: also over ways that
 ## others don't take (Tower.INT_LOCKED_WAY).
 func walk(vc3From: Vector3, vc3To: Vector3, fltMost: float, intLayers: int = 1) -> float:
+	var pckWay: PackedVector3Array = way_within(vc3From, vc3To, fltMost, intLayers)
+	return INF if pckWay.is_empty() else length_of(pckWay)
+
+
+## The way itself, as walk() has it: empty if it is further than fltMost, or there is none.
+func way_within(vc3From: Vector3, vc3To: Vector3, fltMost: float, intLayers: int = 1) -> PackedVector3Array:
 	objAsk.map = get_world_3d().navigation_map
 	objAsk.navigation_layers = intLayers
 	objAsk.start_position = vc3From
@@ -161,10 +167,9 @@ func walk(vc3From: Vector3, vc3To: Vector3, fltMost: float, intLayers: int = 1) 
 	objAsk.path_search_max_distance = fltMost # Or it would look all over the map for a way that isn't there.
 	NavigationServer3D.query_path(objAsk, objAnswer)
 	var pckWay: PackedVector3Array = objAnswer.path
-	if pckWay.is_empty() or pckWay[pckWay.size() - 1].distance_to(vc3To) > 1.5:
-		return INF
-	var fltFar: float = length_of(pckWay)
-	return fltFar if fltFar <= fltMost else INF
+	if pckWay.is_empty() or pckWay[pckWay.size() - 1].distance_to(vc3To) > 1.5 or length_of(pckWay) > fltMost:
+		return PackedVector3Array()
+	return pckWay
 
 
 static func length_of(pckPath: PackedVector3Array) -> float:

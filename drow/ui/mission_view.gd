@@ -154,7 +154,7 @@ func _draw_quiet(nodQuiet: QuietWay) -> void:
 	var vc2At: Vector2 = Vector2(size.x * 0.5, 84.0)
 	match nodQuiet.mood():
 		QuietWay.Mood.WONDERS:
-			_words("Somebody is wondering", vc2At, 18, COL_WAY)
+			_words("Somebody saw something" if nodQuiet.is_glimpsed() else "Somebody heard you", vc2At, 18, COL_WAY)
 		QuietWay.Mood.KNOWN:
 			var fltLeft: float = nodQuiet.time_to_alarm()
 			_words("They know you are here" + ("   ·   alarm in %d s" % ceili(fltLeft) if fltLeft < INF else ""), vc2At, 20, COL_HOT)
