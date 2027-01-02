@@ -438,6 +438,7 @@ func _hurt_round(vc3At: Vector3, fltPower: float) -> void:
 		objHit.vc3Normal = -objHit.vc3Way
 		objHit.fltDamage = resSettings.fltDamage * fltPower * fltShare
 		objHit.fltBreaks = resSettings.fltBreaks
+		objHit.bolBlast = true
 		objHit.nodBy = nodRifle.nodBody if nodHurt != nodRifle.nodBody else null
 		nodWho.call("take_hit", objHit)
 		if nodHurt != nodRifle.nodBody and (objBest == null or objHit.enmResult > objBest.enmResult):

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RifleSettings" format=3]
+
+[ext_resource type="Script" path="res://drow/combat/rifle_settings.gd" id="1_set"]
+
+[resource]
+script = ExtResource("1_set")
+strName = "The Chairman's gun"
+enmLook = 5
+strShot = "res://drow/sound/machine_gun.wav"
+fltRoundsPerMinute = 720.0
+fltDamage = 7.0
+fltHeadTimes = 1.5
+fltRange = 200.0
+colTracer = Color(1, 0.3, 0.06, 1)
