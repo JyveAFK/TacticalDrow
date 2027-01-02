@@ -175,6 +175,9 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   needs it. The other classes have no spells. Tab, "Magic", has sliders for costs, damage, healing and reach, and switches for the healer's own casting and for all of it; which spell is the tap and which the hold is on Tab too.
   Run in Godot 4.8 in the cloud: a part of its own in the check, on the test range, whole missions in all three buildings, and looked at in pictures. Not tested: how it feels or sounds, how strong it is for a person, the frame
   rate on a real machine, a real gamepad. The sounds are placeholders.
+- **From dial to dial** (2027-01-02): with one dial's key held, pressing another (1, 2, 3, 4, Q; the pad's D-pad) goes straight to that dial, with its menu up at once. Only the last key counts: letting go of it picks, letting go
+  of the earlier ones does nothing. A grenade you only aimed is put back. On the pad the left shoulder turns the dial that is held, so it doesn't go on to the dreamwalk from one. Run in Godot 4.8 in the cloud: a part of its own in the
+  check of the guns and grenades. Not tested: how it feels, a real gamepad.
 
 Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run (while your stamina lasts), Space jump, C crouch (Ctrl while held), E (held) a lift's button, the computer, the cameras' switch; E a guard from behind, or a manhole,
 Q dreamwalk (into who you look at, or who is best; and home; hold and scroll for one of them),
@@ -261,7 +264,7 @@ others: a whole character too, of whom only the arms are shown. Without a model,
 - `fleet/drow_links.gd` (`DrowLinks`): **joins the city and the vehicles to this game**. `fleet/drow_traffic.gd` (`DrowTraffic`) with `fleet/fleet_settings.tres` (`FleetSettings`, `BandCars`): which cars drive and park.
   `fleet/drow_sky.gd` (`DrowSky`) with `fleet/kit_sky_craft.gd` (`KitSkyCraft`): which craft fly.
 - `player/drow_controls.gd` (`DrowControls`): the shooter's keys and pad buttons. The triggers fire and aim here instead of driving.
-- `keys/key_dial.gd` (`KeyDial`): **a dial on a key**: tap, press and hold, scroll; slows time while you point. `keys/dial_list.gd` (`DialList`): what is on it, in your order, and saving that.
+- `keys/key_dial.gd` (`KeyDial`): **a dial on a key**: tap, press and hold, scroll, and on to another with its key; slows time while you point. `keys/dial_list.gd` (`DialList`): what is on it, in your order, and saving that.
   `keys/dial_view.gd` (`DialView`): its menu beside the crosshair. `keys/keys_screen.gd` (`KeysScreen`): Tab: the keys, a page for how you move, one for magic, and one for who has which class (also on the title). For another dial: a `DialList.shared()`, a `KeyDial` with it, and listen to `chosen`;
   the menu and the screen show it by themselves. The orders' is `Squad.orders_list()`.
 - `combat/rifle.tres` and `combat/weapons/*.tres` (`RifleSettings`, `rifle_settings.gd`): **every number of each gun's feel**, for the Inspector.
