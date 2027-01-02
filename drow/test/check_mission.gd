@@ -998,7 +998,7 @@ func _watch_way(vc3Here: Vector3, vc3To: Vector3) -> void:
 	if vc3To.distance_to(vc3Goes) > 1.0:
 		fltNearest = INF
 		vc3Goes = vc3To
-	if nodWorld.nodTower.is_in_lift(vc3Here): # It takes its time.
+	if nodWorld.nodTower.is_in_lift(vc3Here) and nodWorld.nodMission.lift_here() != null: # It takes its time. Once there, you can still be held up by its doorpost.
 		fltNearest = INF
 		fltStuck = 0.0
 		return
