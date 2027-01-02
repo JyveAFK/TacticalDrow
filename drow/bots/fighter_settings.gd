@@ -30,6 +30,8 @@ extends Resource
 ## stun (arc gun, lightning wand, shockwave) keeps them from doing anything. For bosses.
 @export_range(0.0, 1.0, 0.05) var fltResistsSnare: float = 0.0
 @export_range(0.0, 1.0, 0.05) var fltResistsSlow: float = 0.0
+## The brain jammer's slow alone, on top of fltResistsSlow.
+@export_range(0.0, 1.0, 0.05) var fltResistsJammer: float = 0.0
 @export_range(0.0, 1.0, 0.05) var fltResistsStun: float = 0.0
 
 @export_group("Noticing")

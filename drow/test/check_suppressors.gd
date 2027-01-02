@@ -33,7 +33,7 @@ func run() -> void:
 	await _check_magic()
 	await _check_shots()
 	_still_team(false)
-	await _check_resisting()
+	_check_resisting()
 	await _check_magic_off()
 	_clear_floor()
 	TeamClass.reset()
@@ -232,6 +232,9 @@ func _check_resisting() -> void:
 	_expect(not objHinders.put(Hindrance.Kind.SNARE, 0.65, 2.0) and objHinders.legs() >= 1.0 and nodGuard.fltStun <= 0.0, "Somebody who resists is neither snared nor stunned")
 	objHinders.put(Hindrance.Kind.SLOW, 0.5, 2.0)
 	_expect(is_equal_approx(objHinders.wits(), 0.75), "Or only half slowed")
+	objHinders.clear()
+	objHinders.fltResistsJammer = 1.0
+	_expect(not objHinders.jam(0.5, 2.0) and objHinders.put(Hindrance.Kind.SLOW, 0.5, 2.0), "Or proof against the jammer alone")
 	_clear_floor()
 
 

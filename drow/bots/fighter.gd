@@ -98,6 +98,7 @@ func setup_fighter(nodNewFight: Fight, nodNewNav: NavTiles, resNewFighter: Fight
 	nodBody = HitBody.new()
 	nodBody.setup(enmSide, resFighter.fltHealth, resFighter.fltRestores)
 	nodBody.objHinders.arrResists = [resFighter.fltResistsSnare, resFighter.fltResistsSlow]
+	nodBody.objHinders.fltResistsJammer = resFighter.fltResistsJammer
 	add_child(nodBody)
 	nodBody.hurt.connect(_on_hurt)
 	nodBody.downed.connect(_on_downed)

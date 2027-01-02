@@ -611,7 +611,7 @@ func _mind_jammers(fltDelta: float) -> void:
 			_sound_at(nodJamSound, "jammer", nodBy.global_position)
 		for nodBody: HitBody in nodSquad.nodFight.foes_of(HitBody.Party.TEAM):
 			if _is_round(nodBody, nodBy.global_position, resMagic.fltJamReach):
-				nodBody.objHinders.put(Hindrance.Kind.SLOW, resMagic.fltSlowBy * 0.01, 0.5)
+				nodBody.objHinders.jam(resMagic.fltSlowBy * 0.01, 0.5)
 
 
 # ---------------------------------------------------------------- blinking

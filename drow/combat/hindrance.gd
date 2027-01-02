@@ -10,6 +10,8 @@ enum Kind { SNARE, SLOW }
 var arrShare: Array[float] = [0.0, 0.0]
 var arrLeft: Array[float] = [0.0, 0.0]
 var arrResists: Array[float] = [0.0, 0.0]
+## The same for a brain jammer's slow alone, on top of that.
+var fltResistsJammer: float = 0.0
 
 
 ## False: it does nothing to them. The stronger of two of a kind counts, and the longer.
@@ -20,6 +22,11 @@ func put(enmKind: Kind, fltShare: float, fltFor: float) -> bool:
 	arrShare[enmKind] = maxf(fltShare, arrShare[enmKind]) if arrLeft[enmKind] > 0.0 else fltShare
 	arrLeft[enmKind] = maxf(arrLeft[enmKind], fltFor)
 	return true
+
+
+## A brain jammer's slow: some are proof against that alone.
+func jam(fltShare: float, fltFor: float) -> bool:
+	return put(Kind.SLOW, fltShare * (1.0 - fltResistsJammer), fltFor)
 
 
 func is_on(enmKind: Kind) -> bool:
