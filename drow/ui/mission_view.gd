@@ -444,7 +444,7 @@ func _draw_keys(vc2At: Vector2) -> void:
 	var fltX: float = vc2At.x
 	for intI: int in range(2):
 		var objChoice: DialList.Choice = objList.arrChoices[intI]
-		var strText: String = "%s  %s" % [_first_key(objList.strAction) if intI == 0 else "hold", objChoice.strName]
+		var strText: String = "%s  %s" % [_first_key(objList.strAction) if intI == 0 else "hold", objChoice.strName if intI == 0 else objChoice.strName.trim_prefix("Pets: ")]
 		draw_string(resFont, Vector2(fltX, vc2At.y), strText, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12, COL_WAY if objChoice.intWhich == (nodSquad.enmOrder as int if nodPack == null else PetPack.INT_FIRST + nodPack.enmOrder) else Ui.COL_SOFT)
 		fltX += resFont.get_string_size(strText, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12).x + 16.0
 

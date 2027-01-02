@@ -35,6 +35,7 @@ func run() -> void:
 	await _check_orders()
 	await _check_keeping()
 	await _check_taps()
+	await _check_boosts()
 	await _check_attack()
 	await _check_room()
 	await _check_without_you()
@@ -252,6 +253,31 @@ func _open_floor(fltFar: float) -> Array[Vector3]:
 			break
 		arrOut = _pair(fltFar)
 	return arrOut
+
+
+## What the skills and the ritual give, as the files have them.
+func _check_boosts() -> void:
+	var nodYou: HitBody = nodWorld.nodPlayer.nodBody
+	var arrAt: Array[Vector3] = _pair(4.0)
+	var fltRite: float = nodNecro.rite_seconds(0)
+	var objWas: Boosts = nodYou.objBoosts
+	var nodPet: Pet = await _pet_at(arrAt[0])
+	nodPet.fltTired = 0.0
+	var fltCosts: float = nodNecro.cost_of(nodPet)
+	nodYou.objBoosts = Boosts.new()
+	nodYou.objBoosts.add({&"pets": 0.1, &"pet_keep": 0.25, &"rite": 0.25})
+	nodPet.fltTired = 0.0
+	_expect(is_equal_approx(nodNecro.cost_of(nodPet), fltCosts / 1.25) and is_equal_approx(nodNecro.rite_seconds(0), fltRite / 1.25), "With skills for it, one costs less and is raised sooner")
+	_full()
+	_place_you(arrAt[0], arrAt[1])
+	await _seconds(0.1)
+	var nodGuard: CorpGuard = _fallen(arrAt[1])
+	await _look_at(nodGuard.nodBody)
+	nodSpells.cast(Spells.Kind.RAISE)
+	await _until(func() -> bool: return nodPack.arrPets.size() > 1, 6.0)
+	_expect(nodPack.arrPets.size() == 2 and is_equal_approx(nodPack.arrPets[-1].nodBody.fltMost, 165.0), "And has more health")
+	nodYou.objBoosts = objWas
+	await _drop_them()
 
 
 ## Sent at a guard, alone.

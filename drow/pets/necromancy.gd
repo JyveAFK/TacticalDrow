@@ -233,7 +233,7 @@ func let_go(intMate: int, enmKind: Spells.Kind) -> void:
 
 func _say(strWhat: String, intMate: int) -> void:
 	if intMate == nodSquad.nodDream.intIn:
-		nodSquad.nodSpells._note(strWhat)
+		nodSquad.nodSpells._note(strWhat, true)
 
 
 ## Makes a pet of somebody who has fallen: with their own gun, and as good with it as they were. fltHealth: a share of what they had. fltLasts: seconds, or INF.

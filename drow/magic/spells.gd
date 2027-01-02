@@ -106,6 +106,8 @@ var fltClock: float = 0.0
 var nodPutSound: AudioStreamPlayer3D
 var nodJamSound: AudioStreamPlayer3D
 var strNote: String = ""
+## It says what worked, not why something didn't.
+var bolGoodNote: bool = false
 var fltNote: float = 0.0
 var arrBolts: Array[FireBolt] = []
 var nodRing: PulseRing = PulseRing.new()
@@ -351,8 +353,9 @@ func _lacks(enmKind: Kind) -> String:
 	return "Not enough mana for a %s: %d of %d" % [ARR_NAMES[enmKind].to_lower(), floori(mana()), ceili(resMagic.cost(enmKind))]
 
 
-func _note(strNew: String) -> void:
+func _note(strNew: String, bolGood: bool = false) -> void:
 	strNote = strNew
+	bolGoodNote = bolGood
 	fltNote = FLT_NOTE
 
 

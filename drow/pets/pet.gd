@@ -8,7 +8,7 @@ const FLT_NEAR: float = 3.5
 ## Down, it lies there this long, seconds, and is gone.
 const FLT_LIES: float = 4.0
 ## What it glows like: full of what keeps it going, and nearly out of it.
-const COL_FULL: Color = Color(0.3, 1.0, 0.55)
+const COL_FULL: Color = Color(0.12, 1.0, 0.4)
 const COL_SPENT: Color = Color(0.9, 0.2, 0.1)
 
 ## It went down, whatever did it.
@@ -57,7 +57,7 @@ render_mode unshaded, blend_add, shadows_disabled, depth_draw_never;
 uniform vec3 glow = vec3(0.3, 1.0, 0.55);
 void fragment() {
 	float rim = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
-	ALBEDO = glow * (rim * rim * 0.9 + 0.05);
+	ALBEDO = glow * (rim * rim * 0.55 + 0.02);
 }
 """
 	return shdGlow

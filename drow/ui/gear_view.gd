@@ -113,6 +113,8 @@ func _draw_aim() -> void:
 		strText = nodGrenades.strNote
 	elif nodSpells.fltNote > 0.0:
 		strText = nodSpells.strNote
+		if nodSpells.bolGoodNote:
+			colText = Necromancy.COL_DEATH.lightened(0.35)
 	elif nodSpells.bolPoints:
 		var enmKind: Spells.Kind = nodSpells.enmPointed
 		if not nodSpells.can_pay(enmKind):
