@@ -37,6 +37,9 @@ var fltSwing: float = 0.0
 var nodInHand: Node3D
 ## Healing somebody with the free hand: how far it is held out, 0 to 1.
 var fltMends: float = 0.0
+## Casting a spell: which (Spells.Kind), and how far the hand is out for it, 0 to 1.
+var enmCasts: Spells.Kind = Spells.Kind.BOLT
+var fltCasts: float = 0.0
 ## Seconds into the signal, and how far the hand has gone from the rifle to it, 0 to 1.
 var fltSignFor: float = 0.0
 var fltSigning: float = 0.0
@@ -111,6 +114,13 @@ func mend(bolOn: bool, fltDelta: float) -> void:
 	fltMends = move_toward(fltMends, 1.0 if bolOn else 0.0, fltDelta * 6.0)
 
 
+## The left hand goes out for this spell (Spells.Kind), or, less than 0, back again.
+func cast(intSpell: int, fltDelta: float) -> void:
+	if intSpell >= 0:
+		enmCasts = intSpell as Spells.Kind
+	fltCasts = move_toward(fltCasts, 1.0 if intSpell >= 0 else 0.0, fltDelta * (9.0 if intSpell >= 0 else 5.0))
+
+
 ## Where the left palm is, from the eyes.
 func palm() -> Vector3:
 	return transform * (objBones.at(HumanBones.Bone.L_HAND) + Vector3(0.0, 0.0, -0.1))
@@ -167,6 +177,8 @@ func hold(trnRifle: Transform3D, fltReload: float, fltDelta: float) -> void:
 		objLeft = objLeft.toward(_objShown, fltSigning)
 	if fltMends > 0.001: # The open palm, out to the left.
 		objLeft = objLeft.toward(Hand.new(Vector3(-0.24, -0.1, -0.52), Vector3(0.1, 0.9, -0.3), Vector3(0.1, -0.2, -1.0), Vector2(0.15, 0.15)), smoothstep(0.0, 1.0, fltMends))
+	if fltCasts > 0.001:
+		objLeft = objLeft.toward(_casting_hand(), smoothstep(0.0, 1.0, fltCasts))
 	if fltDrawn > 0.001:
 		objLeft = objLeft.toward(_throwing_hand(), smoothstep(0.0, 1.0, fltDrawn))
 	_arm(0, objLeft)
@@ -258,8 +270,20 @@ func _signal_hand() -> Hand:
 		PersonAnimator.Sign.MOVE: # A finger pointing there, pushed forward twice.
 			return Hand.new(Vector3(-0.2, -0.1, -0.44), Vector3(0.05, 0.3, -1.0), Vector3(0.2, -1.0, -0.2), Vector2(0.0, 0.75)).toward(
 					Hand.new(Vector3(-0.16, -0.11, -0.56), Vector3(0.05, 0.1, -1.0), Vector3(0.2, -1.0, 0.0), Vector2(0.0, 0.75)), fltTwice)
+		PersonAnimator.Sign.CAST: # As for a fire bolt.
+			return Hand.new(Vector3(-0.17, -0.12, -0.58), Vector3(0.1, 0.9, -0.3), Vector3(0.1, -0.15, -1.0), Vector2(0.1, 0.15))
 		_: # Fall back: the hand forward, and back over the shoulder, twice.
 			return Hand.new(Vector3(-0.18, -0.1, -0.54), Vector3(0.0, 0.8, -0.6), Vector3(0.0, 0.6, 0.8)).toward(Hand.new(Vector3(-0.27, -0.08, -0.38), Vector3(-0.1, 0.75, 0.6), Vector3(0.0, -0.6, 0.75)), fltTwice)
+
+
+## Each spell's: the open palm pushed out; the palm turned up; the hand swept across, closed.
+func _casting_hand() -> Hand:
+	match enmCasts:
+		Spells.Kind.PULSE:
+			return Hand.new(Vector3(-0.17, -0.15, -0.5), Vector3(0.25, 0.25, -0.9), Vector3(0.1, 1.0, 0.25), Vector2(0.15, 0.2))
+		Spells.Kind.BLINK:
+			return Hand.new(Vector3(-0.1, -0.1, -0.46), Vector3(0.7, 0.7, -0.2), Vector3(0.1, 0.1, 1.0), Vector2(0.6, 0.7))
+	return Hand.new(Vector3(-0.17, -0.12, -0.58), Vector3(0.1, 0.9, -0.3), Vector3(0.1, -0.15, -1.0), Vector2(0.1, 0.15))
 
 
 ## Drawn back beside the head, and then out in front.

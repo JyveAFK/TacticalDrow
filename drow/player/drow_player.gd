@@ -44,7 +44,7 @@ var bolSeated: bool = false
 var bolMans: bool = false
 ## Where you see from instead of your own eyes, or Vector3.INF. For this frame only (GunshipRide).
 var vc3EyeAt: Vector3 = Vector3.INF
-## Your view is on its way from one body to another (DreamWalk): how far it still is from your eyes and your look, and the rifle is away.
+## Your view is on its way from one body to another (DreamWalk), or to where you blinked to (Spells, without the rest of this): how far it still is from your eyes and your look, and the rifle is away.
 var vc3EyeOff: Vector3 = Vector3.ZERO
 var vc2LookOff: Vector2 = Vector2.ZERO
 var bolBetween: bool = false

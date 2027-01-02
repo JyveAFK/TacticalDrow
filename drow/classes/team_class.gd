@@ -33,6 +33,8 @@ const STR_GROUP: String = "team"
 @export var fltHelps: float = 1.0
 
 @export_group("Ability")
+## They have mana and the spells too (Spells).
+@export var bolCasts: bool = false
 @export var enmAbility: Ability = Ability.STAND_FAST
 @export var strAbility: String = ""
 @export var strAbilityHint: String = ""

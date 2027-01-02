@@ -74,7 +74,11 @@ func _draw_skill(vc2At: Vector2) -> void:
 	elif nodAbilities.arrWait[nodDream.intIn] > 0.0:
 		strHow = "in %.0f s" % ceilf(nodAbilities.arrWait[nodDream.intIn])
 		colHow = Ui.COL_SOFT
-	_words("%s   %s  %s" % [GameSettings.prompt_text("drow_ability"), resClass.strAbility, strHow], vc2At, 18, colHow)
+	var nodDial: KeyDial = nodDream.nodSquad.nodSpells.dial() # With spells on the key too, it may not be the tap.
+	var strKey: String = GameSettings.prompt_text("drow_ability")
+	if nodDial != null and nodDial.objList.arrChoices[0].intWhich != Spells.INT_SKILL:
+		strKey = "hold " + strKey
+	_words("%s   %s  %s" % [strKey, resClass.strAbility, strHow], vc2At, 18, colHow)
 
 
 ## Where your body is: a mark over it, at the edge of the screen if it is out of view.

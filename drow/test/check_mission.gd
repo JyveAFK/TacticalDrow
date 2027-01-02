@@ -6,6 +6,7 @@ extends Node
 ## play it jumping from body to body all the way; quiet for the quiet way in alone (check_quiet.gd); measure to see how easily you are noticed there.
 ## weapons tries the guns and grenades alone (check_weapons.gd); fans the big fans of the wide building (check_fans.gd); pace how you move (check_pace.gd).
 ## classes tries the team's classes, their guns and what each of them can do (check_classes.gd).
+## magic tries the spells alone: yours and the healer's (check_spells.gd).
 ## guards tries how gung-ho each kind of guard is (check_guards.gd).
 ## music tries the sound of the music alone, in real time, so without --fixed-fps (check_music.gd).
 ## wide plays the wide building instead (WidePlan): storming it and then the quiet way in, with its lift, long stairs, sliding doors and cameras (check_wide.gd).
@@ -14,7 +15,7 @@ extends Node
 ## raid plays the raid (DungeonPlan): with its floors coming and going, key cards, finds and map (check_raid.gd).
 ##
 ## The parts: the city is made gently once you play; the door gun's zoom and heat; the gunship turns softly all the way; the gunship lands; roof, every floor, the data, the lift, the gunship home; another go, with the floating origin
-## moved in the air; the team's orders, from their dial, and the setup screen; whoever is down stays where they fell when you run over them; dreamwalking: into each mate and home, pushed out, whoever you are in going down, your own body going down; everybody down is lost; starting over in the air; nobody is put in the lift shaft; the quiet way in; the guns and grenades; the team's classes; how you move; how gung-ho the guards are; the music of each moment; nothing of the streets is made high up (check_streets.gd). Any error Godot reports on the way counts too.
+## moved in the air; the team's orders, from their dial, and the setup screen; whoever is down stays where they fell when you run over them; dreamwalking: into each mate and home, pushed out, whoever you are in going down, your own body going down; everybody down is lost; starting over in the air; nobody is put in the lift shaft; the quiet way in; the guns and grenades; the team's classes; magic; how you move; how gung-ho the guards are; the music of each moment; nothing of the streets is made high up (check_streets.gd). Any error Godot reports on the way counts too.
 ## You can't go down here, so a run says nothing about how hard the mission is; it does print what you would have lost. Street and air traffic,
 ## trains, rain and the city's sound stand still, to be quicker.
 
@@ -54,7 +55,7 @@ class Ears:
 		var strHeard: String = "%s (%s:%d)" % [strWhy if strWhy != "" else strCode, strFile, intLine]
 		mtxHeard.lock()
 		dicHeard[strHeard] = int(dicHeard.get(strHeard, 0)) + 1
-		bolBroken = bolBroken or strFile.ends_with("check_mission.gd") or strFile.ends_with("check_quiet.gd") or strFile.ends_with("check_wide.gd") or strFile.ends_with("check_raid.gd") or strFile.ends_with("check_lift.gd") or strFile.ends_with("check_weapons.gd") or strFile.ends_with("check_fans.gd") or strFile.ends_with("check_pace.gd") or strFile.ends_with("check_music.gd") or strFile.ends_with("check_streets.gd") or strFile.ends_with("check_guards.gd") or strFile.ends_with("check_classes.gd")
+		bolBroken = bolBroken or strFile.ends_with("check_mission.gd") or strFile.ends_with("check_quiet.gd") or strFile.ends_with("check_wide.gd") or strFile.ends_with("check_raid.gd") or strFile.ends_with("check_lift.gd") or strFile.ends_with("check_weapons.gd") or strFile.ends_with("check_fans.gd") or strFile.ends_with("check_pace.gd") or strFile.ends_with("check_music.gd") or strFile.ends_with("check_streets.gd") or strFile.ends_with("check_guards.gd") or strFile.ends_with("check_classes.gd") or strFile.ends_with("check_spells.gd")
 		mtxHeard.unlock()
 
 
@@ -67,6 +68,7 @@ var bolDreams: bool = false
 var bolQuietOnly: bool = false
 var bolWeaponsOnly: bool = false
 var bolClassesOnly: bool = false
+var bolMagicOnly: bool = false
 var bolFansOnly: bool = false
 var bolPaceOnly: bool = false
 var bolGuardsOnly: bool = false
@@ -113,6 +115,9 @@ func _ready() -> void:
 	PaceSettings.resShared = null
 	TeamClass.strPath = "user://drow_team_check.cfg" # Nor with your team.
 	DirAccess.remove_absolute(TeamClass.strPath)
+	MagicSettings.strPath = "user://drow_magic_check.cfg"
+	MagicSettings.resShared = null
+	DirAccess.remove_absolute(MagicSettings.strPath)
 	DirAccess.remove_absolute(PaceSettings.strPath)
 	for strArg: String in OS.get_cmdline_user_args():
 		if strArg.begins_with("seed="):
@@ -127,6 +132,8 @@ func _ready() -> void:
 			bolWeaponsOnly = true
 		elif strArg == "classes":
 			bolClassesOnly = true
+		elif strArg == "magic":
+			bolMagicOnly = true
 		elif strArg == "fans":
 			bolFansOnly = true
 			bolWide = true
@@ -272,6 +279,10 @@ func _run() -> void:
 		await CheckClasses.new(self, nodWorld).run()
 		_finish()
 		return
+	if bolMagicOnly:
+		await CheckSpells.new(self, nodWorld).run()
+		_finish()
+		return
 	if bolFansOnly:
 		await CheckFans.new(self, nodWorld).run()
 		_finish()
@@ -301,6 +312,7 @@ func _run() -> void:
 		await objQuiet.run()
 		await CheckWeapons.new(self, nodWorld).run()
 		await CheckClasses.new(self, nodWorld).run()
+		await CheckSpells.new(self, nodWorld).run()
 		await CheckPace.new(self, nodWorld).run()
 		await CheckGuards.new(self, nodWorld).run()
 	nodMusicCheck.judge(not bolQuick)
@@ -678,6 +690,7 @@ func _check_dream() -> void:
 	for nodGuard: CorpGuard in nodWorld.nodMission.dicGuards[0]:
 		_put_down(nodGuard.nodBody)
 	nodPlayer.nodBody.fltHealth = 100.0
+	MagicSettings.shared().bolTeamCasts = false # A healer who sees somebody at 41 health heals them, and you too.
 	for intI: int in range(Squad.INT_MATES):
 		var nodMate: TeamMate = nodSquad.arrMates[intI]
 		nodMate.nodBody.get_up(1.0)
@@ -699,7 +712,8 @@ func _check_dream() -> void:
 		_expect(nodMate.nodPerson.nodMask.visible, "Your body wears its mask")
 		_tap("drow_dream")
 		await _seconds(0.5)
-		_expect(not nodDream.is_out() and is_equal_approx(nodPlayer.nodBody.fltHealth, 77.0) and not nodMate.nodPerson.nodMask.visible, "Home again, all as it was")
+		_expect(not nodDream.is_out() and is_equal_approx(nodPlayer.nodBody.fltHealth, 77.0) and not nodMate.nodPerson.nodMask.visible, "Home again, all as it was: %.0f health" % nodPlayer.nodBody.fltHealth)
+	MagicSettings.shared().bolTeamCasts = true
 	# Too soon again; pushed out in the end; your body shoots meanwhile.
 	nodDream.arrRest[0] = nodDream.resSettings.fltLeast * 0.5
 	nodDream._pick(0)

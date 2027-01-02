@@ -2,7 +2,7 @@ class_name KeysScreen
 extends Control
 ## Tab: what is on your action keys. Each dial (DialList) is a block: which choice is the tap, which the press and hold, and in which order scrolling
 ## brings the rest. The second page, "Movement", has the sliders for how fast you go and how long you can run (PaceSettings); it opens on the page you left.
-## The third, "Team", is which class each mate has (TeamClass); it counts once you close this. The title shows that page alone (bolTeamOnly).
+## The third, "Team", is which class each mate has (TeamClass); it counts once you close this. The fourth, "Magic", is what spells cost and do (MagicSettings). The title shows that page alone (bolTeamOnly).
 ## The game is paused behind it. An inventory can become another page here later.
 
 signal closed
@@ -13,8 +13,9 @@ const STR_KEYS: String = "Tap a key for the first on its list. Press and hold fo
 const STR_PACE: String = "Try it: change something, close this, walk about, and open it again. It is kept."
 
 const STR_TEAM: String = "Each has the guns of their class, which are yours while you are in them, and one skill that only you can set off, from inside."
+const STR_MAGIC: String = "What spells cost and do, yours and the healer's. Each of you has 100 mana. It is kept."
 
-enum Page { KEYS, MOVEMENT, TEAM }
+enum Page { KEYS, MOVEMENT, TEAM, MAGIC }
 
 ## Also the next time the world is made.
 static var enmPage: Page = Page.KEYS
@@ -42,7 +43,7 @@ func _ready() -> void:
 	var nodCard: PanelContainer = Ui.card(self, 0.92)
 	nodCard.custom_minimum_size = Vector2(980, 0)
 	var nodColumn: VBoxContainer = nodCard.get_child(0) as VBoxContainer
-	nodPages = Ui.picks(["Action keys", "Movement", "Team"], enmPage, _turn_to)
+	nodPages = Ui.picks(["Action keys", "Movement", "Team", "Magic"], enmPage, _turn_to)
 	nodPages.visible = not bolTeamOnly
 	nodColumn.add_child(nodPages)
 	nodIntro = Ui.soft(STR_KEYS)
@@ -82,7 +83,7 @@ func _turn_to(intPage: int) -> void:
 		enmPage = enmNow
 	for nodPage: Node in nodPages.get_children(): # Without a signal the one before stays lit by itself.
 		(nodPage as Button).set_pressed_no_signal(nodPage.get_index() == enmNow)
-	nodIntro.text = ([STR_KEYS, STR_PACE, STR_TEAM] as Array[String])[enmNow]
+	nodIntro.text = ([STR_KEYS, STR_PACE, STR_TEAM, STR_MAGIC] as Array[String])[enmNow]
 	nodSlow.visible = enmNow == Page.KEYS
 	nodScroll.scroll_vertical = 0
 	_fill()
@@ -105,6 +106,11 @@ func _reset() -> void:
 		PaceSettings.shared().save_own()
 		_fill()
 		return
+	if enmNow == Page.MAGIC:
+		MagicSettings.shared().reset()
+		MagicSettings.shared().save_own()
+		_fill()
+		return
 	for strId: String in DialList.dicAll:
 		DialList.dicAll[strId].reset()
 	DialList.bolSlow = true
@@ -118,7 +124,11 @@ func _fill() -> void:
 		nodLists.remove_child(nodOld)
 		nodOld.queue_free()
 	if enmNow == Page.MOVEMENT:
-		nodLists.add_child(_sliders())
+		nodLists.add_child(_sliders(PaceSettings.shared(), PaceSettings.dials(), PaceSettings.FLT_STEP))
+		return
+	if enmNow == Page.MAGIC:
+		nodLists.add_child(_switches())
+		nodLists.add_child(_sliders(MagicSettings.shared(), MagicSettings.dials(), 1.0))
 		return
 	if enmNow == Page.TEAM:
 		for intI: int in range(Squad.INT_MATES):
@@ -157,15 +167,27 @@ func _pick_class(intClass: int, intMate: int) -> void:
 	_refill.call_deferred(get_viewport().gui_get_focus_owner())
 
 
-func _sliders() -> PanelContainer:
-	var resPace: PaceSettings = PaceSettings.shared()
+## Whether there is magic, and whether the team casts without you.
+func _switches() -> PanelContainer:
+	var resMagic: MagicSettings = MagicSettings.shared()
+	var nodRows: VBoxContainer = VBoxContainer.new()
+	var dicAll: Dictionary[String, String] = MagicSettings.switches()
+	for strKey: String in dicAll:
+		nodRows.add_child(Ui.check(dicAll[strKey], bool(resMagic.get(strKey)), func(bolNow: bool) -> void:
+			resMagic.set(strKey, bolNow)
+			resMagic.save_own()))
+	return Ui.block(nodRows)
+
+
+## For each of arrDials the number of that name in resOf, which has save_own().
+func _sliders(resOf: Resource, arrDials: Array[PaceSettings.Dial], fltStep: float) -> PanelContainer:
 	var nodRows: VBoxContainer = VBoxContainer.new()
 	nodRows.add_theme_constant_override("separation", 10)
-	for objDial: PaceSettings.Dial in PaceSettings.dials():
+	for objDial: PaceSettings.Dial in arrDials:
 		var nodRow: HBoxContainer = HBoxContainer.new()
 		nodRow.add_theme_constant_override("separation", 12)
 		var nodName: Label = Ui.text(objDial.strName, 20)
-		nodName.custom_minimum_size.x = 140.0
+		nodName.custom_minimum_size.x = 170.0
 		nodRow.add_child(nodName)
 		var nodWhat: Label = Ui.soft(objDial.strHint, 16)
 		nodWhat.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -174,12 +196,12 @@ func _sliders() -> PanelContainer:
 		var nodValue: Label = Ui.text("", 20)
 		nodValue.custom_minimum_size.x = 100.0
 		nodValue.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		var cbShow: Callable = func(fltNew: float) -> void: nodValue.text = "%.2f %s" % [fltNew, objDial.strUnit]
-		var nodSlider: HSlider = Ui.slider(float(resPace.get(objDial.strKey)), objDial.fltLeast, objDial.fltMost, PaceSettings.FLT_STEP, func(fltNew: float) -> void:
-			resPace.set(objDial.strKey, fltNew)
-			resPace.save_own()
+		var cbShow: Callable = func(fltNew: float) -> void: nodValue.text = ("%.2f %s" if fltStep < 1.0 else "%.0f %s") % [fltNew, objDial.strUnit]
+		var nodSlider: HSlider = Ui.slider(float(resOf.get(objDial.strKey)), objDial.fltLeast, objDial.fltMost, fltStep, func(fltNew: float) -> void:
+			resOf.set(objDial.strKey, fltNew)
+			resOf.call("save_own")
 			cbShow.call(fltNew))
-		nodSlider.custom_minimum_size.x = 340.0
+		nodSlider.custom_minimum_size.x = 320.0
 		nodSlider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		cbShow.call(nodSlider.value)
 		nodRow.add_child(nodSlider)

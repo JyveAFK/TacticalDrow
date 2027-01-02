@@ -94,6 +94,8 @@ var fltChange: float = 0.0
 var bolBorrowed: bool = false
 ## The left hand has something else to do (Grenades): no firing, aiming or reloading.
 var bolHandAway: bool = false
+## It casts a spell (Spells). A gun for one hand goes on firing meanwhile.
+var bolCasts: bool = false
 var fltAway: float = 0.0
 ## The trigger was pulled this long ago, for guns that fire once a pull; since the last shot, for the pump.
 var fltPulled: float = 1.0
@@ -170,7 +172,7 @@ func setup(nodNewCamera: Camera3D, nodNewCombat: Combat) -> void:
 	nodDial.setup(all_list() if bolCarriesAll else weapons_list(), is_free)
 	nodDial.objList.intOnKey = 0 if bolCarriesAll else INT_CARRIES
 	nodTheirDial.name = "TheirWeaponsDial"
-	nodTheirDial.setup(DialList.new(), func() -> bool: return bolReady and bolBorrowed and not bolHandAway)
+	nodTheirDial.setup(DialList.new(), func() -> bool: return bolReady and bolBorrowed and not is_hand_away())
 	nodTheirDial.objList.strAction = "drow_weapons"
 	nodTheirDial.chosen.connect(func(objChoice: DialList.Choice) -> void: take(objChoice.strKey))
 	add_child(nodTheirDial)
@@ -234,7 +236,12 @@ func refill() -> void:
 
 ## Both hands free, to change guns or throw something.
 func is_free() -> bool:
-	return bolReady and not bolBorrowed and not bolHandAway
+	return bolReady and not bolBorrowed and not is_hand_away()
+
+
+## The gun can't be used for what the left hand does.
+func is_hand_away() -> bool:
+	return bolHandAway or (bolCasts and not objHold.bolOneHand)
 
 
 ## The key's dial now: yours, or that of whoever you are in.
@@ -367,7 +374,7 @@ func swap_with(nodMate: TeamMate, bolOut: bool) -> void:
 
 ## Your left hand gives a signal, if it is free: not while you fire, aim or reload.
 func signal_with(enmSign: PersonAnimator.Sign) -> void:
-	if bolReady and not is_busy() and not is_reloading() and not bolHandAway and objNext == null:
+	if bolReady and not is_busy() and not is_reloading() and not bolHandAway and not bolCasts and objNext == null:
 		nodArms.signal_with(enmSign)
 
 
@@ -379,8 +386,8 @@ func _physics_process(fltDelta: float) -> void:
 	if is_busy() or is_reloading() or not bolReady:
 		nodArms.stop_signal()
 	_change(fltDelta)
-	var bolHands: bool = bolReady and objNext == null and not bolHandAway
-	bolMends = bolHands and resSettings.fltHeals > 0.0 and not is_reloading() and Input.is_action_pressed("drow_aim")
+	var bolHands: bool = bolReady and objNext == null and not is_hand_away()
+	bolMends = bolHands and not bolCasts and resSettings.fltHeals > 0.0 and not is_reloading() and Input.is_action_pressed("drow_aim")
 	if not bolMends:
 		nodMends = null
 	var bolAims: bool = bolHands and nodMends == null and not is_reloading() and Input.is_action_pressed("drow_aim")
@@ -530,7 +537,7 @@ func _process(fltDelta: float) -> void:
 		fltLoading = move_toward(fltLoading, 1.0 if is_reloading() else 0.0, fltDelta * 5.0)
 		fltUp = smoothstep(0.0, 1.0, fltLoading)
 		fltTap = 0.5 * _tap(fltThrough, 0.92)
-	fltAway = lerpf(fltAway, 0.45 if bolHandAway else 0.0, 1.0 - exp(-12.0 * fltDelta))
+	fltAway = lerpf(fltAway, 0.45 if is_hand_away() else 0.0, 1.0 - exp(-12.0 * fltDelta))
 	var fltGone: float = fltAway
 	if objNext != null:
 		fltGone = maxf(fltGone, 1.0 - absf(2.0 * fltChange / objNext.resGun.fltDraw - 1.0))

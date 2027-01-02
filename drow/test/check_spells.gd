@@ -1,0 +1,238 @@
+class_name CheckSpells
+extends CheckClasses
+## Magic, for check_mission.gd ("magic" for this alone): mana going and coming back, the fire bolt, the healing pulse and the blink from their key, in your own body and in
+## the healer's, with their skill beside them; the healer casting by themselves; the sliders; and magic switched off. On the first floor, with guards put there.
+
+var nodSpells: Spells
+var resMagic: MagicSettings
+
+
+func run() -> void:
+	if not _expect(await _land(80.0), "Magic: on the roof"):
+		return
+	await _seconds(3.0)
+	nodRifle = nodWorld.nodPlayer.nodRifle
+	nodGrenades = nodWorld.nodGrenades
+	nodSquad = nodWorld.nodSquad
+	nodAbilities = nodSquad.nodAbilities
+	nodSpells = nodWorld.nodSpells
+	resMagic = MagicSettings.shared()
+	resMagic.bolTeamCasts = false # Until it is their turn.
+	nodSpells.nodDial.objList.reset()
+	nodSpells.nodCasterDial.objList.reset()
+	nodRifle.nodDial.objList.reset()
+	for nodGuard: CorpGuard in mission().dicGuards.get(0, []):
+		nodGuard.queue_free()
+	mission().dicGuards[0] = []
+	await _go_to_floor(1)
+	await _check_bolt()
+	await _check_mana()
+	await _check_blink()
+	await _check_pulse()
+	await _check_healer_key()
+	await _check_by_themselves()
+	await _check_page()
+	await _check_off()
+	_clear_floor()
+	resMagic.reset()
+
+
+func _full() -> void:
+	nodSpells.arrMana.fill(MagicSettings.FLT_POOL)
+
+
+func _check_bolt() -> void:
+	var arrAt: Array[Vector3] = _pair(9.0)
+	var nodGuard: CorpGuard = _foe(arrAt[0], arrAt[1])
+	nodGuard.set_physics_process(false)
+	var nodBeside: CorpGuard = _guard(nodWorld.nodNav.nearest(arrAt[1] + (arrAt[1] - arrAt[0]).normalized() * 1.2), arrAt[0])
+	nodBeside.set_physics_process(false)
+	_full()
+	await _look_at(nodGuard.nodBody)
+	await _dial("drow_ability", 0)
+	_expect(nodRifle.bolCasts and nodRifle.is_hand_away(), "A tap casts the fire bolt: the left hand leaves the rifle")
+	var fltTook: float = await _until(func() -> bool: return nodGuard.nodBody.bolDown, 2.0)
+	_expect(nodGuard.nodBody.bolDown and fltTook < 0.8, "It puts a guard down 9 m off after %.2f s" % fltTook)
+	_expect(nodBeside.nodBody.share() < 1.0 and not nodBeside.nodBody.bolDown, "The one beside them is burnt: %.0f left" % nodBeside.nodBody.fltHealth)
+	_expect(absf(nodSpells.arrMana[0] - 75.0) < 4.0, "It took its mana: %.0f left" % nodSpells.arrMana[0])
+	await _seconds(0.4)
+	_expect(nodRifle.is_free() and nodRifle.nodArms.fltCasts <= 0.0, "And both hands are on the rifle again")
+	_clear_floor()
+	# One of your own in the way.
+	var nodMate: TeamMate = nodSquad.arrMates[0]
+	nodMate.put_at(arrAt[1], 0.0)
+	nodMate.process_mode = Node.PROCESS_MODE_DISABLED
+	await _look_at(nodMate.nodBody)
+	nodSpells.cast(Spells.Kind.BOLT)
+	await _seconds(1.5)
+	_expect(nodMate.nodBody.share() >= 1.0, "It goes past your own team and leaves them unharmed")
+	nodMate.process_mode = Node.PROCESS_MODE_INHERIT
+
+
+func _check_mana() -> void:
+	nodSpells.arrMana[0] = 10.0
+	await _seconds(3.0)
+	_expect(absf(nodSpells.arrMana[0] - 20.0) < 0.5, "In 3 s 10 mana comes back")
+	nodSpells.arrMana[0] = 5.0
+	nodSpells.cast(Spells.Kind.BOLT)
+	_expect(nodSpells.intCasts < 0 and nodSpells.fltNote > 0.0, "Too little: %s" % nodSpells.strNote)
+	nodSpells.bolRush = true
+	await _seconds(2.1)
+	_expect(nodSpells.arrMana[0] >= MagicSettings.FLT_POOL, "Once a mission is over it is full in 2 s")
+	nodSpells.bolRush = false
+
+
+func _check_blink() -> void:
+	var nodPlayer: DrowPlayer = nodWorld.nodPlayer
+	var arrAt: Array[Vector3] = _pair(7.0)
+	var nodGuard: CorpGuard = _foe(arrAt[0], arrAt[1])
+	nodGuard.queue_free()
+	mission().dicGuards[mission().intHere] = []
+	_full()
+	nodPlayer.fltCamPitch = -atan2(DrowPlayer.FLT_EYE, 6.0)
+	await _seconds(0.3)
+	nodCheck.set("bolSlowed", true)
+	nodCheck.call("_press", "drow_ability", true)
+	await _seconds(0.6)
+	_expect(nodSpells.bolPoints and nodSpells.nodSpot.visible and Engine.time_scale < 0.5, "Press and hold: a ring where the blink takes you, in slow motion")
+	var vc3To: Vector3 = nodSpells.vc3Spot
+	nodCheck.call("_press", "drow_ability", false)
+	await _seconds(0.6)
+	nodCheck.set("bolSlowed", false)
+	var vc3Now: Vector3 = nodPlayer.nodWalker.global_position
+	_expect(vc3Now.distance_to(vc3To) < 0.4 and vc3Now.distance_to(arrAt[0]) > 3.0, "You are there, %.1f m on" % vc3Now.distance_to(arrAt[0]))
+	_expect(nodPlayer.vc3EyeOff == Vector3.ZERO and nodSpells.fltFlight <= 0.0, "And so are your eyes")
+	_expect(absf(nodSpells.arrMana[0] - 75.0) < 6.0, "It took its mana: %.0f left" % nodSpells.arrMana[0])
+	# All over the floor, in every direction: never into a wall, out of the building or to where you can't walk.
+	var intFound: int = 0
+	var intBad: int = 0
+	for intI: int in range(60):
+		var vc3From: Vector3 = nodWorld.nodTower.random_spot(mission().intHere)
+		if vc3From == Vector3.INF:
+			continue
+		_place_you(vc3From, vc3From + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU))
+		nodPlayer.fltCamPitch = randf_range(-0.7, 0.3)
+		await _seconds(0.05)
+		var vc3Spot: Vector3 = nodSpells.find_spot()
+		if vc3Spot == Vector3.INF:
+			continue
+		intFound += 1
+		_place_you(vc3Spot, vc3From)
+		await _seconds(0.1) # Standing there, you don't fall or get pushed aside.
+		if nodPlayer.nodWalker.global_position.distance_to(vc3Spot) > 0.3 or nodWorld.nodNav.walk(vc3Spot, vc3From, Spells.FLT_ON_FOOT) == INF or not nodWorld.nodFight.is_clear(vc3Spot + Vector3.UP * 0.3, vc3Spot + Vector3.UP * 1.8):
+			intBad += 1
+	_expect(intFound > 20 and intBad == 0, "60 looks about: %d spots to blink to, %d of them bad" % [intFound, intBad])
+
+
+func _check_pulse() -> void:
+	var arrAt: Array[Vector3] = _pair(5.0)
+	_place_you(arrAt[0], arrAt[1])
+	var nodHurt: TeamMate = nodSquad.arrMates[0]
+	var nodFallen: TeamMate = nodSquad.arrMates[1]
+	nodHurt.put_at(arrAt[1], 0.0)
+	nodFallen.put_at(arrAt[0].lerp(arrAt[1], 0.5), 0.0)
+	nodHurt.process_mode = Node.PROCESS_MODE_DISABLED
+	nodFallen.process_mode = Node.PROCESS_MODE_DISABLED
+	await _seconds(0.2)
+	nodHurt.nodBody.fltHealth = 40.0
+	nodFallen.nodBody.fltHealth = 1.0
+	nodFallen.nodBody.take_hit(_hit(500.0))
+	_full()
+	await _dial("drow_ability", 2)
+	await _seconds(0.3)
+	_expect(absf(nodHurt.nodBody.fltHealth - 40.0 - resMagic.fltPulseHeals) < 1.0 and nodFallen.nodBody.bolDown, "Hold and scroll, the pulse: a mate 5 m off has %.0f health more; whoever is down stays down" % resMagic.fltPulseHeals)
+	nodFallen.nodBody.get_up(1.0)
+	nodHurt.nodBody.fltHealth = nodHurt.nodBody.fltMost
+	nodHurt.process_mode = Node.PROCESS_MODE_INHERIT
+	nodFallen.process_mode = Node.PROCESS_MODE_INHERIT
+
+
+## In the healer: the skill is the tap still, and the spells come out of their own mana. In the heavy there is only the skill.
+func _check_healer_key() -> void:
+	if not await _be(2):
+		return
+	_full()
+	await _dial("drow_ability", 0)
+	_expect(nodAbilities.arrWait[2] > 30.0 and nodSpells.arrMana[2 + 1] >= MagicSettings.FLT_POOL, "In the healer a tap is their healing wave, without mana")
+	await _dial("drow_ability", 1)
+	await _seconds(0.5)
+	_expect(nodSpells.arrMana[3] < 70.0 and nodSpells.arrMana[0] >= MagicSettings.FLT_POOL, "Held, the pulse, from their mana and not yours")
+	nodWorld.nodPlayer.fltCamPitch = 0.5
+	nodRifle.intRounds = nodRifle.resSettings.intMagazine
+	Input.action_press("drow_fire")
+	await _seconds(0.1)
+	nodSpells.cast(Spells.Kind.BOLT)
+	var intWas: int = nodRifle.intRounds
+	await _seconds(0.25)
+	_expect(nodSpells.intCasts == Spells.Kind.BOLT and nodRifle.intRounds < intWas, "With the one-handed SMG they shoot while they cast")
+	Input.action_release("drow_fire")
+	if await _be(0):
+		_expect(nodSpells.dial() == null, "The heavy has no spells")
+		nodCheck.call("_tap", "drow_ability")
+		await _seconds(0.1)
+		_expect(nodAbilities.arrLeft[0] > 0.0, "And their skill on the key as before")
+	await _be(DreamWalk.HOME)
+
+
+func _check_by_themselves() -> void:
+	resMagic.bolTeamCasts = true
+	nodSquad.bolLoose = true
+	var nodHealer: TeamMate = nodSquad.arrMates[2]
+	var arrAt: Array[Vector3] = _pair(9.0)
+	_full()
+	nodSpells.arrBoltWait.fill(0.0)
+	var nodGuard: CorpGuard = _foe(arrAt[0], arrAt[1])
+	nodGuard.set_physics_process(false)
+	nodGuard.nodBody.fltMost = 1000.0
+	nodGuard.nodBody.fltHealth = 1000.0
+	_hide()
+	nodHealer.put_at(arrAt[0], 0.0)
+	for nodBolt: FireBolt in nodSpells.arrBolts:
+		nodBolt.clear()
+	nodHealer.hear(nodGuard.nodBody, nodGuard.nodBody.eye())
+	var fltTook: float = await _until(func() -> bool: return nodSpells.arrBolts.any(func(nodBolt: FireBolt) -> bool: return nodBolt.bolFlies and nodBolt.nodBy == nodHealer.nodBody), 12.0)
+	_expect(fltTook < 12.0, "The healer throws fire at a guard by themselves, after %.1f s" % fltTook)
+	_expect(nodSpells.arrMana[3] >= resMagic.fltPulseCost and nodSpells.arrMana[3] < 90.0, "And keeps enough for a pulse: %.0f left" % nodSpells.arrMana[3])
+	_clear_floor()
+	nodSpells.arrMana[3] = 90.0
+	nodSpells.arrRests.fill(0.0)
+	var nodHurt: HitBody = nodSquad.arrMates[0].nodBody
+	nodSquad.arrMates[0].put_at(nodWorld.nodNav.nearest(nodHealer.global_position + Vector3(1.0, 0.0, 1.0)), 0.0)
+	await _seconds(0.1)
+	nodHurt.fltHealth = 30.0
+	nodHurt.fltSinceHurt = 0.0
+	fltTook = await _until(func() -> bool: return nodHurt.fltHealth > 30.0 + resMagic.fltPulseHeals - 1.0, 4.0)
+	_expect(fltTook < 2.0, "Somebody beside them is badly hurt: a pulse after %.1f s" % fltTook)
+	resMagic.bolTeamCasts = false
+
+
+func _check_page() -> void:
+	var enmWas: KeysScreen.Page = KeysScreen.enmPage
+	KeysScreen.enmPage = KeysScreen.Page.MAGIC
+	var nodKeys: KeysScreen = KeysScreen.new()
+	nodWorld.add_child(nodKeys)
+	nodKeys.open()
+	await _seconds(0.1)
+	var arrSliders: Array[Node] = nodKeys.nodLists.find_children("*", "HSlider", true, false)
+	_expect(arrSliders.size() == MagicSettings.dials().size() and nodKeys.nodLists.find_children("*", "CheckBox", true, false).size() == 2, "Tab has a page with %d sliders for it" % arrSliders.size())
+	(arrSliders[1] as HSlider).value = 33.0
+	MagicSettings.resShared = null # Read again from the file.
+	_expect(is_equal_approx(resMagic.fltBoltCost, 33.0) and is_equal_approx(MagicSettings.shared().fltBoltCost, 33.0), "What you set there counts at once, and is kept")
+	MagicSettings.resShared = resMagic
+	nodKeys._reset()
+	_expect(is_equal_approx(resMagic.fltBoltCost, 25.0), "And back as it came")
+	nodKeys.queue_free()
+	KeysScreen.enmPage = enmWas
+
+
+func _check_off() -> void:
+	resMagic.bolOn = false
+	_full()
+	await _dial("drow_ability", 0)
+	_expect(nodSpells.intCasts < 0 and nodAbilities.fltNote > 0.0, "Magic off: the key says where the skills are, as before")
+	if await _be(2):
+		nodCheck.call("_tap", "drow_ability")
+		await _seconds(0.1)
+		_expect(nodAbilities.arrWait[2] > 30.0, "And the healer has their skill on it")
+	await _be(DreamWalk.HOME)
+	resMagic.bolOn = true

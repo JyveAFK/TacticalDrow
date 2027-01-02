@@ -145,6 +145,8 @@ var objPairs: SquadPairs = SquadPairs.new(self)
 ## You, going from one body to another; and what you can do in theirs.
 var nodDream: DreamWalk = DreamWalk.new()
 var nodAbilities: ClassAbilities = ClassAbilities.new()
+## Yours and theirs; it puts itself here.
+var nodSpells: Spells
 
 
 func setup(nodNewPlayer: DrowPlayer, nodNewNav: NavTiles, nodNewFight: Fight, nodNewOrigin: CityOrigin) -> void:

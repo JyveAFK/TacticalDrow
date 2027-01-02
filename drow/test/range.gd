@@ -2,13 +2,14 @@ class_name ShootingRange
 extends Node3D
 ## The test range: open drow/test/range.tscn and press F6. Loads at once, so the rifle's numbers (drow/combat/rifle.tres) can be tried without
 ## waiting for the city, and so can the other guns (drow/combat/weapons) and the grenades (drow/grenades): all guns are on 1 here, and grenades never
-## run out. Tab has the sliders for how you move, as in the game. Targets at 5 to 100 metres; a line on the ground every 5. Esc frees the mouse, a click takes it back.
+## run out. Your spells are on 3 (the pulse has nobody to heal here). Tab has the sliders for how you move, as in the game. Targets at 5 to 100 metres; a line on the ground every 5. Esc frees the mouse, a click takes it back.
 
 const ARR_FAR: Array[float] = [5.0, 10.0, 15.0, 25.0, 35.0, 50.0, 75.0, 100.0]
 
 var nodCombat: Combat
 var nodPlayer: RangePlayer
 var nodGrenades: Grenades
+var nodSpells: Spells
 var nodKeys: KeysScreen
 
 
@@ -51,10 +52,13 @@ func _ready() -> void:
 	nodGrenades.bolEndless = true
 	add_child(nodGrenades)
 	nodGrenades.setup(nodPlayer.nodCamera, nodPlayer.nodRifle, null, $Lamp as DirectionalLight3D)
+	nodSpells = Spells.new()
+	add_child(nodSpells)
+	nodSpells.setup(nodPlayer.nodCamera, nodPlayer.nodRifle, null, func(vc3Off: Vector3) -> void: nodPlayer.vc3EyeOff = vc3Off)
 	nodLayer.add_child(DialView.new())
 	var nodGear: GearView = GearView.new()
 	nodLayer.add_child(nodGear)
-	nodGear.setup(nodPlayer.nodRifle, nodGrenades)
+	nodGear.setup(nodPlayer.nodRifle, nodGrenades, nodSpells)
 	var nodStamina: StaminaView = StaminaView.new()
 	nodLayer.add_child(nodStamina)
 	nodStamina.setup(nodPlayer.objPace, func() -> bool: return true)

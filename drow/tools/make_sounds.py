@@ -264,6 +264,24 @@ def abilities():
     save("shockwave", np.sin(2 * np.pi * (40 * t + 3 * (1 - np.exp(-t * 14)))) * fade(n, 0.2) * 1.8 + noise(1.0, 1200, 11000) * (np.random.default_rng(6).random(n // 300 + 1).repeat(300)[:n] > 0.5) * fade(n, 0.2), 0.75)
 
 
+def magic():
+    """Spells: a fire bolt leaving and bursting, the healing pulse, the blink, and not enough mana."""
+    n = int(0.7 * RATE)
+    t = np.arange(n) / RATE
+    save("fire_cast", noise(0.7, 250, 2600) * np.minimum(1, t * 25) * fade(n, 0.16) * 1.3 + np.sin(2 * np.pi * (210 * t - 110 * t ** 2)) * fade(n, 0.12) * 0.6 + noise(0.7, 2500, 9000) * fade(n, 0.07) * 0.4, 0.5)
+    n = int(1.1 * RATE)
+    t = np.arange(n) / RATE
+    save("fire_burst", np.sin(2 * np.pi * (52 * t + 2.0 * (1 - np.exp(-t * 26)))) * fade(n, 0.12) * 1.5 + noise(1.1, 120, 2200) * fade(n, 0.13) * 1.4 + noise(1.1, 1500, 8000) * (np.random.default_rng(8).random(n // 260 + 1).repeat(260)[:n] > 0.7) * fade(n, 0.3) * 0.5, 0.65)
+    s = (t - 0.04).clip(0)
+    save("pulse", sum(np.sin(2 * np.pi * f * s) * np.exp(-s / d) * a for f, d, a in ((523, 0.28, 0.5), (659, 0.24, 0.4), (1047, 0.18, 0.25))) + np.sin(2 * np.pi * 131 * t) * np.minimum(1, t * 12) * fade(n, 0.2) * 0.5, 0.4)
+    n = int(0.45 * RATE)
+    t = np.arange(n) / RATE
+    save("blink", noise(0.45, 400, 5000) * np.exp(-((t - 0.1) / 0.055) ** 2) + np.sin(2 * np.pi * (700 * t - 900 * t ** 2)) * np.exp(-((t - 0.1) / 0.08) ** 2) * 0.5 + np.sin(2 * np.pi * 65 * t) * fade(n, 0.07) * 0.9, 0.45)
+    n = int(0.3 * RATE)
+    t = np.arange(n) / RATE
+    save("fizzle", noise(0.3, 1500, 6000) * fade(n, 0.05) * 0.5 + np.sin(2 * np.pi * (240 * t - 260 * t ** 2)) * fade(n, 0.08) * 0.7, 0.25)
+
+
 def save_round(name, sound, loud):
     """One that goes round and round: no fading out at its end."""
     with wave.open(os.path.join(OUT, name + ".wav"), "wb") as out:
@@ -293,3 +311,4 @@ copying()
 power_down()
 class_guns()
 abilities()
+magic()
