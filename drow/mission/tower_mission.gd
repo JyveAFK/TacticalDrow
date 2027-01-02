@@ -43,6 +43,8 @@ var nodRide: GunshipRide
 var nodQuiet: QuietWay
 ## The raid's map, key cards and finds, or null: another building.
 var nodExplore: RaidExplore
+## The boss on the lowest floor, or null: the data is there.
+var nodBoss: BossFight
 ## What the guards do in the dark, and the goggles.
 var nodBlackout: Blackout
 var enmStage: Stage = Stage.WAITING
@@ -132,6 +134,10 @@ func setup(resNewSettings: TowerMissionSettings, nodNewTower: Tower, nodNewPlaye
 		nodTower.nodFloors.cbTeam = _riders
 		nodTower.nodFloors.made.connect(_rest.bind(false))
 		nodTower.nodFloors.dropped.connect(_rest.bind(true))
+		if resSettings.resBoss != null:
+			nodBoss = BossFight.new()
+			add_child(nodBoss)
+			nodBoss.setup(self)
 
 
 ## What you use here, each with a screen that says so. Without cameras their switch is off from the start.
@@ -162,7 +168,7 @@ func _make_screens() -> void:
 
 ## The first time body armour stops you: what to do about it.
 func _on_landed(objHit: ShotHit) -> void:
-	if objHit.enmResult == ShotHit.Result.PLATES and not bolToldPlates:
+	if objHit.enmResult == ShotHit.Result.PLATES and not bolToldPlates and not (nodBoss != null and nodBoss.tell_plates(objHit)):
 		bolToldPlates = true
 		note("Body armour: aim for the head, or crack it with a grenade or a heavy gun")
 
@@ -191,10 +197,30 @@ func shift(vc3Offset: Vector3) -> void:
 ## From the start. The lift is a new one each time (DrowWorld makes the Tower again).
 func begin() -> void:
 	clear()
+	BossSpoils.hand_out(nodPlayer.nodRifle, nodFight.nodGrenades)
+	if nodBoss != null and nodBoss.starts_near():
+		_begin_low()
+		return
 	enmStage = Stage.ARRIVING
 	nodSquad.nodDream.bolBarred = false
 	_fill(0)
 	nodRide.bring()
+
+
+## On the floor above the boss: all that is over it is behind you.
+func _begin_low() -> void:
+	enmStage = Stage.DOWN
+	nodSquad.nodDream.bolBarred = false
+	intHere = resSettings.intFloors - 1
+	intLowest = intHere
+	intFilled = intHere
+	bolLate = true
+	nodBoss.begin_near()
+
+
+## Where you are put first.
+func start_spot() -> Vector3:
+	return nodBoss.start_spot() if nodBoss != null and nodBoss.starts_near() else nodTower.pad().origin
 
 
 func clear() -> void:
@@ -238,6 +264,9 @@ func dark() -> float:
 
 func _fill(intLevel: int) -> void:
 	intFilled = maxi(intFilled, intLevel)
+	if nodBoss != null and intLevel == nodBoss.level():
+		nodBoss.fill()
+		return
 	var intMany: int = resSettings.guards_on(intLevel)
 	# On the roof you land in the middle of the pad; on the others you come down the stairs.
 	var vc3Way: Vector3 = nodTower.pad().origin if intLevel == 0 else nodTower.stairs_foot(intLevel - 1)
@@ -371,7 +400,9 @@ func _physics_process(fltDelta: float) -> void:
 		_warn_roof()
 		return
 	if enmStage == Stage.LEAVING:
-		if fltSince > resSettings.fltLeaves:
+		if nodBoss != null:
+			nodBoss.ask()
+		if fltSince > resSettings.fltLeaves and (nodBoss == null or not nodBoss.bolChoosing):
 			_end(true)
 		return
 	_watch_you(fltDelta)
@@ -387,6 +418,8 @@ func _physics_process(fltDelta: float) -> void:
 		nodQuiet.tick(fltDelta)
 	if nodExplore != null and enmStage in [Stage.DOWN, Stage.LIFT]:
 		nodExplore.tick(fltDelta)
+	if nodBoss != null and enmStage in [Stage.DOWN, Stage.LIFT]:
+		nodBoss.tick(fltDelta)
 	match enmStage:
 		Stage.DOWN:
 			if intHere == 0 and Input.is_action_just_pressed("drow_call"):
@@ -516,7 +549,8 @@ func _go_down(fltDelta: float) -> void:
 	var bolAt: bool = is_at_goal() and nodPlayer.can_shoot() and Input.is_action_pressed("move_use")
 	nodPlayer.bolRooted = nodPlayer.bolRooted or bolAt
 	fltDone = clampf(fltDone + (fltDelta / resSettings.fltTakes if bolAt else -fltDelta), 0.0, 1.0)
-	nodVault.work(fltDone)
+	if nodVault != null:
+		nodVault.work(fltDone)
 	if fltDone < 1.0:
 		return
 	nodPlayer.bolRooted = false
@@ -524,7 +558,8 @@ func _go_down(fltDelta: float) -> void:
 	fltSince = 0.0
 	enmStage = Stage.LIFT
 	nodDone.play()
-	nodVault.done()
+	if nodVault != null:
+		nodVault.done()
 	if resSettings.bolCutsLights:
 		nodTower.cut_lights(intHere)
 	nodTower.nodLift.unlock()
@@ -533,7 +568,7 @@ func _go_down(fltDelta: float) -> void:
 
 
 func is_at_goal() -> bool:
-	return enmStage == Stage.DOWN and nodPlayer.nodWalker.global_position.distance_to(nodTower.goal()) < FLT_GOAL_NEAR
+	return enmStage == Stage.DOWN and (nodBoss == null or nodBoss.is_beaten()) and nodPlayer.nodWalker.global_position.distance_to(nodTower.goal()) < FLT_GOAL_NEAR
 
 
 ## You are down: somebody has to get you up before it is too late.
@@ -661,6 +696,8 @@ func _on_lift_arrived() -> void:
 
 
 func _end(bolWon: bool) -> void:
+	if bolWon:
+		BossFight.bolReached = false
 	enmStage = Stage.WON if bolWon else Stage.LOST
 	fltSince = 0.0
 	nodAlarm.stop()
@@ -675,7 +712,7 @@ func _end(bolWon: bool) -> void:
 func task() -> String:
 	var intLeft: int = left_on(intHere)
 	var strGuards: String = "1 guard left" if intLeft == 1 else "%d guards left" % intLeft
-	if nodQuiet != null and enmStage == Stage.DOWN:
+	if nodQuiet != null and enmStage == Stage.DOWN and not (nodBoss != null and intHere == nodBoss.level()):
 		return _quiet_task(intLeft)
 	match enmStage:
 		Stage.ARRIVING:
@@ -683,11 +720,13 @@ func task() -> String:
 				return "The roof is clear: land" if nodQuiet == null else "Nobody on the roof: set down"
 			return "Clear the roof   ·   %s" % strGuards
 		Stage.DOWN:
+			if nodBoss != null and intHere == nodBoss.level():
+				return nodBoss.task()
 			var strFloor: String = "Roof" if intHere == 0 else _floor_name()
 			if nodExplore != null and intHere > 0:
 				return "%s   ·   %s   ·   %s" % [strFloor, "clear" if intLeft == 0 else strGuards, nodExplore.quest()]
 			if intHere == nodTower.objPlan.last():
-				return "%s   ·   %s" % [strFloor, resSettings.strTake if intLeft == 0 else "%s, then %s" % [strGuards, resSettings.strTake]]
+				return "%s   ·   %s" % [strFloor, resSettings.take() if intLeft == 0 else "%s, then %s" % [strGuards, resSettings.take()]]
 			if resSettings.bolWide: # Too big to look for the last of them.
 				return "%s   ·   %s   ·   %s" % [strFloor, "clear" if intLeft == 0 else strGuards, _way_name()]
 			return "%s   ·   %s" % [strFloor, "clear, go down the stairs" if intLeft == 0 else strGuards]
@@ -723,7 +762,7 @@ func _quiet_task(intLeft: int) -> String:
 	var strGuards: String = "floor clear" if intLeft == 0 else ("1 guard" if intLeft == 1 else "%d guards" % intLeft)
 	if nodExplore != null:
 		return "%s   ·   %s   ·   %s" % [strFloor, strGuards, nodExplore.quest()]
-	return "%s   ·   %s   ·   %s" % [strFloor, strGuards, resSettings.strTake if intHere == nodTower.objPlan.last() else _way_name()]
+	return "%s   ·   %s   ·   %s" % [strFloor, strGuards, resSettings.take() if intHere == nodTower.objPlan.last() else _way_name()]
 
 
 ## Where that is, or Vector3.INF for nowhere in particular.
@@ -732,6 +771,8 @@ func target() -> Vector3:
 		Stage.ARRIVING:
 			return nodTower.pad().origin + Vector3.UP * 1.0 if nodRide.is_pilot() else Vector3.INF
 		Stage.DOWN:
+			if nodBoss != null and intHere == nodBoss.level():
+				return nodTower.goal() + Vector3.UP * 0.6 if nodBoss.is_beaten() else Vector3.INF
 			if nodExplore != null and intHere > 0:
 				var vc3Next: Vector3 = nodExplore.target()
 				return vc3Next + Vector3.UP * 1.2 if vc3Next != Vector3.INF else vc3Next

@@ -4,8 +4,8 @@ extends Resource
 
 ## Chosen on the title: the quiet way in or storming the roof. AS_SET: as bolQuiet says (opening the world in the editor, F6).
 enum Way { AS_SET, QUIET, LOUD }
-## Which building: the raid (DungeonPlan), the wide one (WidePlan) or the first tower (TowerPlan). Each has a file of these settings.
-enum Building { RAID, WIDE, TOWER }
+## Which building: the raid (DungeonPlan), the wide one (WidePlan), the first tower (TowerPlan), or the boss fight alone, from the floor above it. Each has a file of these settings.
+enum Building { RAID, WIDE, TOWER, BOSS }
 
 static var enmAsked: Way = Way.AS_SET
 ## The building chosen on the title, and for the raid which one: the briefing has shown its map, so it stays the same until you ask for another. 0: any.
@@ -17,6 +17,7 @@ static var dicHeld: Dictionary[String, TowerMissionSettings] = {}
 const STR_TOWER: String = "res://drow/mission/mission.tres"
 const STR_WIDE: String = "res://drow/mission/wide.tres"
 const STR_RAID: String = "res://drow/mission/raid.tres"
+const STR_BOSS: String = "res://drow/mission/boss.tres"
 
 ## The wide building: hand-made rooms, a lift and long stairs on the way down. Off: the Tower.
 @export var bolWide: bool = false
@@ -31,6 +32,10 @@ const STR_RAID: String = "res://drow/mission/raid.tres"
 ## The raid: how much more mana a trinket gives everybody who casts, and how many more of each grenade the armoury holds, for that mission.
 @export var fltTrinket: float = 25.0
 @export var intMoreGrenades: int = 1
+## The raid: a boss in a hall of its own on the lowest floor, instead of the vault (drow/boss/boss_settings.tres). You win by taking its gear. Null: none.
+@export var resBoss: BossSettings
+## With a boss: you start on the floor above it, which is empty, and not on the roof.
+@export var bolNearBoss: bool = false
 
 ## The raid: what you are sent for, in a word and as something to do, and what the screen says once it is done, before ". Get to the lift".
 @export var strGoal: String = "data"
@@ -84,7 +89,7 @@ var resSide: SideMission
 static func chosen() -> TowerMissionSettings:
 	if Campaign.bolOn:
 		return Growth.settings() if Growth.resSide != null else Campaign.settings()
-	var strFile: String = ([STR_RAID, STR_WIDE, STR_TOWER] as Array[String])[enmBuilding]
+	var strFile: String = ([STR_RAID, STR_WIDE, STR_TOWER, STR_BOSS] as Array[String])[enmBuilding]
 	if not dicHeld.has(strFile):
 		dicHeld[strFile] = load(strFile) as TowerMissionSettings
 	return dicHeld[strFile]
@@ -97,7 +102,7 @@ func plan() -> TowerPlan:
 	if resSide != null:
 		return Growth.plan(self)
 	if bolRaid:
-		return DungeonPlan.raid(raid_seed(), intTopFloors, intFloors, is_quiet())
+		return DungeonPlan.raid(raid_seed(), intTopFloors, intFloors, is_quiet(), resBoss)
 	var intOne: int = intSeed if intSeed != 0 else randi()
 	return WidePlan.build(intOne, intFloors, is_quiet()) if bolWide else TowerPlan.make(intOne, intFloors, is_quiet())
 
@@ -105,11 +110,20 @@ func plan() -> TowerPlan:
 ## What you know of it before you go in.
 func known(objPlan: DungeonPlan) -> RaidKnown:
 	var dicBefore: Dictionary[int, Array] = {}
-	return RaidKnown.new(objPlan, fltIntel, strGoal, dicBefore if resJob == null else Campaign.dicSeen)
+	return RaidKnown.new(objPlan, fltIntel, goal(), dicBefore if resJob == null else Campaign.dicSeen)
+
+
+## What you are sent for, in a word, and as something to do. A boss goes before strGoal and strTake.
+func goal() -> String:
+	return strGoal if resBoss == null else resBoss.strName.trim_prefix("the ")
+
+
+func take() -> String:
+	return strTake if resBoss == null else "take %s" % resBoss.strGear
 
 
 func goal_name() -> String:
-	return strGoal.left(1).to_upper() + strGoal.substr(1)
+	return goal().left(1).to_upper() + goal().substr(1)
 
 
 ## The raid keeps its building until another_raid().
@@ -133,6 +147,8 @@ func level() -> int:
 
 
 func is_quiet() -> bool:
+	if bolNearBoss:
+		return false
 	return bolQuiet if enmAsked == Way.AS_SET else enmAsked == Way.QUIET
 
 

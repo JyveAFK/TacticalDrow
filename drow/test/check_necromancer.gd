@@ -220,6 +220,11 @@ func _check_taps() -> void:
 	await _seconds(0.8) # The hand is back on the gun.
 	nodSpells.cast(Spells.Kind.MAGIC_TAP)
 	_expect(nodSpells.intCasts < 0 and nodSpells.strNote.contains("No magic left"), "Once from each: %s" % nodSpells.strNote)
+	nodGuard.nodBody.bolLiving = false
+	await _seconds(0.8)
+	nodSpells.cast(Spells.Kind.LIFE_TAP)
+	_expect(nodSpells.intCasts < 0 and nodSpells.strNote == "Nobody near enough to tap", "Nor is there anything in a machine")
+	nodGuard.nodBody.bolLiving = true
 	# Two share it.
 	var nodTwo: Pet = await _pet_at(arrAt[0])
 	nodTwo.set_physics_process(false)

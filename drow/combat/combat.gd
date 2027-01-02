@@ -216,7 +216,7 @@ func _fall(objPiece: Piece, fltDelta: float) -> void:
 	if vc3At.y < objPiece.fltFloor + 0.14: # Flat on the floor, hollow side down.
 		objPiece.bolLies = true
 		vc3At.y = objPiece.fltFloor + 0.1
-		var vc3Out: Vector3 = Vector3(0.0, 0.0, signf(vc3Local.z))
+		var vc3Out: Vector3 = Vector3(0.0, 0.0, 1.0 if vc3Local.z >= 0.0 else -1.0)
 		basNow = Basis(Quaternion((basNow * vc3Out).normalized(), Vector3.UP)) * basNow
 	nodMesh.global_transform = Transform3D(basNow, vc3At - basNow * vc3Local)
 

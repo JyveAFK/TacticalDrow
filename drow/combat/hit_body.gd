@@ -40,6 +40,8 @@ var objBoosts: Boosts = Boosts.new()
 var fltFlash: float = 0.0
 ## The magic in them that a necromancer can still tap, 0 to 1 (Necromancy).
 var fltMagic: float = 0.0
+## There is life in them to tap. Not in a machine.
+var bolLiving: bool = true
 ## Shots at them go this much wider, degrees (in the gunship).
 var fltHarder: float = 0.0
 ## They keep at least this much (in the gunship).
@@ -47,6 +49,8 @@ var fltLeast: float = 0.0
 var fltSinceHurt: float = 100.0
 ## How far somebody is with getting them up, 0 to 1.
 var fltHelped: float = 0.0
+## So many times as big as anybody else (a boss); set_high() counts it in.
+var fltBig: float = 1.0
 ## How tall it is now, metres.
 var fltHigh: float = FLT_TALL
 ## Body armour: what it takes before it cracks, all of it and what is left (0: none), and the share of a hit that gets through meanwhile.
@@ -82,10 +86,11 @@ func setup(enmNewSide: Party, fltNewMost: float, fltNewRestores: float) -> void:
 
 ## Standing or crouched, or in between.
 func set_high(fltNew: float) -> void:
+	fltNew *= fltBig
 	if nodHead == null or (is_equal_approx(fltNew, fltHigh) and nodHead.position.y > 0.0):
 		return
 	fltHigh = fltNew
-	shpTrunk.size = Vector3(0.5, fltHigh - 0.3, 0.34)
+	shpTrunk.size = Vector3(0.5 * fltBig, fltHigh - 0.3, 0.34 * fltBig)
 	nodTrunk.position.y = (fltHigh - 0.3) * 0.5
 	nodHead.position.y = fltHigh - 0.14
 

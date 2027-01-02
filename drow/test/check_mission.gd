@@ -10,6 +10,7 @@ extends Node
 ## suppress tries the two Suppressors alone (check_suppressors.gd).
 ## necro tries the necromancer and their pets alone (check_necromancer.gd).
 ## dark tries the dark, night sight, the goggles and the senses (check_dark.gd).
+## boss tries the fight with the Chairman step by step, and fight plays one from its start to its end (check_boss.gd).
 ## guards tries how gung-ho each kind of guard is (check_guards.gd).
 ## music tries the sound of the music alone, in real time, so without --fixed-fps (check_music.gd).
 ## wide plays the wide building instead (WidePlan): storming it and then the quiet way in, with its lift, long stairs, sliding doors and cameras (check_wide.gd).
@@ -67,7 +68,7 @@ class Ears:
 		var strHeard: String = "%s (%s:%d)" % [strWhy if strWhy != "" else strCode, strFile, intLine]
 		mtxHeard.lock()
 		dicHeard[strHeard] = int(dicHeard.get(strHeard, 0)) + 1
-		bolBroken = bolBroken or strFile.ends_with("check_mission.gd") or strFile.ends_with("check_quiet.gd") or strFile.ends_with("check_wide.gd") or strFile.ends_with("check_raid.gd") or strFile.ends_with("check_lift.gd") or strFile.ends_with("check_weapons.gd") or strFile.ends_with("check_fans.gd") or strFile.ends_with("check_pace.gd") or strFile.ends_with("check_music.gd") or strFile.ends_with("check_streets.gd") or strFile.ends_with("check_guards.gd") or strFile.ends_with("check_classes.gd") or strFile.ends_with("check_spells.gd") or strFile.ends_with("check_suppressors.gd") or strFile.ends_with("check_necromancer.gd") or strFile.ends_with("check_finds.gd") or strFile.ends_with("check_dark.gd") or strFile.ends_with("check_campaign.gd") or strFile.ends_with("check_growth.gd")
+		bolBroken = bolBroken or strFile.ends_with("check_mission.gd") or strFile.ends_with("check_quiet.gd") or strFile.ends_with("check_wide.gd") or strFile.ends_with("check_raid.gd") or strFile.ends_with("check_lift.gd") or strFile.ends_with("check_weapons.gd") or strFile.ends_with("check_fans.gd") or strFile.ends_with("check_pace.gd") or strFile.ends_with("check_music.gd") or strFile.ends_with("check_streets.gd") or strFile.ends_with("check_guards.gd") or strFile.ends_with("check_classes.gd") or strFile.ends_with("check_spells.gd") or strFile.ends_with("check_suppressors.gd") or strFile.ends_with("check_necromancer.gd") or strFile.ends_with("check_finds.gd") or strFile.ends_with("check_dark.gd") or strFile.ends_with("check_campaign.gd") or strFile.ends_with("check_growth.gd") or strFile.ends_with("check_boss.gd")
 		mtxHeard.unlock()
 
 
@@ -92,6 +93,8 @@ var nodMusicCheck: CheckMusic
 var objStreets: CheckStreets
 var bolWide: bool = false
 var bolRaid: bool = false
+var bolBoss: bool = false
+var bolFight: bool = false
 ## The campaign, and every job of it played.
 var bolCampaign: bool = false
 var bolAll: bool = false
@@ -139,6 +142,8 @@ func _ready() -> void:
 	DirAccess.remove_absolute(MagicSettings.strPath)
 	Journal.strPath = "user://drow_journal_check.cfg"
 	DirAccess.remove_absolute(Journal.strPath)
+	BossSpoils.strPath = "user://drow_spoils_check.cfg"
+	DirAccess.remove_absolute(BossSpoils.strPath)
 	Campaign.strPath = "user://drow_campaign_check.cfg"
 	DirAccess.remove_absolute(Campaign.strPath)
 	Growth.strPath = "user://drow_growth_check.cfg"
@@ -179,6 +184,13 @@ func _ready() -> void:
 			bolMusicOnly = true
 		elif strArg == "wide":
 			bolWide = true
+		elif strArg == "boss":
+			bolBoss = true
+			bolRaid = true
+		elif strArg == "fight":
+			bolFight = true
+			bolBoss = true
+			bolRaid = true
 		elif strArg == "raid":
 			bolRaid = true
 		elif strArg == "campaign":
@@ -278,6 +290,8 @@ func _finish() -> void:
 func _run() -> void:
 	# The same rooms each time for a seed.
 	TowerMissionSettings.enmBuilding = TowerMissionSettings.Building.RAID if bolRaid else (TowerMissionSettings.Building.WIDE if bolWide else TowerMissionSettings.Building.TOWER)
+	if bolBoss:
+		TowerMissionSettings.enmBuilding = TowerMissionSettings.Building.BOSS
 	if bolCampaign:
 		Campaign.start_over(intSeed)
 		Campaign.bolOn = true
@@ -301,6 +315,15 @@ func _run() -> void:
 	for strStill: String in ARR_STILL:
 		nodWorld.get_node(strStill).process_mode = Node.PROCESS_MODE_DISABLED
 	_say("The city stands")
+	if bolBoss:
+		if _expect(await _wait_for(TowerMission.Stage.DOWN, 10.0), "You are in"):
+			var objBoss: CheckBoss = CheckBoss.new(self, nodWorld)
+			if bolFight:
+				await objBoss.play()
+			else:
+				await objBoss.run()
+		_finish()
+		return
 	if not _expect(await _wait_for(TowerMission.Stage.ARRIVING, 10.0), "You sit in the gunship"):
 		_finish()
 		return
@@ -601,12 +624,14 @@ func _check_orders() -> void:
 		if enmWant == Squad.Order.MOVE:
 			continue # _check_move()
 		await _dial(intI)
-		await _seconds(0.1)
+		var bolSigned: bool = false # At any time: a shot, or a spell, breaks it off at once.
+		for intTick: int in range(6):
+			bolSigned = bolSigned or nodSquad.arrMates.any(func(nodMate: TeamMate) -> bool: return nodMate.nodPerson != null and nodMate.nodPerson.enmSign == Squad.DIC_SIGNS[enmWant])
+			await get_tree().physics_frame
 		var strOrder: String = objList.arrChoices[intI].strName
 		if not _expect(nodSquad.enmOrder == enmWant, "%s: %s" % ["A tap" if intI == 0 else "Scrolled up by %d" % (intI - 1), strOrder]):
 			continue
-		_expect(nodSquad.arrMates.any(func(nodMate: TeamMate) -> bool: return nodMate.nodPerson != null and nodMate.nodPerson.enmSign == Squad.DIC_SIGNS[enmWant]),
-			"One of them gives the hand signal for it")
+		_expect(bolSigned, "One of them gives the hand signal for it")
 		_expect(nodWorld.nodPlayer.nodRifle.nodArms.enmSign == Squad.DIC_SIGNS[enmWant], "So does your own hand")
 		if enmWant == Squad.Order.FALL_BACK:
 			_find_room_behind()

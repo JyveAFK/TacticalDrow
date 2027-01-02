@@ -36,6 +36,9 @@ func _initialize() -> void:
 		var objRaid: DungeonPlan = DungeonPlan.raid(intSeed, 2, 6, true)
 		for intLevel: int in range(objRaid.arrLevels.size()):
 			_compare_all(_boxes(objRaid, maxi(intLevel - 1, 0), intLevel + 1), dicFound, intLevel)
+	var resHall: TowerMissionSettings = load(TowerMissionSettings.STR_BOSS) as TowerMissionSettings
+	for intSeed: int in range(1, INT_WIDE_SEEDS + 1): # The boss's hall, and the floor over it.
+		_compare_all(_boxes(DungeonPlan.raid(intSeed, resHall.intTopFloors, resHall.intFloors, false, resHall.resBoss), resHall.intFloors - 1), dicFound, resHall.intFloors)
 	for strFound: String in dicFound:
 		print("%s   (x%d)" % [strFound, dicFound[strFound]])
 	print("ALL GOOD" if dicFound.is_empty() else "%d KINDS OF OVERLAP" % dicFound.size())

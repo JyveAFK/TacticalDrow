@@ -233,7 +233,7 @@ func quest() -> String:
 	if objDoor != null and (arrTried.has(objDoor) or objKnown.knows_door(intLevel, objDoor)):
 		return "find the key card"
 	if objKnown.knows_way_on(intLevel):
-		return nodMission.resSettings.strTake if intLevel == objPlan.last() else nodMission._way_name()
+		return nodMission.resSettings.take() if intLevel == objPlan.last() else nodMission._way_name()
 	return "find the %s" % objKnown.strGoal if intLevel == objPlan.last() else "find the way down"
 
 

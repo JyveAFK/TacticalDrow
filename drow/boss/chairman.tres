@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="FighterSettings" format=3]
+
+[ext_resource type="Script" path="res://drow/bots/fighter_settings.gd" id="1_set"]
+[ext_resource type="Resource" path="res://drow/boss/boss_gun.tres" id="2_gun"]
+
+[resource]
+script = ExtResource("1_set")
+resRifle = ExtResource("2_gun")
+fltGungHo = 1.0
+fltHealth = 6000.0
+fltMagic = 0.0
+bolLiving = false
+fltWalk = 1.5
+fltResistsSnare = 1.0
+fltResistsSlow = 1.0
+fltResistsJammer = 1.0
+fltResistsStun = 1.0
+fltSees = 80.0
+fltSeesAsideAlert = 100.0
+fltTurns = 130.0
+fltHearsRun = 6.0
+fltHearsWalk = 3.0
+fltFooledFor = 1.5
+fltWatches = 3.0

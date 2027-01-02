@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="TowerMissionSettings" format=3]
+
+[ext_resource type="Script" path="res://drow/mission/tower_mission_settings.gd" id="1_set"]
+[ext_resource type="Resource" path="res://drow/boss/boss_settings.tres" id="2_boss"]
+
+[resource]
+script = ExtResource("1_set")
+bolWide = true
+bolRaid = true
+intTopFloors = 1
+resBoss = ExtResource("2_boss")
+bolNearBoss = true
+intFloors = 3
+arrGuards = Array[int]([6, 4, 5, 8])
+intChase = 5
+intTopGuards = 6

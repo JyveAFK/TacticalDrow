@@ -167,7 +167,7 @@ func _body_looked_at(nodOwner: HitBody) -> CorpGuard:
 
 
 func _can_tap(nodWho: HitBody, nodBy: HitBody, bolMagic: bool) -> bool:
-	return not nodWho.bolDown and not nodWho.bolAbsent and (not bolMagic or nodWho.fltMagic > 0.0) and nodWho.chest().distance_to(nodBy.eye()) < resMagic.fltTapFar \
+	return not nodWho.bolDown and not nodWho.bolAbsent and (nodWho.fltMagic > 0.0 if bolMagic else nodWho.bolLiving) and nodWho.chest().distance_to(nodBy.eye()) < resMagic.fltTapFar \
 			and nodSquad.nodFight.can_see(nodBy.eye(), nodWho)
 
 
@@ -196,7 +196,9 @@ func aim(intMate: int, enmKind: Spells.Kind) -> String:
 		Spells.Kind.LIFE_TAP, Spells.Kind.MAGIC_TAP:
 			arrTapped[intMate] = _tap_looked_at(nodOwner, enmKind == Spells.Kind.MAGIC_TAP)
 			if arrTapped[intMate] == null:
-				return "No magic left in anybody there" if enmKind == Spells.Kind.MAGIC_TAP and _tap_looked_at(nodOwner, false) != null else "Nobody near enough to tap"
+				if _tap_looked_at(nodOwner, enmKind != Spells.Kind.MAGIC_TAP) == null:
+					return "Nobody near enough to tap"
+				return "No magic left in anybody there" if enmKind == Spells.Kind.MAGIC_TAP else "No life in there to tap"
 		Spells.Kind.ABSORB:
 			return "" if not nodPack.is_empty() else "You have no pets"
 	return ""

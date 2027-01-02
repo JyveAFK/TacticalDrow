@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="BossSettings" format=3]
+
+[ext_resource type="Script" path="res://drow/boss/boss_settings.gd" id="1_set"]
+[ext_resource type="Resource" path="res://drow/boss/chairman.tres" id="2_body"]
+[ext_resource type="Resource" path="res://drow/lore/clans/varrik_sohl.tres" id="3_clan"]
+
+[resource]
+script = ExtResource("1_set")
+resClan = ExtResource("3_clan")
+resFighter = ExtResource("2_body")
