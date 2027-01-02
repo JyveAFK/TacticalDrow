@@ -41,6 +41,72 @@ strTitle = "From the Varrik side"
 strText = "Write it in full, for once: Varrik el Laelen. The middle word is the one that cost us. It means that we wanted both."
 arrWords = Array[int]([0, 1])
 
+[sub_resource type="Resource" id="heard_orders"]
+script = ExtResource("2_text")
+strKey = "heard_orders"
+strTitle = "Overheard: two bosses"
+strText = "One boss says double the guard. The other says halve it.
+So what do we do?
+Same as always. They cancel out."
+
+[sub_resource type="Resource" id="heard_coffee"]
+script = ExtResource("2_text")
+strKey = "heard_coffee"
+strTitle = "Overheard: coffee for the board"
+strText = "I took coffee up to the board. Two chairs at the head of the table.
+Who sits in them?
+Each of them told me to take the other one's back down."
+
+[sub_resource type="Resource" id="heard_clinic"]
+script = ExtResource("2_text")
+strKey = "heard_clinic"
+strTitle = "Overheard: the clinic"
+strText = "Went to the clinic with my back. They put a hand on it, that's all.
+And?
+Twenty years of it, gone. The form says I rested."
+
+[sub_resource type="Resource" id="heard_feast"]
+script = ExtResource("2_text")
+strKey = "heard_feast"
+strTitle = "Overheard: feast days"
+strText = "Why do we get feast days off?
+The bosses have dinner together.
+And they need the building empty for that?
+Last year they needed a new building."
+
+[sub_resource type="Resource" id="heard_lifts"]
+script = ExtResource("2_text")
+strKey = "heard_lifts"
+strTitle = "Overheard: left lift, right lift"
+strText = "The drones salute whoever takes the left lift.
+And the right one?
+There the nurses ask how you've been sleeping."
+
+[sub_resource type="Resource" id="fear_halves"]
+script = ExtResource("2_text")
+strKey = "fear_halves"
+strTitle = "Overheard: the other half"
+strText = "Is it the other half doing this?
+The Varriks?
+I thought you were a Varrik.
+I thought you were."
+
+[sub_resource type="Resource" id="fear_drones"]
+script = ExtResource("2_text")
+strKey = "fear_drones"
+strTitle = "Overheard: where the drones went"
+strText = "The drones came for the wounded. They didn't go to the clinic.
+Where did they go?
+To the lawyers."
+
+[sub_resource type="Resource" id="fear_agree"]
+script = ExtResource("2_text")
+strKey = "fear_agree"
+strTitle = "Overheard: the same order"
+strText = "Both bosses have just given the same order.
+The same one? That has never happened.
+Hold the floor. Both of them. I want to go home."
+
 [resource]
 script = ExtResource("1_clan")
 strKey = "varrik_sohl"
@@ -50,3 +116,5 @@ bolShrine = false
 arrTrueName = Array[String](["Varrik", "el", "Laelen"])
 arrFound = Array[ExtResource("2_text")]([SubResource("the_wedding"), SubResource("drone_ward"), SubResource("the_divorce")])
 arrFiles = Array[ExtResource("2_text")]([SubResource("mercy_word"), SubResource("board_two_chairs"), SubResource("machine_word")])
+arrGossip = Array[ExtResource("2_text")]([SubResource("heard_orders"), SubResource("heard_coffee"), SubResource("heard_clinic"), SubResource("heard_feast"), SubResource("heard_lifts")])
+arrFears = Array[ExtResource("2_text")]([SubResource("fear_halves"), SubResource("fear_drones"), SubResource("fear_agree")])

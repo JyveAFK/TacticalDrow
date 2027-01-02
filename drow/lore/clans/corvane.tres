@@ -41,6 +41,72 @@ strTitle = "Letterhead, first draft"
 strText = "The founders wanted a made-up word for the company. Then somebody pointed out that nobody would ever believe a clan had put its own name on the door. So it is on the door: Corvane."
 arrWords = Array[int]([0])
 
+[sub_resource type="Resource" id="heard_lunch"]
+script = ExtResource("2_text")
+strKey = "heard_lunch"
+strTitle = "Overheard: lunch"
+strText = "The canteen had my order ready before I came in.
+That's nice.
+I had only just changed my mind."
+
+[sub_resource type="Resource" id="heard_eyes"]
+script = ExtResource("2_text")
+strKey = "heard_eyes"
+strTitle = "Overheard: the Director of Outlook"
+strText = "The Director of Outlook looked at me today.
+With which eye?
+All of them."
+
+[sub_resource type="Resource" id="heard_sidearm"]
+script = ExtResource("2_text")
+strKey = "heard_sidearm"
+strTitle = "Overheard: the new sidearm"
+strText = "They gave Doyle the new sidearm to try.
+And?
+Doyle missed. It sighed."
+
+[sub_resource type="Resource" id="heard_charm"]
+script = ExtResource("2_text")
+strKey = "heard_charm"
+strTitle = "Overheard: a lucky charm"
+strText = "I wore my gran's lucky charm. They had me empty my pockets.
+They're engineers. They don't believe in luck.
+Then why did four of them step back?"
+
+[sub_resource type="Resource" id="heard_search"]
+script = ExtResource("2_text")
+strKey = "heard_search"
+strTitle = "Overheard: a search"
+strText = "Who's been on the board longest?
+I looked it up. The search asked why I wanted to know.
+And?
+I said I didn't."
+
+[sub_resource type="Resource" id="fear_expected"]
+script = ExtResource("2_text")
+strKey = "fear_expected"
+strTitle = "Overheard: as expected"
+strText = "Nine million cameras. Somebody must be seeing this.
+They are. I asked.
+Then why don't they send anyone?
+They said it was going as expected."
+
+[sub_resource type="Resource" id="fear_rota"]
+script = ExtResource("2_text")
+strKey = "fear_rota"
+strTitle = "Overheard: the rota"
+strText = "The rota has nothing for me after four o'clock.
+Tomorrow, you mean.
+No. Nothing."
+
+[sub_resource type="Resource" id="fear_number"]
+script = ExtResource("2_text")
+strKey = "fear_number"
+strTitle = "Overheard: a call upstairs"
+strText = "I rang the Director. I got as far as hello.
+What did they say?
+How many of us would be left."
+
 [resource]
 script = ExtResource("1_clan")
 strKey = "corvane"
@@ -50,3 +116,5 @@ bolShrine = false
 arrTrueName = Array[String](["Corvane", "li", "Nhalzeryn"])
 arrFound = Array[ExtResource("2_text")]([SubResource("nine_million"), SubResource("smart_gun"), SubResource("old_archive")])
 arrFiles = Array[ExtResource("2_text")]([SubResource("grave_word"), SubResource("board_outlook"), SubResource("raven_word")])
+arrGossip = Array[ExtResource("2_text")]([SubResource("heard_lunch"), SubResource("heard_eyes"), SubResource("heard_sidearm"), SubResource("heard_charm"), SubResource("heard_search")])
+arrFears = Array[ExtResource("2_text")]([SubResource("fear_expected"), SubResource("fear_rota"), SubResource("fear_number")])
