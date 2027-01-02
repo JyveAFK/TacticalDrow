@@ -53,7 +53,8 @@ strDone = "The vault is empty."
 intFloor = 6
 enmRooms = 10
 dicSettings = Dictionary[StringName, Variant]({
-&"fltVeterans": 0.35
+&"fltVeterans": 0.35,
+&"fltArmoured": 0.35
 })
 
 [resource]
