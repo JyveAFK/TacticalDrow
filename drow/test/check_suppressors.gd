@@ -203,7 +203,7 @@ func _check_shots() -> void:
 	var nodYou: HitBody = nodWorld.nodPlayer.nodBody
 	var arrShots: Array[int] = [0, 0]
 	var arrFirst: Array[float] = [0.0, 0.0]
-	for intI: int in range(4):
+	for intI: int in range(8): # Four of each: how long one takes is chance, and two were too few.
 		var intWhich: int = intI % 2
 		var arrAt: Array[Vector3] = _pair(9.0)
 		var nodGuard: CorpGuard = _foe(arrAt[0], arrAt[1])
@@ -218,7 +218,7 @@ func _check_shots() -> void:
 		await _seconds(7.0)
 		nodWorld.nodCombat.flew.disconnect(cbShot)
 		_clear_floor()
-	_expect(arrFirst[1] > arrFirst[0] * 1.4, "Slowed, a guard's first shot comes after %.1f s instead of %.1f" % [arrFirst[1] * 0.5, arrFirst[0] * 0.5])
+	_expect(arrFirst[1] > arrFirst[0] * 1.4, "Slowed, a guard's first shot comes after %.1f s instead of %.1f" % [arrFirst[1] * 0.25, arrFirst[0] * 0.25])
 	_expect(float(arrShots[1]) < float(arrShots[0]) * 0.75 and arrShots[1] > 0, "And it shoots less: %d rounds instead of %d" % [arrShots[1], arrShots[0]])
 
 

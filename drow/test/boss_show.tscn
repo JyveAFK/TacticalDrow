@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://drow/test/boss_show.gd" id="1_show"]
+
+[node name="BossShow" type="Node"]
+script = ExtResource("1_show")

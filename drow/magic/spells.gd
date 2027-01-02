@@ -188,7 +188,22 @@ static func _choices() -> Array[DialList.Choice]:
 
 ## What is on the key in your own body, as the game comes.
 static func spells_list() -> DialList:
-	return DialList.shared("spells", "Your spells", "drow_ability", _choices())
+	var objOut: DialList = DialList.shared("spells", "Your spells", "drow_ability", _choices())
+	var arrNow: Array[DialList.Choice] = _choices() + learned()
+	if arrNow.size() != objOut.arrUsual.size() or not arrNow.all(func(objNow: DialList.Choice) -> bool: return objOut.arrUsual.any(func(objWas: DialList.Choice) -> bool: return objWas.strKey == objNow.strKey)):
+		var pckOrder: PackedStringArray = objOut.keys()
+		objOut.arrUsual = arrNow
+		objOut.arrange(pckOrder)
+	return objOut
+
+
+## What the campaign has taught you besides (Growth).
+static func learned() -> Array[DialList.Choice]:
+	var arrOut: Array[DialList.Choice] = []
+	if Growth.is_on():
+		Growth.waiting() # So that its file is read.
+		arrOut.assign(_holding_up().filter(func(objChoice: DialList.Choice) -> bool: return Growth.arrSpells.has(objChoice.strKey)))
+	return arrOut
 
 
 ## And in a mate with more than their skill: that first, and then what their class has (TeamClass.arrTricks).
@@ -260,9 +275,24 @@ func mana() -> float:
 	return arrMana[_slot()]
 
 
-## What a full one holds.
-func pool() -> float:
-	return MagicSettings.FLT_POOL + fltTrinket
+## What whoever has this pool has gained between missions.
+func _boosts(intSlot: int) -> Boosts:
+	if nodSquad == null or nodSquad.arrMates.is_empty():
+		return nodRifle.nodBody.objBoosts if nodRifle.nodBody != null and intSlot == 0 else Boosts.new()
+	return (nodSquad.nodDream.home_body() if intSlot == 0 else nodSquad.nodDream.body_of(intSlot - 1)).objBoosts
+
+
+## What a full one holds; yours, or whoever's you are in, without a number.
+func pool(intSlot: int = -1) -> float:
+	return MagicSettings.FLT_POOL * _boosts(intSlot if intSlot >= 0 else _slot()).more(&"mana") + fltTrinket
+
+
+## Before a mission: full, with all that everybody has gained.
+func take_boosts() -> void:
+	spells_list()
+	for intSlot: int in range(arrMana.size()):
+		arrMana[intSlot] = pool(intSlot)
+		arrCans[intSlot] = resMagic.intCans + roundi(_boosts(intSlot).of(&"cans"))
 
 
 ## Everybody's pool is so much bigger, and has that much more in it now.
@@ -313,7 +343,7 @@ func _note(strNew: String) -> void:
 func refill() -> void:
 	arrMana.resize(1 + Squad.INT_MATES)
 	fltTrinket = 0.0
-	arrMana.fill(pool())
+	arrMana.fill(MagicSettings.FLT_POOL)
 	arrRests.resize(Squad.INT_MATES)
 	arrRests.fill(0.0)
 	arrBoltWait.resize(Squad.INT_MATES)
@@ -415,7 +445,7 @@ func _play(strSound: String) -> void:
 
 func _physics_process(fltDelta: float) -> void:
 	for intSlot: int in range(arrMana.size()):
-		arrMana[intSlot] = minf(arrMana[intSlot] + fltDelta * pool() / maxf(resMagic.fltRefill, 0.1) * (resMagic.fltRush if bolRush else 1.0), pool())
+		arrMana[intSlot] = minf(arrMana[intSlot] + fltDelta * pool(intSlot) * _boosts(intSlot).more(&"refill") / maxf(resMagic.fltRefill, 0.1) * (resMagic.fltRush if bolRush else 1.0), pool(intSlot))
 	fltLife = maxf(fltLife - fltDelta, 0.0)
 	if nodSquad != null and resMagic.bolOn:
 		_mind_team(fltDelta)
@@ -437,30 +467,31 @@ func _physics_process(fltDelta: float) -> void:
 
 func _let_go(enmKind: Kind) -> void:
 	arrMana[_slot()] -= resMagic.cost(enmKind)
+	var objBoosts: Boosts = _boosts(_slot())
 	match enmKind:
 		Kind.BOLT:
 			var vc3To: Vector3 = _looked_at()
 			_throw_fire(_hand_to(vc3To), vc3To, nodRifle.nodBody)
 			nodRifle.vc2Kick += Vector2(randf_range(-0.3, 0.3), 1.0) * 0.012
 		Kind.PULSE:
-			_heal_round(nodRifle.nodWalker.global_position)
+			_heal_round(nodRifle.nodWalker.global_position, objBoosts)
 		Kind.BLINK:
 			_blink(vc3BlinksTo)
 		Kind.LIFE:
-			fltLife = resMagic.fltLifeLasts
+			fltLife = resMagic.fltLifeLasts * objBoosts.more(&"spell_lasts")
 			intLifeSlot = _slot()
 			nodRing.send(nodRifle.nodWalker.global_position, resMagic.fltLifeReach, ARR_COLOURS[Kind.LIFE])
 			_play("sense_life")
 		Kind.SNARE, Kind.FOAM:
-			_throw_lob(enmKind, func(vc3At: Vector3) -> bool: return _lay(vc3At, enmKind == Kind.FOAM))
+			_throw_lob(enmKind, func(vc3At: Vector3) -> bool: return _lay(vc3At, enmKind == Kind.FOAM, objBoosts))
 		Kind.DISEASE:
 			var nodGrenades: Grenades = nodSquad.nodFight.nodGrenades
 			var nodCloud: GasCloud = nodGrenades.brew(vc3PutsTo)
 			_throw_lob(enmKind, func(vc3At: Vector3) -> bool: return _let_disease_out(nodGrenades, nodCloud, vc3At))
 		Kind.SLOW:
-			_slow_round(vc3PutsTo)
+			_slow_round(vc3PutsTo, objBoosts)
 		Kind.JAMMER:
-			arrJams[_slot()] = resMagic.fltJamLasts
+			arrJams[_slot()] = resMagic.fltJamLasts * objBoosts.more(&"spell_lasts")
 			arrJamWait[_slot()] = resMagic.fltJamCools
 	if enmKind == Kind.FOAM:
 		arrCans[_slot()] -= 1
@@ -506,13 +537,13 @@ func _on_burst(objBest: ShotHit, nodBy: HitBody) -> void:
 		nodRifle.landed.emit(objBest)
 
 
-func _heal_round(vc3At: Vector3) -> void:
+func _heal_round(vc3At: Vector3, objBoosts: Boosts) -> void:
 	nodRing.send(vc3At, resMagic.fltPulseReach, ARR_COLOURS[Kind.PULSE])
 	nodPulseSound.global_position = vc3At + Vector3.UP
 	nodPulseSound.play()
 	if nodSquad != null:
 		for nodBody: HitBody in _near(vc3At):
-			nodBody.heal(resMagic.fltPulseHeals)
+			nodBody.heal(resMagic.fltPulseHeals * objBoosts.more(&"spells"))
 
 
 ## Those of you on their feet whom a pulse from there reaches.
@@ -563,12 +594,12 @@ func _sound_at(nodSoundHere: AudioStreamPlayer3D, strSound: String, vc3At: Vecto
 	nodSoundHere.play()
 
 
-func _lay(vc3At: Vector3, bolFoam: bool) -> bool:
+func _lay(vc3At: Vector3, bolFoam: bool, objBoosts: Boosts) -> bool:
 	var nodField: SnareField = arrFields[0]
 	for nodOther: SnareField in arrFields: # One that is free, or else the oldest.
 		if (nodOther.is_idle() and not nodField.is_idle()) or (nodOther.is_idle() == nodField.is_idle() and nodOther.fltAge > nodField.fltAge):
 			nodField = nodOther
-	nodField.lay(vc3At, resMagic.fltSnareReach, resMagic.fltSnareLasts, resMagic.fltSnareBy * 0.01, HitBody.Party.TEAM, bolFoam)
+	nodField.lay(vc3At, resMagic.fltSnareReach, resMagic.fltSnareLasts * objBoosts.more(&"spell_lasts"), _holds(resMagic.fltSnareBy, objBoosts), HitBody.Party.TEAM, bolFoam)
 	_sound_at(nodPutSound, "foam" if bolFoam else "snare", vc3At)
 	nodSquad.nodFight.noise(nodRifle.nodBody, vc3At, resMagic.fltSnareHeard)
 	return true
@@ -581,13 +612,18 @@ func _let_disease_out(nodGrenades: Grenades, nodCloud: GasCloud, vc3At: Vector3)
 	return true
 
 
+## The share of their speed it takes, never all of it. fltBy: per cent.
+static func _holds(fltBy: float, objBoosts: Boosts) -> float:
+	return minf(fltBy * 0.01 * objBoosts.more(&"spells"), maxf(0.95, fltBy * 0.01))
+
+
 ## At once, and it stays on them wherever they go.
-func _slow_round(vc3At: Vector3) -> void:
+func _slow_round(vc3At: Vector3, objBoosts: Boosts) -> void:
 	nodRing.send(vc3At, resMagic.fltSlowReach, ARR_COLOURS[Kind.SLOW])
 	_sound_at(nodPutSound, "slow", vc3At)
 	for nodBody: HitBody in nodSquad.nodFight.foes_of(HitBody.Party.TEAM):
 		if _is_round(nodBody, vc3At, resMagic.fltSlowReach) and nodSquad.nodFight.is_clear(vc3At + Vector3.UP * 1.3, nodBody.chest()):
-			nodBody.objHinders.put(Hindrance.Kind.SLOW, resMagic.fltSlowBy * 0.01, resMagic.fltSlowLasts)
+			nodBody.objHinders.put(Hindrance.Kind.SLOW, _holds(resMagic.fltSlowBy, objBoosts), resMagic.fltSlowLasts * objBoosts.more(&"spell_lasts"))
 
 
 ## On the same floor, and that near.
@@ -606,12 +642,12 @@ func _mind_jammers(fltDelta: float) -> void:
 		arrJams[intSlot] = maxf(fltWas - fltDelta, 0.0) if not nodBy.bolDown else 0.0
 		if arrJams[intSlot] <= 0.0:
 			continue
-		if ceili(fltWas / FLT_JAM_RING) != ceili(arrJams[intSlot] / FLT_JAM_RING) or fltWas >= resMagic.fltJamLasts:
+		if ceili(fltWas / FLT_JAM_RING) != ceili(arrJams[intSlot] / FLT_JAM_RING) or fltWas >= resMagic.fltJamLasts * _boosts(intSlot).more(&"spell_lasts"):
 			arrJamRings[intSlot - 1].send(nodBy.global_position, resMagic.fltJamReach, ARR_COLOURS[Kind.JAMMER] * 0.6)
 			_sound_at(nodJamSound, "jammer", nodBy.global_position)
 		for nodBody: HitBody in nodSquad.nodFight.foes_of(HitBody.Party.TEAM):
 			if _is_round(nodBody, nodBy.global_position, resMagic.fltJamReach):
-				nodBody.objHinders.jam(resMagic.fltSlowBy * 0.01, 0.5)
+				nodBody.objHinders.jam(_holds(resMagic.fltSlowBy, _boosts(intSlot)), 0.5)
 
 
 # ---------------------------------------------------------------- blinking
@@ -746,7 +782,7 @@ func _let_go_by(intI: int, enmKind: Kind) -> void:
 		return
 	arrMana[intI + 1] -= resMagic.cost(enmKind)
 	if enmKind == Kind.PULSE:
-		_heal_round(nodMate.global_position)
+		_heal_round(nodMate.global_position, nodMate.nodBody.objBoosts)
 		return
 	var vc3Eye: Vector3 = nodMate.nodBody.eye()
 	var vc3To: Vector3 = nodMate.nodFoe.chest() + Vector3(randf_range(-0.25, 0.25), randf_range(-0.25, 0.25), randf_range(-0.25, 0.25))

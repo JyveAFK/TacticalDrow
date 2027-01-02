@@ -152,9 +152,10 @@ func _burst(nodStruck: Node3D) -> void:
 	nodSparks.restart()
 	nodHits.pitch_scale = randf_range(0.94, 1.06)
 	nodHits.play()
+	var fltDamage: float = resMagic.fltBoltDamage * (nodBy.objBoosts.more(&"spells") if is_instance_valid(nodBy) else 1.0)
 	var objBest: ShotHit = null
 	if nodStruck != null and nodStruck.has_method("take_hit"):
-		objBest = _hurt(nodStruck, resMagic.fltBoltDamage)
+		objBest = _hurt(nodStruck, fltDamage)
 	var arrDone: Array[Node3D] = [nodStruck]
 	for dicNear: Dictionary in _near(global_position, resMagic.fltBurst):
 		var nodWho: Node3D = dicNear["collider"] as Node3D
@@ -165,7 +166,7 @@ func _burst(nodStruck: Node3D) -> void:
 		if not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(global_position, vc3To, 1)).is_empty():
 			continue
 		var fltShare: float = resMagic.fltBurstShare * clampf(1.4 - global_position.distance_to(vc3To) / resMagic.fltBurst, 0.2, 1.0)
-		var objHit: ShotHit = _hurt(nodWho, resMagic.fltBoltDamage * fltShare)
+		var objHit: ShotHit = _hurt(nodWho, fltDamage * fltShare)
 		if objBest == null or objHit.enmResult > objBest.enmResult:
 			objBest = objHit
 	if nodFight != null and nodBy != null:
@@ -179,6 +180,7 @@ func _hurt(nodWho: Node3D, fltDamage: float) -> ShotHit:
 	objHit.vc3Way = vc3Way
 	objHit.vc3Normal = -vc3Way
 	objHit.fltDamage = fltDamage
+	objHit.bolBlast = true
 	objHit.objStruck = nodWho
 	objHit.nodBy = nodBy
 	nodWho.call("take_hit", objHit)

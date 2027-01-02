@@ -1,0 +1,69 @@
+[gd_resource type="Resource" script_class="SkillTree" format=3]
+
+[ext_resource type="Script" path="res://drow/growth/skill_tree.gd" id="1_tree"]
+[ext_resource type="Script" path="res://drow/growth/skill_branch.gd" id="2_branch"]
+[ext_resource type="Script" path="res://drow/growth/skill.gd" id="3_skill"]
+
+[sub_resource type="Resource" id="soft_steps"]
+script = ExtResource("3_skill")
+strKey = "soft_steps"
+strName = "Soft steps"
+dicGives = Dictionary[StringName, float]({
+&"hides": 0.06
+})
+
+[sub_resource type="Resource" id="long_shade"]
+script = ExtResource("3_skill")
+strKey = "long_shade"
+strName = "Long shade"
+dicGives = Dictionary[StringName, float]({
+&"lasts": 0.08
+})
+
+[sub_resource type="Resource" id="back_to_dark"]
+script = ExtResource("3_skill")
+strKey = "back_to_dark"
+strName = "Back to the dark"
+dicGives = Dictionary[StringName, float]({
+&"cools": 0.06
+})
+
+[sub_resource type="Resource" id="branch_1"]
+script = ExtResource("2_branch")
+strName = "The shadow"
+strHint = "Gets past them without a shot."
+arrSkills = Array[ExtResource("3_skill")]([SubResource("soft_steps"), SubResource("long_shade"), SubResource("back_to_dark")])
+
+[sub_resource type="Resource" id="cold_aim"]
+script = ExtResource("3_skill")
+strKey = "cold_aim"
+strName = "Cold aim"
+dicGives = Dictionary[StringName, float]({
+&"steady": 0.06
+})
+
+[sub_resource type="Resource" id="light_hands"]
+script = ExtResource("3_skill")
+strKey = "light_hands"
+strName = "Light hands"
+dicGives = Dictionary[StringName, float]({
+&"hands": 0.06
+})
+
+[sub_resource type="Resource" id="clean_shot"]
+script = ExtResource("3_skill")
+strKey = "clean_shot"
+strName = "Clean shot"
+dicGives = Dictionary[StringName, float]({
+&"damage": 0.05
+})
+
+[sub_resource type="Resource" id="branch_2"]
+script = ExtResource("2_branch")
+strName = "The hunter"
+strHint = "One shot each, and gone."
+arrSkills = Array[ExtResource("3_skill")]([SubResource("cold_aim"), SubResource("light_hands"), SubResource("clean_shot")])
+
+[resource]
+script = ExtResource("1_tree")
+arrBranches = Array[ExtResource("2_branch")]([SubResource("branch_1"), SubResource("branch_2")])

@@ -241,7 +241,7 @@ func _process(fltDelta: float) -> void:
 ## Godot takes a baked floor into its map in the background, some frames later. Asks for this tower's own: one just taken down may still be on it.
 func _is_on_map() -> bool:
 	if nodFloors != null:
-		return nodFloors.is_ready(0) and nodFloors.is_ready(1)
+		return nodFloors.is_ready(0) and nodFloors.is_ready(1) and nodFloors.arrAlso.all(nodFloors.is_ready)
 	var ridMap: RID = get_world_3d().navigation_map
 	if NavigationServer3D.map_get_closest_point_owner(ridMap, pad().origin) != nodRegion.get_rid():
 		return false

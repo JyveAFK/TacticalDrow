@@ -8,12 +8,13 @@ signal used
 const DIC_NAMES: Dictionary[TowerPlan.FindKind, String] = {
 	TowerPlan.FindKind.CARD: "card", TowerPlan.FindKind.ARMOUR: "armour", TowerPlan.FindKind.INTEL: "plans", TowerPlan.FindKind.RADIO: "radio",
 	TowerPlan.FindKind.PANEL: "lights", TowerPlan.FindKind.ARMOURY: "armoury", TowerPlan.FindKind.FILES: "files", TowerPlan.FindKind.TRINKET: "trinket",
-	TowerPlan.FindKind.LORE: "archive", TowerPlan.FindKind.DIARY: "diary",
+	TowerPlan.FindKind.LORE: "archive", TowerPlan.FindKind.DIARY: "diary", TowerPlan.FindKind.HALF: "old find",
 }
 const DIC_COLOURS: Dictionary[TowerPlan.FindKind, Color] = {
 	TowerPlan.FindKind.CARD: RaidMap.COL_WAY, TowerPlan.FindKind.ARMOUR: RaidMap.COL_GOAL, TowerPlan.FindKind.INTEL: Ui.COL_ACCENT, TowerPlan.FindKind.RADIO: Color(1.0, 0.55, 0.15),
 	TowerPlan.FindKind.PANEL: Color(0.4, 0.75, 1.0), TowerPlan.FindKind.ARMOURY: Color(1.0, 0.4, 0.3), TowerPlan.FindKind.FILES: Color(1.0, 0.72, 0.35),
 	TowerPlan.FindKind.TRINKET: Color(0.45, 0.5, 1.0), TowerPlan.FindKind.LORE: Color(0.7, 0.5, 1.0), TowerPlan.FindKind.DIARY: Color(0.95, 0.85, 0.65),
+	TowerPlan.FindKind.HALF: Color(1.0, 0.35, 0.8),
 }
 ## For what stands there: what its button does, how long you hold it, seconds, and its screen.
 const DIC_USES: Dictionary[TowerPlan.FindKind, Array] = {
@@ -111,6 +112,11 @@ func _lie() -> void:
 			_box(Vector3(0.24, 0.32, 0.06), Vector3.ZERO, Color(0.26, 0.09, 0.07), false)
 			_box(Vector3(0.22, 0.3, 0.045), Vector3(0.015, 0.0, 0.0), colLook)
 			_box(Vector3(0.05, 0.325, 0.065), Vector3(0.06, 0.0, 0.0), colLook)
+		TowerPlan.FindKind.HALF: # Half a ring, broken off, round something that glows.
+			for intI: int in range(5):
+				var fltTurn: float = PI * (0.1 + 0.2 * float(intI))
+				_box(Vector3(0.05, 0.11, 0.05), Vector3(cos(fltTurn), sin(fltTurn), 0.0) * 0.17, Color(0.75, 0.62, 0.3), false).rotation.z = fltTurn
+			_box(Vector3(0.1, 0.1, 0.1), Vector3.ZERO, colLook).rotation = Vector3(0.6, 0.0, 0.8)
 	var nodLamp: OmniLight3D = OmniLight3D.new()
 	nodLamp.omni_range = 3.0
 	nodLamp.light_color = colLook
@@ -118,10 +124,10 @@ func _lie() -> void:
 	add_child(nodLamp)
 
 
-func _box(vc3Size: Vector3, vc3At: Vector3, colLook: Color, bolGlows: bool = true) -> void:
+func _box(vc3Size: Vector3, vc3At: Vector3, colLook: Color, bolGlows: bool = true) -> MeshInstance3D:
 	var mshBox: BoxMesh = BoxMesh.new()
 	mshBox.size = vc3Size
-	_show_mesh(mshBox, vc3At, Tower._glow(colLook, 1.4) if bolGlows else Tower._look(colLook, 0.6, 0.1))
+	return _show_mesh(mshBox, vc3At, Tower._glow(colLook, 1.4) if bolGlows else Tower._look(colLook, 0.6, 0.1))
 
 
 func _show_mesh(mshPart: Mesh, vc3At: Vector3, matLook: Material) -> MeshInstance3D:
