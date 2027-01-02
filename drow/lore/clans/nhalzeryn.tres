@@ -41,6 +41,72 @@ strTitle = "What we call the machines"
 strText = "Where others have a proud word, our name has a plain one: Ash. And then ruk, which is what you do to ash with your heel."
 arrWords = Array[int]([0, 1])
 
+[sub_resource type="Resource" id="heard_portrait"]
+script = ExtResource("2_text")
+strKey = "heard_portrait"
+strTitle = "Overheard: an old gentleman"
+strText = "Keep your radio under your coat. The house can't bear them.
+How do they call us, then?
+An old gentleman comes and tells me.
+Him? He's in the portrait on the stairs."
+
+[sub_resource type="Resource" id="heard_ceiling"]
+script = ExtResource("2_text")
+strKey = "heard_ceiling"
+strTitle = "Overheard: after the board meeting"
+strText = "They had me sweep the ceiling after the board meeting.
+The ceiling?
+There were footprints."
+
+[sub_resource type="Resource" id="heard_plates"]
+script = ExtResource("2_text")
+strKey = "heard_plates"
+strTitle = "Overheard: supper for nine"
+strText = "I laid the table for nine. Four sat down.
+And the other five plates?
+Came back empty."
+
+[sub_resource type="Resource" id="heard_clock"]
+script = ExtResource("2_text")
+strKey = "heard_clock"
+strTitle = "Overheard: the clock"
+strText = "Somebody gave them a clock that talks.
+Where is it?
+In the garden. On a still night you can hear it telling the time."
+
+[sub_resource type="Resource" id="heard_gran"]
+script = ExtResource("2_text")
+strKey = "heard_gran"
+strTitle = "Overheard: love from gran"
+strText = "My gran's been dead ten years. The lady of the house says she sends her love.
+That's a cruel joke.
+She knew what gran used to call me."
+
+[sub_resource type="Resource" id="fear_resign"]
+script = ExtResource("2_text")
+strKey = "fear_resign"
+strTitle = "Overheard: for life"
+strText = "If I don't make it, tell the house I resign.
+You signed for life.
+I know. I want it in writing that that's all I signed for."
+
+[sub_resource type="Resource" id="fear_harker"]
+script = ExtResource("2_text")
+strKey = "fear_harker"
+strTitle = "Overheard: Harker"
+strText = "I heard Harker on the radio just now.
+Harker went down an hour ago.
+I know. Harker wanted to know who's on nights."
+
+[sub_resource type="Resource" id="fear_family"]
+script = ExtResource("2_text")
+strKey = "fear_family"
+strTitle = "Overheard: the family"
+strText = "Should we wake the family?
+They're up. All of them.
+How many is that?
+All of them."
+
 [resource]
 script = ExtResource("1_clan")
 strKey = "nhalzeryn"
@@ -50,3 +116,5 @@ bolShrine = true
 arrTrueName = Array[String](["Ash", "ruk", "Nhalzeryn"])
 arrFound = Array[ExtResource("2_text")]([SubResource("grandfather"), SubResource("the_machine"), SubResource("we_asked")])
 arrFiles = Array[ExtResource("2_text")]([SubResource("grave_word_open"), SubResource("board_eldest"), SubResource("ash_word")])
+arrGossip = Array[ExtResource("2_text")]([SubResource("heard_portrait"), SubResource("heard_ceiling"), SubResource("heard_plates"), SubResource("heard_clock"), SubResource("heard_gran")])
+arrFears = Array[ExtResource("2_text")]([SubResource("fear_resign"), SubResource("fear_harker"), SubResource("fear_family")])

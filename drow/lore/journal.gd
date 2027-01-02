@@ -49,10 +49,15 @@ static func is_new(resClan: ClanLore, resText: LoreText) -> bool:
 static func add_next(resClan: ClanLore, arrFrom: Array[LoreText]) -> LoreText:
 	for resText: LoreText in arrFrom:
 		if not has(resClan, resText):
-			dicHave[_key(resClan, resText)] = false
-			_save()
+			add(resClan, resText)
 			return resText
 	return null
+
+
+static func add(resClan: ClanLore, resText: LoreText) -> void:
+	if not has(resClan, resText):
+		dicHave[_key(resClan, resText)] = false
+		_save()
 
 
 static func read_all() -> void:

@@ -41,6 +41,71 @@ strTitle = "The engineers' entrance"
 strText = "We buy the best cloaking there is, by way of six companies, and call it an art. Should anybody ever put it on paper, the name begins Tarnrik von, and the small word is the one to be ashamed of."
 arrWords = Array[int]([0, 1])
 
+[sub_resource type="Resource" id="heard_party"]
+script = ExtResource("2_text")
+strKey = "heard_party"
+strTitle = "Overheard: the party"
+strText = "Is that party still going?
+Since I started here.
+When was that?
+Spring. Not this one."
+
+[sub_resource type="Resource" id="heard_chair"]
+script = ExtResource("2_text")
+strKey = "heard_chair"
+strTitle = "Overheard: the guest list"
+strText = "Somebody was taken off the guest list tonight.
+What happens then?
+They carry the chair out. I've never asked about the rest."
+
+[sub_resource type="Resource" id="heard_lamp"]
+script = ExtResource("2_text")
+strKey = "heard_lamp"
+strTitle = "Overheard: don't lift the lamp"
+strText = "Don't lift the lamp. That was my whole briefing.
+And have you?
+Once. The room is bigger than the building."
+
+[sub_resource type="Resource" id="heard_mask"]
+script = ExtResource("2_text")
+strKey = "heard_mask"
+strTitle = "Overheard: a silver mask"
+strText = "Who's the one in the silver mask?
+Which one?
+That's what I mean. There was only one when I came in."
+
+[sub_resource type="Resource" id="heard_lorries"]
+script = ExtResource("2_text")
+strKey = "heard_lorries"
+strTitle = "Overheard: deliveries"
+strText = "Six lorries of laboratory gear, round the back, no names on them.
+For a house that lives by candlelight?
+I didn't see them either."
+
+[sub_resource type="Resource" id="fear_shadow"]
+script = ExtResource("2_text")
+strKey = "fear_shadow"
+strTitle = "Overheard: the wrong side"
+strText = "My shadow's on the wrong side.
+Turn your torch round, then.
+It's off."
+
+[sub_resource type="Resource" id="fear_safe"]
+script = ExtResource("2_text")
+strKey = "fear_safe"
+strTitle = "Overheard: the safe kind"
+strText = "It's the safe kind, they told me when I signed.
+The safe kind of what?
+They didn't say."
+
+[sub_resource type="Resource" id="fear_music"]
+script = ExtResource("2_text")
+strKey = "fear_music"
+strTitle = "Overheard: the music"
+strText = "The music has stopped.
+It never stops.
+I know it never stops."
+
 [resource]
 script = ExtResource("1_clan")
 strKey = "ulvireth"
@@ -50,3 +115,5 @@ bolShrine = true
 arrTrueName = Array[String](["Tarnrik", "von", "Ulvireth"])
 arrFound = Array[ExtResource("2_text")]([SubResource("safe_kind"), SubResource("the_party"), SubResource("the_lamp")])
 arrFiles = Array[ExtResource("2_text")]([SubResource("shade_word"), SubResource("board_keeper"), SubResource("cloak_word")])
+arrGossip = Array[ExtResource("2_text")]([SubResource("heard_party"), SubResource("heard_chair"), SubResource("heard_lamp"), SubResource("heard_mask"), SubResource("heard_lorries")])
+arrFears = Array[ExtResource("2_text")]([SubResource("fear_shadow"), SubResource("fear_safe"), SubResource("fear_music")])
