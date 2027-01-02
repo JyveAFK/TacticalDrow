@@ -52,11 +52,13 @@ func follow(nodNewMission: TowerMission) -> void:
 
 
 func _process(fltDelta: float) -> void:
+	var intFrom: int = Time.get_ticks_usec()
 	fltWait -= fltDelta / maxf(Engine.time_scale, 0.01)
 	if fltWait <= 0.0:
 		_look(FLT_EVERY - fltWait)
 		fltWait = FLT_EVERY
 	super(fltDelta)
+	LagRecorder.add(DrowLag.intMusic, Time.get_ticks_usec() - intFrom)
 
 
 # ---------------------------------------------------------------- what happens
