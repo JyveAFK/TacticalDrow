@@ -145,6 +145,8 @@ func _check_floors() -> void:
 	_expect(intGate > 0 and intBar > 0, "A locked door and a barred one were there to try")
 	await _check_falls()
 	_place_you(objPlan.vc3Goal) # Away from the stairs: near them the floor two up stays (TowerFloors._is_kept()).
+	for nodMate: TeamMate in nodWorld.nodSquad.arrMates: # And so does any floor with one of the team on it: they stand where the lift left them.
+		nodMate.global_position = nodWorld.nodPlayer.nodWalker.global_position
 	await objFinds.finish()
 	# Back up two floors: they are made again, and all there are as they were.
 	var intBack: int = objPlan.intFloors - 2
