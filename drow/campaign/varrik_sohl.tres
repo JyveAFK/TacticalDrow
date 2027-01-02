@@ -56,8 +56,8 @@ intFloor = 6
 intLevel = 12
 enmRooms = 10
 dicSettings = Dictionary[StringName, Variant]({
-&"fltArmoured": 0.2,
-&"fltVeterans": 0.35
+&"fltVeterans": 0.35,
+&"fltArmoured": 0.35
 })
 
 [resource]
