@@ -12,6 +12,8 @@ const FLT_RUNNING: float = 0.5
 var resPace: PaceSettings = PaceSettings.shared()
 ## Everything you do on foot goes this many times as fast: for magic that speeds you up (or slows you down), later.
 var fltBoost: float = 1.0
+## The share of it a snare leaves you (Hindrance). The team doesn't wait for it.
+var fltLegs: float = 1.0
 ## What you carry: 1, or less with a heavy gun.
 var fltCarry: float = 1.0
 ## Rested (1) to nothing left (0).
@@ -66,8 +68,8 @@ func drive(nodWalker: WalkController, nodRifle: Rifle, fltLow: float, bolCanRun:
 	var fltGoes: float = lerpf(resPace.fltWalk, resPace.fltCrouch, fltLow)
 	if nodRifle != null:
 		fltGoes = minf(fltGoes, nodRifle.aimed_walk(resPace.fltWalk, resPace.fltAim))
-	nodWalker.fltWalkSpeed = fltGoes * fltBoost * fltCarry
-	nodWalker.fltRunSpeed = run_speed()
+	nodWalker.fltWalkSpeed = fltGoes * fltBoost * fltCarry * fltLegs
+	nodWalker.fltRunSpeed = run_speed() * fltLegs
 	# The walker has one number for both: whichever it is doing now.
 	var vc3Flat: Vector3 = Vector3(nodWalker.velocity.x, 0.0, nodWalker.velocity.z)
 	var vc3Want: Vector3 = nodWalker.vc3Move.limit_length(1.0) * (nodWalker.fltRunSpeed if nodWalker.bolRun else nodWalker.fltWalkSpeed)

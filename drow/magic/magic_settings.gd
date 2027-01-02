@@ -1,6 +1,6 @@
 class_name MagicSettings
 extends Resource
-## What magic costs and does: the numbers behind the sliders on the setup screen (Tab, "Magic"). The game's own are in drow/magic/magic.tres; what you change is
+## What magic costs and does, and what the tech Suppressor's foam and jammer do: the numbers behind the sliders on the setup screen (Tab, "Magic"). The game's own are in drow/magic/magic.tres; what you change is
 ## kept in user://drow_magic.cfg, and only what differs, as with PaceSettings. Read each time they are needed, so the sliders work at once.
 
 const STR_USUAL: String = "res://drow/magic/magic.tres"
@@ -27,6 +27,39 @@ const FLT_POOL: float = 100.0
 @export var fltLifeCost: float = 20.0
 @export var fltLifeLasts: float = 8.0
 @export var fltLifeReach: float = 18.0
+
+## The magic Suppressor's spells.
+@export var fltSnareCost: float = 25.0
+@export var fltSlowCost: float = 25.0
+@export var fltDiseaseCost: float = 35.0
+## How much slower they move in a snare or in sticky foam, and how much slower they notice, turn and shoot with a slow or a brain jammer on them, per cent.
+@export var fltSnareBy: float = 65.0
+@export var fltSlowBy: float = 50.0
+## What a disease takes, health a second.
+@export var fltSickens: float = 6.0
+
+@export_group("Snare, slow and disease")
+## How far off you can put one down, metres. Sticky foam too.
+@export var fltPutsFar: float = 18.0
+## A patch of thorns or of foam: how far it goes from its middle, metres, how long it lasts, seconds, and how far it is heard, metres.
+@export var fltSnareReach: float = 3.5
+@export var fltSnareLasts: float = 12.0
+@export var fltSnareHeard: float = 7.0
+@export var fltSlowReach: float = 5.0
+@export var fltSlowLasts: float = 8.0
+## Cubic metres; how long it stays, seconds; how far anybody sees in it, metres; and how long it goes on once they are out of it, seconds.
+@export var fltDiseaseBig: float = 260.0
+@export var fltDiseaseStays: float = 12.0
+@export var fltDiseaseSight: float = 7.0
+@export var fltClings: float = 5.0
+
+@export_group("The tech Suppressor's")
+## Cans of foam for a mission.
+@export var intCans: int = 3
+## The jammer goes along with whoever switched it on, through walls: how far, metres, how long, and how long from switching it on until it can be again, seconds.
+@export var fltJamReach: float = 12.0
+@export var fltJamLasts: float = 8.0
+@export var fltJamCools: float = 28.0
 
 @export_group("Not on the sliders")
 ## Once the mission is over it comes back this many times as fast.
@@ -71,6 +104,12 @@ static func dials() -> Array[PaceSettings.Dial]:
 		PaceSettings.Dial.new("fltLifeCost", "Sense life: cost", "", 0.0, 100.0, "mana"),
 		PaceSettings.Dial.new("fltLifeLasts", "Sense life: how long", "", 2.0, 60.0, "s"),
 		PaceSettings.Dial.new("fltLifeReach", "Sense life: how far", "Through walls, on your floor", 5.0, 60.0, "m"),
+		PaceSettings.Dial.new("fltSnareCost", "Snare: cost", "", 0.0, 100.0, "mana"),
+		PaceSettings.Dial.new("fltSnareBy", "Snare: how much", "How much slower they move; sticky foam too", 10.0, 95.0, "%"),
+		PaceSettings.Dial.new("fltSlowCost", "Slow: cost", "", 0.0, 100.0, "mana"),
+		PaceSettings.Dial.new("fltSlowBy", "Slow: how much", "How much slower they react and shoot; the brain jammer too", 10.0, 95.0, "%"),
+		PaceSettings.Dial.new("fltDiseaseCost", "Disease: cost", "", 0.0, 100.0, "mana"),
+		PaceSettings.Dial.new("fltSickens", "Disease: damage", "Each second, in the cloud and for 5 s after", 1.0, 40.0, "health"),
 	]
 
 
@@ -89,6 +128,12 @@ func cost(enmKind: Spells.Kind) -> float:
 			return fltBlinkCost
 		Spells.Kind.LIFE:
 			return fltLifeCost
+		Spells.Kind.SNARE:
+			return fltSnareCost
+		Spells.Kind.SLOW:
+			return fltSlowCost
+		Spells.Kind.DISEASE:
+			return fltDiseaseCost
 	return 0.0
 
 

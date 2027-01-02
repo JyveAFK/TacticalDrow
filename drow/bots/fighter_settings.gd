@@ -25,6 +25,15 @@ extends Resource
 ## Show them as the first placeholders, built from boxes and hardly moving, instead of the animated people: to compare.
 @export var bolBoxes: bool = false
 
+@export_group("Resisting")
+## The share of it that does nothing to them: 0, all of it counts; 1, none of it does. A snare makes them move slower, a slow notice and shoot slower, and a
+## stun (arc gun, lightning wand, shockwave) keeps them from doing anything. For bosses.
+@export_range(0.0, 1.0, 0.05) var fltResistsSnare: float = 0.0
+@export_range(0.0, 1.0, 0.05) var fltResistsSlow: float = 0.0
+## The brain jammer's slow alone, on top of fltResistsSlow.
+@export_range(0.0, 1.0, 0.05) var fltResistsJammer: float = 0.0
+@export_range(0.0, 1.0, 0.05) var fltResistsStun: float = 0.0
+
 @export_group("Noticing")
 ## How far they see, metres, and how far to either side of where they look, degrees, until they know you are there.
 @export var fltSees: float = 60.0

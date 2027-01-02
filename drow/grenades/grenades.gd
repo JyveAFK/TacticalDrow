@@ -9,12 +9,13 @@ extends Node3D
 ## It went off, or began to let its gas out.
 signal went_off(enmKind: Kind, vc3At: Vector3)
 
-enum Kind { EXPLOSIVE, SMOKE, FLASH, TEAR }
+## DISEASE is no grenade: the spell makes it (brew).
+enum Kind { EXPLOSIVE, SMOKE, FLASH, TEAR, DISEASE }
 
 ## What they bounce off: the city, the traffic and glass. They go past people.
 const INT_MASK: int = 1 | 4 | Tower.INT_GLASS_LAYER
-const ARR_NAMES: Array[String] = ["Explosive", "Smoke", "Flashbang", "Tear gas"]
-const ARR_COLOURS: Array[Color] = [Color(1.0, 0.3, 0.1), Color(0.75, 0.78, 0.85), Color(1.0, 0.95, 0.5), Color(0.95, 0.6, 0.4)]
+const ARR_NAMES: Array[String] = ["Explosive", "Smoke", "Flashbang", "Tear gas", "Disease cloud"]
+const ARR_COLOURS: Array[Color] = [Color(1.0, 0.3, 0.1), Color(0.75, 0.78, 0.85), Color(1.0, 0.95, 0.5), Color(0.95, 0.6, 0.4), Color(0.55, 0.85, 0.2)]
 const INT_CLOUDS: int = 2
 const INT_BLASTS: int = 3
 ## Smoke and gas begin this long after the first bounce, seconds.
@@ -80,12 +81,14 @@ func setup(nodNewCamera: Camera3D, nodNewRifle: Rifle, nodNewFight: Fight, nodNe
 	nodDial.setup(grenades_list(), is_free)
 	nodDial.chosen.connect(func(objChoice: DialList.Choice) -> void: throw(objChoice.intWhich as Kind))
 	add_child(nodDial)
-	for enmKind: Kind in [Kind.SMOKE, Kind.TEAR] as Array[Kind]:
+	for enmKind: Kind in [Kind.SMOKE, Kind.TEAR, Kind.DISEASE] as Array[Kind]:
 		dicClouds[enmKind] = []
 		for intI: int in range(INT_CLOUDS):
 			var nodCloud: GasCloud = GasCloud.new()
 			nodCloud.set_up(WebGasField.GasType.SMOKE if enmKind == Kind.SMOKE else WebGasField.GasType.TEAR_GAS,
 					resSettings.fltSmokeSight if enmKind == Kind.SMOKE else resSettings.fltGasSight, nodNewSun)
+			if enmKind == Kind.DISEASE:
+				nodCloud.be_disease()
 			nodCloud.nodGrenades = self
 			add_child(nodCloud)
 			dicClouds[enmKind].append(nodCloud)
@@ -128,6 +131,13 @@ func seen_through(vc3From: Vector3, vc3To: Vector3) -> float:
 
 func is_in_tear_gas(vc3At: Vector3) -> bool:
 	for nodCloud: GasCloud in dicClouds[Kind.TEAR]:
+		if nodCloud.is_in_gas(vc3At):
+			return true
+	return false
+
+
+func is_in_disease(vc3At: Vector3) -> bool:
+	for nodCloud: GasCloud in dicClouds[Kind.DISEASE]:
 		if nodCloud.is_in_gas(vc3At):
 			return true
 	return false
@@ -362,6 +372,22 @@ func let_out(nodBy: Grenade) -> bool:
 	nodBy.nodClink.pitch_scale = 1.0
 	nodBy.nodClink.play()
 	went_off.emit(nodBy.enmKind, nodBy.global_position)
+	return true
+
+
+## A disease cloud is about to come up there: it looks for the walls meanwhile. Then let it out.
+func brew(vc3At: Vector3) -> GasCloud:
+	return _cloud_for(Kind.DISEASE, vc3At)
+
+
+## False: it is still finding the walls.
+func let_disease_out(nodCloud: GasCloud, vc3At: Vector3) -> bool:
+	if not nodCloud.bolReady:
+		return false
+	nodCloud.intAwaited = maxi(nodCloud.intAwaited - 1, 0)
+	var resMagic: MagicSettings = MagicSettings.shared()
+	nodCloud.release(vc3At + Vector3.UP * 0.1, resMagic.fltDiseaseBig * (FLT_WASHED if wash_at(vc3At) > FLT_CALM else 1.0), resMagic.fltDiseaseStays)
+	went_off.emit(Kind.DISEASE, vc3At)
 	return true
 
 

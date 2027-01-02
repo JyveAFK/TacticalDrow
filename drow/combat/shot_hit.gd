@@ -14,6 +14,8 @@ var fltDamage: float = 0.0
 var fltHeadTimes: float = 1.0
 ## It can't do anything for this long, seconds (RifleSettings.fltStuns).
 var fltStuns: float = 0.0
+## A sickness, no blow: nobody ducks from it, and it says nothing of where it came from.
+var bolSickness: bool = false
 ## Which of the body's shapes it hit.
 var intShape: int = 0
 ## What it hit.
