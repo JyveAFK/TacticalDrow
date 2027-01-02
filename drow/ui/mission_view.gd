@@ -102,6 +102,7 @@ func _draw() -> void:
 		return
 	_draw_red()
 	_draw_hits()
+	_draw_held()
 	if nodMission.is_over():
 		_draw_end()
 		return
@@ -144,12 +145,42 @@ func _draw_red() -> void:
 	var fltAmount: float = clampf(fltRed * 0.5 + (1.0 - fltShare) * 0.45, 0.0, 0.75)
 	if fltAmount < 0.02:
 		return
+	_draw_edges(Color(0.7, 0.0, 0.04), fltAmount, 0.24)
+
+
+## A colour from the edges in, as far as fltFar of the height.
+func _draw_edges(colEdge: Color, fltAmount: float, fltFar: float) -> void:
 	const INT_BANDS: int = 12
-	var fltDeep: float = size.y * 0.24
+	var fltDeep: float = size.y * fltFar
 	for intI: int in range(INT_BANDS):
 		var fltAt: float = fltDeep * float(intI) / float(INT_BANDS)
-		var colBand: Color = Color(0.7, 0.0, 0.04, fltAmount * pow(1.0 - float(intI) / float(INT_BANDS), 2.0) * 0.8)
+		var colBand: Color = Color(colEdge, fltAmount * pow(1.0 - float(intI) / float(INT_BANDS), 2.0) * 0.8)
 		draw_rect(Rect2(Vector2(fltAt, fltAt), size - Vector2(fltAt, fltAt) * 2.0).grow(-fltDeep / float(INT_BANDS) * 0.5), colBand, false, fltDeep / float(INT_BANDS))
+
+
+## Held up: what it is and what to do, with its colour at the edges. And who is about to do it to you: an arc on the side they are, filling up until it goes off.
+func _draw_held() -> void:
+	var nodYou: HitBody = nodPlayer.nodBody
+	if nodYou.bolDown or nodMission.is_over():
+		return
+	var nodThreat: GuardSuppressor = nodMission.nodHolds.threat_to(nodYou.global_position)
+	var fltY: float = size.y * 0.64
+	if nodThreat != null:
+		_draw_notice(nodThreat.global_position, maxf(nodThreat.trick_share(), 0.05) if nodThreat.enmTrick != GuardSuppressor.Trick.NONE else 1.0, GuardSuppressor.color_of(nodThreat.enmTrick).lightened(0.2))
+	var objHinders: Hindrance = nodYou.objHinders
+	if objHinders.is_on(Hindrance.Kind.SNARE):
+		var colSnare: Color = Spells.ARR_COLOURS[Spells.Kind.SNARE]
+		_draw_edges(colSnare, 0.3, 0.14)
+		_words("Snared: you move slower until you are out of it", Vector2(size.x * 0.5, fltY), 17, colSnare.lightened(0.35))
+		fltY += 32.0
+	if objHinders.is_on(Hindrance.Kind.SLOW):
+		var colSlow: Color = Spells.ARR_COLOURS[Spells.Kind.SLOW]
+		_draw_edges(colSlow, 0.3, 0.09)
+		var nodJammer: GuardSuppressor = nodMission.nodHolds.jammer_at(nodYou)
+		var strSlow: String = "Slowed: you shoot and load slower   %d s" % ceili(objHinders.arrLeft[Hindrance.Kind.SLOW])
+		if nodJammer != null:
+			strSlow = "Brain jammer, %d m from you: you shoot and load slower" % roundi(nodJammer.global_position.distance_to(nodYou.global_position))
+		_words(strSlow, Vector2(size.x * 0.5, fltY), 17, colSlow.lightened(0.35))
 
 
 ## Arcs round the middle, on the side the shots come from.
@@ -181,14 +212,14 @@ func _draw_quiet(nodQuiet: QuietWay) -> void:
 		_draw_mark(nodQuiet.switch_now() + Vector3.UP * 1.3, COL_BAD, "Cameras")
 
 
-func _draw_notice(vc3From: Vector3, fltNotice: float) -> void:
+func _draw_notice(vc3From: Vector3, fltNotice: float, colFull: Color = COL_BAD) -> void:
 	if fltNotice < 0.04:
 		return
 	var vc3Off: Vector3 = vc3From - nodPlayer.nodCamera.global_position
 	var fltMiddle: float = -PI * 0.5 - (atan2(-vc3Off.x, -vc3Off.z) - nodPlayer.fltCamYaw)
 	const FLT_HALF: float = 0.24
 	draw_arc(size * 0.5, size.y * 0.21, fltMiddle - FLT_HALF, fltMiddle + FLT_HALF, 16, Color(1.0, 1.0, 1.0, 0.2), 7.0)
-	draw_arc(size * 0.5, size.y * 0.21, fltMiddle - FLT_HALF * fltNotice, fltMiddle + FLT_HALF * fltNotice, 16, COL_WAY.lerp(COL_BAD, fltNotice), 7.0)
+	draw_arc(size * 0.5, size.y * 0.21, fltMiddle - FLT_HALF * fltNotice, fltMiddle + FLT_HALF * fltNotice, 16, (COL_WAY if colFull == COL_BAD else colFull).lerp(colFull, fltNotice), 7.0)
 
 
 func _draw_way() -> void:
@@ -376,6 +407,10 @@ func _draw_team() -> void:
 			draw_string(resFont, Vector2(FLT_MARGIN + 90.0, fltRow + 5.0), "down", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 14, COL_BAD)
 			continue
 		_bar(Vector2(FLT_MARGIN + 90.0, fltRow - 3.0), 6.0, nodBody, Squad.ARR_LINES[intI], FLT_MATE)
+		if nodBody.objHinders.is_on(Hindrance.Kind.SNARE): # Held up: a spot before the name.
+			draw_circle(Vector2(FLT_MARGIN + 11.0, fltRow - 3.0), 3.0, Spells.ARR_COLOURS[Spells.Kind.SNARE])
+		if nodBody.objHinders.is_on(Hindrance.Kind.SLOW):
+			draw_circle(Vector2(FLT_MARGIN + 11.0, fltRow + 4.0), 3.0, Spells.ARR_COLOURS[Spells.Kind.SLOW])
 		_draw_class(intI, Vector2(FLT_MARGIN + 98.0 + FLT_MATE, fltRow + 5.0))
 		if nodDream.resSettings.bolOn:
 			draw_rect(Rect2(FLT_MARGIN + 90.0, fltRow + 4.0, FLT_MATE * nodDream.arrRest[intI], 2.0), DreamWalk.COL_DREAM)

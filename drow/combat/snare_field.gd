@@ -133,6 +133,11 @@ func clear() -> void:
 	hide()
 
 
+## It goes before its time.
+func wither() -> void:
+	fltAge = maxf(fltAge, fltLasts - FLT_GOES)
+
+
 func holds(vc3Feet: Vector3) -> bool:
 	if not visible:
 		return false

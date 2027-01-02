@@ -128,7 +128,7 @@ func _take_people(dicInto: Dictionary[GeometryInstance3D, Material], matTheirs: 
 		_take(dicInto, nodBot.nodPerson if nodBot.nodPerson != null else nodBot.nodPose, matTheirs if nodBot is CorpGuard else matYours)
 
 
-## Everything on your floor that runs on power, near enough: cameras, locked doors, screens, buttons, the fuse box, and the goggles guards wear.
+## Everything on your floor that runs on power, near enough: cameras, locked doors, screens, buttons, the fuse box, the goggles guards wear, and the brain jammer on a back.
 func _running() -> void:
 	var intLevel: int = nodMission.intHere
 	var nodTower: Tower = nodMission.nodTower
@@ -152,6 +152,8 @@ func _running() -> void:
 	for nodGuard: CorpGuard in nodMission.dicGuards.get(intLevel, []):
 		if nodGuard.bolGoggles and not nodGuard.nodBody.bolDown:
 			_add(nodGuard.nodGoggles, "Goggles")
+		if nodGuard.enmKind == CorpGuard.Kind.TECH and not nodGuard.nodBody.bolDown:
+			_add((nodGuard as GuardSuppressor).nodGear, "Brain jammer")
 
 
 func _add(nodAt: Node3D, strName: String) -> void:

@@ -8,6 +8,7 @@ extends Node
 ## classes tries the team's classes, their guns and what each of them can do (check_classes.gd).
 ## magic tries the spells alone: yours and the healer's (check_spells.gd).
 ## suppress tries the two Suppressors alone (check_suppressors.gd).
+## holds tries the guards' own Suppressors alone (check_holds.gd).
 ## necro tries the necromancer and their pets alone (check_necromancer.gd).
 ## dark tries the dark, night sight, the goggles and the senses (check_dark.gd).
 ## boss tries the fight with the Chairman step by step, and fight plays one from its start to its end (check_boss.gd).
@@ -68,7 +69,7 @@ class Ears:
 		var strHeard: String = "%s (%s:%d)" % [strWhy if strWhy != "" else strCode, strFile, intLine]
 		mtxHeard.lock()
 		dicHeard[strHeard] = int(dicHeard.get(strHeard, 0)) + 1
-		bolBroken = bolBroken or strFile.ends_with("check_mission.gd") or strFile.ends_with("check_quiet.gd") or strFile.ends_with("check_wide.gd") or strFile.ends_with("check_raid.gd") or strFile.ends_with("check_lift.gd") or strFile.ends_with("check_weapons.gd") or strFile.ends_with("check_fans.gd") or strFile.ends_with("check_pace.gd") or strFile.ends_with("check_music.gd") or strFile.ends_with("check_streets.gd") or strFile.ends_with("check_guards.gd") or strFile.ends_with("check_classes.gd") or strFile.ends_with("check_spells.gd") or strFile.ends_with("check_suppressors.gd") or strFile.ends_with("check_necromancer.gd") or strFile.ends_with("check_finds.gd") or strFile.ends_with("check_dark.gd") or strFile.ends_with("check_campaign.gd") or strFile.ends_with("check_growth.gd") or strFile.ends_with("check_boss.gd")
+		bolBroken = bolBroken or strFile.ends_with("check_mission.gd") or strFile.ends_with("check_quiet.gd") or strFile.ends_with("check_wide.gd") or strFile.ends_with("check_raid.gd") or strFile.ends_with("check_lift.gd") or strFile.ends_with("check_weapons.gd") or strFile.ends_with("check_fans.gd") or strFile.ends_with("check_pace.gd") or strFile.ends_with("check_music.gd") or strFile.ends_with("check_streets.gd") or strFile.ends_with("check_guards.gd") or strFile.ends_with("check_classes.gd") or strFile.ends_with("check_spells.gd") or strFile.ends_with("check_suppressors.gd") or strFile.ends_with("check_holds.gd") or strFile.ends_with("check_necromancer.gd") or strFile.ends_with("check_finds.gd") or strFile.ends_with("check_dark.gd") or strFile.ends_with("check_campaign.gd") or strFile.ends_with("check_growth.gd") or strFile.ends_with("check_boss.gd")
 		mtxHeard.unlock()
 
 
@@ -83,6 +84,7 @@ var bolWeaponsOnly: bool = false
 var bolClassesOnly: bool = false
 var bolMagicOnly: bool = false
 var bolSuppressOnly: bool = false
+var bolHoldsOnly: bool = false
 var bolNecroOnly: bool = false
 var bolDarkOnly: bool = false
 var bolFansOnly: bool = false
@@ -169,6 +171,8 @@ func _ready() -> void:
 			bolMagicOnly = true
 		elif strArg == "suppress":
 			bolSuppressOnly = true
+		elif strArg == "holds":
+			bolHoldsOnly = true
 		elif strArg == "necro":
 			bolNecroOnly = true
 		elif strArg == "dark":
@@ -356,6 +360,10 @@ func _run() -> void:
 		await CheckSuppressors.new(self, nodWorld).run()
 		_finish()
 		return
+	if bolHoldsOnly:
+		await CheckHolds.new(self, nodWorld).run()
+		_finish()
+		return
 	if bolNecroOnly:
 		await CheckNecromancer.new(self, nodWorld).run()
 		_finish()
@@ -403,6 +411,7 @@ func _run() -> void:
 		await CheckClasses.new(self, nodWorld).run()
 		await CheckSpells.new(self, nodWorld).run()
 		await CheckSuppressors.new(self, nodWorld).run()
+		await CheckHolds.new(self, nodWorld).run()
 		await CheckNecromancer.new(self, nodWorld).run()
 		await CheckDark.new(self, nodWorld).run()
 		await CheckPace.new(self, nodWorld).run()

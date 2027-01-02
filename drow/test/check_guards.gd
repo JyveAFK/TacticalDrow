@@ -5,6 +5,7 @@ extends CheckQuiet
 ## with guards put there; you stand still and don't shoot.
 
 const ARR_NAMES: Array[String] = ["security", "veteran", "zealot"]
+const ARR_TRIED: Array[CorpGuard.Kind] = [CorpGuard.Kind.SECURITY, CorpGuard.Kind.VETERAN, CorpGuard.Kind.ZEALOT]
 
 
 func run() -> void:
@@ -48,7 +49,7 @@ func _check_kinds() -> void:
 	var arrPushed: Array[int] = [0, 0, 0]
 	for intTry: int in range(3):
 		var arrAt: Array[Vector3] = _pair(13.0)
-		for enmKind: CorpGuard.Kind in CorpGuard.DIC_KINDS:
+		for enmKind: CorpGuard.Kind in ARR_TRIED:
 			_place_you(arrAt[0], arrAt[1])
 			var nodGuard: CorpGuard = _foe(enmKind, arrAt[1])
 			var fltNear: float = INF
@@ -60,7 +61,7 @@ func _check_kinds() -> void:
 			arrNear[enmKind] += fltNear / 3.0
 			_clear_floor()
 			await _seconds(0.2)
-	for enmKind: CorpGuard.Kind in CorpGuard.DIC_KINDS:
+	for enmKind: CorpGuard.Kind in ARR_TRIED:
 		nodCheck.call("_say", "       %s: as near as %.1f m, as fast as %.1f m/s, pushing %.1f s" % [ARR_NAMES[enmKind], arrNear[enmKind], arrFast[enmKind], arrPushed[enmKind] / 180.0])
 	_expect(arrFast[0] < 3.9 and arrFast[2] > 4.2, "Security runs at 3.8 m/s at most, a zealot faster")
 	_expect(arrNear[0] > 8.0 and arrNear[2] < arrNear[0] - 3.0, "Security keeps away from you, a zealot comes at you")

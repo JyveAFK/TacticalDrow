@@ -65,6 +65,10 @@ const STR_BOSS: String = "res://drow/mission/boss.tres"
 ## Tougher guards, as a share of all of them: veterans come and push in pairs, zealots rush you (drow/guards/veteran.tres and zealot.tres).
 @export_range(0.0, 1.0, 0.05) var fltVeterans: float = 0.0
 @export_range(0.0, 1.0, 0.05) var fltZealots: float = 0.0
+## Suppressors among them, who hold you and the team up: mages with a snare and a slow, and tech ones with foam and a brain jammer (drow/guards/mage.tres and tech.tres). Never more than
+## HoldSettings.intMost at once.
+@export_range(0.0, 1.0, 0.01) var fltMages: float = 0.0
+@export_range(0.0, 1.0, 0.01) var fltTechs: float = 0.0
 ## As a share of all of them, whatever their kind: those in body armour (drow/guards/body_armour.tres).
 @export_range(0.0, 1.0, 0.05) var fltArmoured: float = 0.0
 ## Seconds at the computer, and down before it is over when nobody gets you up.
@@ -152,14 +156,20 @@ func is_quiet() -> bool:
 	return bolQuiet if enmAsked == Way.AS_SET else enmAsked == Way.QUIET
 
 
-## What kinds so many guards are: veterans by twos, next to each other in the list, then zealots, then ordinary security. What a share leaves over goes by chance.
+## What kinds so many guards are: veterans by twos, next to each other in the list, then zealots, Suppressors, and ordinary security. What a share leaves over goes by chance. Where there are
+## Suppressors, they come before veterans: some of the guards stay ordinary (GrowthBook.fltOrdinary).
 func kinds_for(intMany: int) -> Array[CorpGuard.Kind]:
 	var arrOut: Array[CorpGuard.Kind] = []
-	var intPairs: int = mini(_some(intMany * _veterans() * 0.5), floori(intMany * 0.5))
+	var arrHold: Array[CorpGuard.Kind] = _suppressors(intMany)
+	var intRoom: int = intMany - arrHold.size()
+	if not arrHold.is_empty():
+		intRoom = maxi(intRoom - roundi(intMany * Growth.book().fltOrdinary), 0)
+	var intPairs: int = mini(_some(intMany * _veterans() * 0.5), floori(intRoom * 0.5))
 	for intI: int in range(intPairs * 2):
 		arrOut.append(CorpGuard.Kind.VETERAN)
-	for intI: int in range(mini(_some(intMany * fltZealots), intMany - arrOut.size())):
+	for intI: int in range(mini(_some(intMany * fltZealots), intRoom - arrOut.size())):
 		arrOut.append(CorpGuard.Kind.ZEALOT)
+	arrOut.append_array(arrHold)
 	while arrOut.size() < intMany:
 		arrOut.append(CorpGuard.Kind.SECURITY)
 	return arrOut
@@ -175,6 +185,23 @@ func armoured_of(intMany: int) -> Array[bool]:
 			arrOut[intI] = true
 		arrOut.shuffle()
 	return arrOut
+
+
+func _suppressors(intMany: int) -> Array[CorpGuard.Kind]:
+	var arrOut: Array[CorpGuard.Kind] = []
+	for enmWhich: CorpGuard.Kind in GuardSuppressor.ARR_KINDS:
+		for intI: int in range(_some(intMany * _share_of(enmWhich))):
+			arrOut.append(enmWhich)
+	arrOut.shuffle() # Too many of both: either may be the one left out.
+	return arrOut.slice(0, mini(HoldSettings.shared().intMost, intMany))
+
+
+## They follow how strong the team is too, but only where the mission has any.
+func _share_of(enmWhich: CorpGuard.Kind) -> float:
+	if GameSettings.bolDebug and GameSettings.intTryGuards == 4:
+		return 0.15
+	var fltShare: float = fltMages if enmWhich == CorpGuard.Kind.MAGE else fltTechs
+	return Growth.tougher(self, fltShare) if fltShare > 0.0 else 0.0
 
 
 func _veterans() -> float:

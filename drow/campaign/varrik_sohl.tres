@@ -29,7 +29,7 @@ dicLeaves = Dictionary[StringName, Variant]({
 script = ExtResource("2_job")
 strKey = "servers"
 strTitle = "the server room"
-strWords = "One floor further down are their servers. Copy the building's plans, and wipe the rest. They have put veterans on since your last visit."
+strWords = "One floor further down are their servers. Copy the building's plans, and wipe the rest. They have put veterans on since your last visit, and somebody with foam and a brain jammer."
 strDone = "Their servers are wiped, and you have the plans: every floor is on your map."
 intFloor = 5
 intLevel = 11
@@ -37,6 +37,7 @@ bolTeaches = true
 enmWhat = 8
 enmRooms = 3
 dicSettings = Dictionary[StringName, Variant]({
+&"fltTechs": 0.16,
 &"fltVeterans": 0.35,
 &"strGoal": "servers",
 &"strHave": "You have the plans",
@@ -50,12 +51,14 @@ dicLeaves = Dictionary[StringName, Variant]({
 script = ExtResource("2_job")
 strKey = "vault"
 strTitle = "the vault"
-strWords = "The vault is at the very bottom. What is in it is worth more to them than the building. They know by now that you will come."
+strWords = "The vault is at the very bottom. What is in it is worth more to them than the building. They know by now that you will come, and Sohl has sent mages."
 strDone = "The vault is empty."
 intFloor = 6
 intLevel = 12
 enmRooms = 10
 dicSettings = Dictionary[StringName, Variant]({
+&"fltMages": 0.16,
+&"fltTechs": 0.08,
 &"fltVeterans": 0.35,
 &"fltArmoured": 0.35
 })

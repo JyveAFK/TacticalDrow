@@ -45,6 +45,8 @@ var nodOrigin: CityOrigin
 var nodCombat: Combat
 ## Smoke and tear gas hide people too. Null: there is none here.
 var nodGrenades: Grenades
+## What the guards' Suppressors put down (TowerMission makes it), or null.
+var nodHolds: GuardHolds
 var arrBodies: Array[HitBody] = []
 var arrBots: Array[Fighter] = []
 ## What a side knows: by side, then by who.

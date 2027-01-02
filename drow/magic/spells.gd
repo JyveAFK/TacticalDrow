@@ -490,7 +490,7 @@ func _physics_process(fltDelta: float) -> void:
 		_play("fizzle")
 		_break_off()
 		return
-	fltCastFor += fltDelta
+	fltCastFor += fltDelta * (nodRifle.nodBody.objHinders.wits() if nodRifle.nodBody != null else 1.0) # Slowed, you cast slower.
 	if not bolWent and fltCastFor >= fltGoesOff:
 		_let_go(intCasts as Kind)
 	if fltCastFor >= fltGoesOff + FLT_TAKES - FLT_GOES_OFF:
@@ -773,7 +773,7 @@ func _mind_team(fltDelta: float) -> void:
 		arrBoltWait[intI] = maxf(arrBoltWait[intI] - fltDelta, 0.0)
 		if arrCasting[intI] < 0:
 			continue
-		arrCastIn[intI] -= fltDelta
+		arrCastIn[intI] -= fltDelta * nodSquad.arrMates[intI].nodBody.objHinders.wits()
 		if not _can_cast(intI) or (arrCasting[intI] == Kind.RAISE and not nodSquad.nodNecromancy.can_go_on(intI)):
 			arrCasting[intI] = -1
 		elif arrCastIn[intI] <= 0.0:

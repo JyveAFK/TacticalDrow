@@ -21,7 +21,7 @@ const DIC_ACTIONS: Dictionary[String, String] = {
 ## Of those, starting over at a touch and flying over the city: only while testing (bolDebug).
 const ARR_TESTING: Array[String] = ["city_unstick", "city_play", "fly_forward", "fly_back", "fly_left", "fly_right", "fly_up", "fly_down", "fly_fast"]
 const STR_BUSES: Array[String] = ["Music", "Effects"]
-const STR_GUARDS_NAMES: Array[String] = ["As the mission says", "Half of them veterans", "Half of them in armour", "Both"]
+const STR_GUARDS_NAMES: Array[String] = ["As the mission says", "Half of them veterans", "Half of them in armour", "Both", "Suppressors, mages and tech"]
 const STR_PATH: String = "user://settings.cfg"
 ## As it was when this game still had the pizza game's settings, so nothing that was saved then is lost.
 const INT_SETTINGS_VERSION: int = 4

@@ -169,7 +169,14 @@ func _is_in_line(vc3At: Vector3, vc3Foe: Vector3) -> bool:
 	return false
 
 
+## Not into thorns or foam the guards' Suppressors have put down.
+func _is_sticky(vc3At: Vector3) -> bool:
+	return nodFight.nodHolds != null and nodFight.nodHolds.is_held(vc3At)
+
+
 func spot_cost(vc3At: Vector3, vc3Foe: Vector3) -> float:
+	if _is_sticky(vc3At):
+		return INF
 	if nodSquad.enmOrder == Squad.Order.ATTACK:
 		return 0.0
 	if _is_in_line(vc3At, vc3Foe):
@@ -199,6 +206,9 @@ func _stand(vc3Foe: Vector3) -> Vector3:
 
 
 func _fight(fltDelta: float) -> void:
+	if objCover != null and fltLookWait == FLT_LOOK_EVERY and _is_sticky(objCover.vc3Out): # Out of it, to other cover.
+		drop_cover()
+		fltCoverWait = 0.0
 	if _supports() and objCover != null and fltLookWait == FLT_LOOK_EVERY:
 		var vc3Foe: Vector3 = nodFoe.global_position if bolSees else nodFight.last_seen(HitBody.Party.TEAM, nodFoe)
 		if _past_you(objCover.vc3Out, vc3Foe).x > FLT_GIVE_UP or _is_in_line(objCover.vc3Out, vc3Foe):

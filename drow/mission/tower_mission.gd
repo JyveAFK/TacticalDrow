@@ -47,6 +47,8 @@ var nodExplore: RaidExplore
 var nodBoss: BossFight
 ## What the guards do in the dark, and the goggles.
 var nodBlackout: Blackout
+## What the Suppressors among them put down.
+var nodHolds: GuardHolds
 var enmStage: Stage = Stage.WAITING
 ## The guards by floor. Freed ones are taken out.
 var dicGuards: Dictionary[int, Array] = {}
@@ -116,6 +118,9 @@ func setup(resNewSettings: TowerMissionSettings, nodNewTower: Tower, nodNewPlaye
 		nodFight.nodGrenades.cbWash = nodRide.wash_at
 	nodAlarm = _sound("res://drow/sound/alarm.wav", -14.0)
 	nodDone = _sound("res://drow/sound/done.wav", -4.0)
+	nodHolds = GuardHolds.new()
+	add_child(nodHolds)
+	nodHolds.setup(self)
 	nodBlackout = Blackout.new()
 	add_child(nodBlackout)
 	nodBlackout.setup(self)
@@ -191,6 +196,7 @@ func shift(vc3Offset: Vector3) -> void:
 	for intLevel: int in dicGuards:
 		for nodGuard: CorpGuard in dicGuards[intLevel]:
 			nodGuard.shift(vc3Offset)
+	nodHolds.shift(vc3Offset)
 	nodRide.shift(vc3Offset)
 
 
@@ -231,6 +237,7 @@ func clear() -> void:
 		for nodGuard: CorpGuard in dicGuards[intLevel]:
 			nodGuard.queue_free()
 	dicGuards.clear()
+	nodHolds.clear()
 	nodFight.forget_all()
 	nodSquad.nodBoards = null
 	nodButton = null
@@ -301,7 +308,7 @@ func _put(intLevel: int, intMany: int, vc3From: Vector3, fltLeast: float, fltMos
 			continue
 		intLast = intTries
 		arrAt.append(vc3At)
-		var nodGuard: CorpGuard = CorpGuard.new()
+		var nodGuard: CorpGuard = GuardSuppressor.make(enmKind)
 		nodGuard.setup_guard(nodTower, intLevel, nodFight, nodNav, enmKind)
 		if arrWear[arrOut.size()]:
 			nodGuard.wear_plates(load(CorpGuard.STR_PLATES) as PlateSettings)

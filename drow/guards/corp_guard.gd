@@ -11,17 +11,19 @@ extends Fighter
 ## is hurt. Those with more of it push: towards you, from cover to cover, while a friend keeps you busy, or alone.
 ##
 ## Veterans come in pairs (pair_with): they walk together, stay near each other, take turns pushing and come at you from two sides. Any of them may wear body
-## armour (Fighter.wear_plates).
+## armour (Fighter.wear_plates). The mage and the tech one hold you up: they are GuardSuppressors, which GuardSuppressor.make() makes.
 
 ## It has begun to wonder about something; it knows somebody is there.
 signal wondered
 signal learned
 
-enum Kind { SECURITY, VETERAN, ZEALOT }
+enum Kind { SECURITY, VETERAN, ZEALOT, MAGE, TECH }
 const DIC_KINDS: Dictionary[Kind, String] = {
 	Kind.SECURITY: "res://drow/guards/guard.tres",
 	Kind.VETERAN: "res://drow/guards/veteran.tres",
 	Kind.ZEALOT: "res://drow/guards/zealot.tres",
+	Kind.MAGE: "res://drow/guards/mage.tres",
+	Kind.TECH: "res://drow/guards/tech.tres",
 }
 const STR_PLATES: String = "res://drow/guards/body_armour.tres"
 
