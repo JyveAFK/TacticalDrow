@@ -7,3 +7,10 @@
 script = ExtResource("1_set")
 resRifle = ExtResource("2_rifle")
 fltGungHo = 0.5
+fltSeesAsideAlert = 80.0
+fltTurns = 420.0
+fltHearsRun = 5.0
+fltHearsWalk = 2.0
+fltFooledFor = 1.0
+fltWatches = 2.5
+bolBehindFirst = true

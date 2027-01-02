@@ -28,6 +28,7 @@ func run() -> void:
 	await _check_bolt()
 	await _check_mana()
 	await _check_blink()
+	await _check_fooled()
 	await _check_pulse()
 	await _check_healer_key()
 	await _check_by_themselves()
@@ -122,6 +123,116 @@ func _check_blink() -> void:
 		if nodPlayer.nodWalker.global_position.distance_to(vc3Spot) > 0.3 or nodWorld.nodNav.walk(vc3Spot, vc3From, Spells.FLT_ON_FOOT) == INF or not nodWorld.nodFight.is_clear(vc3Spot + Vector3.UP * 0.3, vc3Spot + Vector3.UP * 1.8):
 			intBad += 1
 	_expect(intFound > 20 and intBad == 0, "60 looks about: %d spots to blink to, %d of them bad" % [intFound, intBad])
+
+
+## A blink to behind a guard who has you in sight: it stares at where you were, then looks about and finds you. A shot from there brings it round sooner, but not at
+## once. Without a blink it watches longer. The team still sees all round.
+func _check_fooled() -> void:
+	var nodYou: HitBody = nodWorld.nodPlayer.nodBody
+	var bolWasLoose: bool = nodSquad.bolLoose
+	nodSquad.bolLoose = false
+	for nodMate: TeamMate in nodSquad.arrMates:
+		nodMate.nodBody.bolAbsent = true
+		nodMate.process_mode = Node.PROCESS_MODE_DISABLED # Nor do they shoot at the guard.
+	for enmKind: CorpGuard.Kind in [CorpGuard.Kind.SECURITY, CorpGuard.Kind.VETERAN] as Array[CorpGuard.Kind]:
+		var strWho: String = "Security" if enmKind == CorpGuard.Kind.SECURITY else "A veteran"
+		var fltStares: float = (load(CorpGuard.DIC_KINDS[enmKind]) as FighterSettings).fltFooledFor
+		var fltLeast: float = INF
+		var fltMost: float = 0.0
+		var fltOffMost: float = 0.0
+		for intTry: int in range(4):
+			var nodGuard: CorpGuard = await _watched_by(enmKind)
+			var vc3Was: Vector3 = nodYou.global_position
+			nodSpells._blink(_behind(nodGuard))
+			var arrOff: Array[float] = [0.0, 0.0]
+			var fltTook: float = await _until(func() -> bool:
+				arrOff[1] += 1.0 / 60.0
+				if arrOff[1] < fltStares - 0.1:
+					arrOff[0] = maxf(arrOff[0], _off(nodGuard, vc3Was))
+				return nodGuard.bolSees, 12.0)
+			fltLeast = minf(fltLeast, fltTook)
+			fltMost = maxf(fltMost, fltTook)
+			fltOffMost = maxf(fltOffMost, arrOff[0])
+			_clear_floor()
+			await _seconds(0.2)
+		_expect(fltLeast >= fltStares and fltMost < 8.0, "%s finds you behind them %.1f to %.1f s after a blink" % [strWho, fltLeast, fltMost])
+		_expect(fltOffMost < 35.0, "Until then it looks at where you were, %.0f degrees off at most" % fltOffMost)
+		var nodShotAt: CorpGuard = await _watched_by(enmKind)
+		nodSpells._blink(_behind(nodShotAt))
+		await _seconds(0.3)
+		_expect(not nodShotAt.bolSees, "It hasn't seen you")
+		nodShotAt.hear(nodYou, nodYou.eye())
+		var fltTurn: float = await _until(func() -> bool: return _off(nodShotAt, nodYou.global_position) < 15.0, 4.0)
+		_expect(fltTurn > 0.3 and fltTurn < 0.9 and not nodShotAt.is_fooled_by(nodYou), "A shot from behind: it is round after %.2f s" % fltTurn)
+		_clear_floor()
+		await _seconds(0.2)
+		var nodWatches: CorpGuard = await _watched_by(enmKind)
+		_place_you(_behind(nodWatches), nodWatches.global_position)
+		await _seconds(0.25) # Until it has looked again.
+		var fltFound: float = await _until(func() -> bool: return nodWatches.bolSees, 15.0)
+		_expect(fltFound > nodWatches.resFighter.fltWatches - 0.3 and fltFound < 14.0, "Behind them without a blink: found after %.1f s" % fltFound)
+		_clear_floor()
+		await _seconds(0.2)
+	var nodLooks: TeamMate = nodSquad.arrMates[0]
+	for intTry: int in range(8): # Anew if something low is in between.
+		_clear_floor()
+		await _seconds(0.1)
+		var nodFront: CorpGuard = await _watched_by(CorpGuard.Kind.SECURITY)
+		var vc3Away: Vector3 = _behind(nodFront) - nodFront.global_position
+		nodLooks.put_at(_behind(nodFront), atan2(-vc3Away.x, -vc3Away.z)) # Its back to it.
+		if nodWorld.nodFight.can_see(nodLooks.nodBody.eye(), nodFront.nodBody):
+			break
+	nodSquad.bolLoose = true # It may have been told to hold its fire meanwhile.
+	nodLooks.alarm()
+	nodLooks._look(0.16)
+	_expect(nodLooks.bolSees, "Your team still sees all round")
+	_clear_floor()
+	nodSquad.bolLoose = bolWasLoose
+	for nodMate: TeamMate in nodSquad.arrMates:
+		nodMate.nodBody.bolAbsent = false
+		nodMate.process_mode = Node.PROCESS_MODE_INHERIT
+	await _seconds(0.2)
+
+
+## One who has you in sight, with room behind it.
+func _watched_by(enmKind: CorpGuard.Kind) -> CorpGuard:
+	var nodYou: HitBody = nodWorld.nodPlayer.nodBody
+	var nodGuard: CorpGuard = null
+	for intTry: int in range(30):
+		var arrAt: Array[Vector3] = _pair(7.0)
+		_place_you(arrAt[0], arrAt[1])
+		nodGuard = CorpGuard.new()
+		nodGuard.setup_guard(nodWorld.nodTower, mission().intHere, nodWorld.nodFight, nodWorld.nodNav, enmKind)
+		mission().add_child(nodGuard)
+		mission().dicGuards[mission().intHere].append(nodGuard)
+		var vc3Way: Vector3 = arrAt[0] - arrAt[1]
+		nodGuard.put_at(arrAt[1], atan2(-vc3Way.x, -vc3Way.z))
+		nodGuard.resFighter = nodGuard.resFighter.duplicate() as FighterSettings
+		nodGuard.resFighter.fltReacts = 100.0 # It only looks.
+		nodGuard.fltCoverWait = 100.0
+		nodGuard.hear(nodYou, nodYou.eye())
+		await _until(func() -> bool: return nodGuard.bolSees, 1.0)
+		if nodGuard.bolSees and _behind(nodGuard) != Vector3.INF:
+			return nodGuard
+		_clear_floor()
+		await _seconds(0.1)
+	_expect(false, "A guard with room behind it")
+	return nodGuard
+
+
+## A spot 3 m behind it, in the open; INF: none.
+func _behind(nodGuard: CorpGuard) -> Vector3:
+	var vc3Want: Vector3 = nodGuard.global_position + nodGuard.global_basis.z * 3.0
+	var vc3At: Vector3 = nodWorld.nodNav.nearest(vc3Want)
+	if vc3At.distance_to(vc3Want) > 0.5 or not nodWorld.nodFight.is_clear(nodGuard.nodBody.eye(), vc3At + Vector3.UP * 1.2):
+		return Vector3.INF
+	return vc3At
+
+
+## How far from a spot it looks, degrees.
+func _off(nodGuard: CorpGuard, vc3At: Vector3) -> float:
+	var vc3Way: Vector3 = vc3At - nodGuard.global_position
+	return rad_to_deg(absf(angle_difference(nodGuard.fltHeading, atan2(-vc3Way.x, -vc3Way.z))))
 
 
 func _check_pulse() -> void:

@@ -6,6 +6,10 @@ extends Bot
 const FLT_LOOK_EVERY: float = 0.16
 ## It fires when it looks this nearly the right way, radians.
 const FLT_FACING: float = 0.22
+## Faster than this somebody runs, and walks, as far as others hear it, metres a second. Lower than FLT_LOW_DOWN they are crouched, metres.
+const FLT_RUNS: float = 3.2
+const FLT_WALKS: float = 1.0
+const FLT_LOW_DOWN: float = 1.5
 ## How far to either side of its door it can shoot, radians.
 const FLT_SEAT_ARC: float = 1.2
 ## Added to how far off its shots go when it only knows where they were, degrees.
@@ -45,6 +49,10 @@ var fltChoke: float = 0.0
 ## Struck by the arc gun or a shockwave: it can't do anything for this much longer, seconds; and how long ago that last ended.
 var fltStun: float = 0.0
 var fltSinceStun: float = 100.0
+## Who blinked away from it, and for how much longer it doesn't see them, seconds; and whether that is how it lost them.
+var nodFooledBy: HitBody
+var fltFooled: float = 0.0
+var bolWasFooled: bool = false
 var bolInGas: bool = false
 var bolChokes: bool = false
 var fltAirWait: float = 0.0
@@ -75,6 +83,7 @@ func setup_fighter(nodNewFight: Fight, nodNewNav: NavTiles, resNewFighter: Fight
 	resFighter = resNewFighter
 	fltWalkSpeed = resFighter.fltWalk
 	fltRunSpeed = resFighter.fltRun
+	fltTurnsMost = deg_to_rad(resFighter.fltTurns) if resFighter.fltTurns > 0.0 else INF
 	intBulletMask = Combat.INT_GUARD_MASK if enmSide == HitBody.Party.GUARDS else Combat.INT_SHOT_MASK
 	nodPerson = nodLook as PersonAnimator
 	if nodPerson != null:
@@ -123,12 +132,36 @@ func keep_down(fltBy: float) -> void:
 ## A shot of the other side's, fired at vc3From.
 func hear(nodWho: HitBody, vc3From: Vector3) -> void:
 	alarm()
+	_found(nodWho)
 	if not bolSees:
 		nodFight.report(nodBody.enmSide, nodWho, vc3From - Vector3.UP * 1.5)
 
 
 func alarm() -> void:
 	bolAlert = true
+
+
+## Somebody was there and is gone, in a blink: it goes on looking at where they were.
+func fool(nodWho: HitBody) -> void:
+	if resFighter.fltFooledFor <= 0.0:
+		return
+	nodFooledBy = nodWho
+	fltFooled = resFighter.fltFooledFor
+	bolWasFooled = true
+	if nodFoe == nodWho:
+		bolSees = false
+		fltSeen = 0.0
+
+
+func is_fooled_by(nodWho: HitBody) -> bool:
+	return fltFooled > 0.0 and nodFooledBy == nodWho
+
+
+## It knows where they are after all.
+func _found(nodWho: HitBody) -> void:
+	if nodFooledBy == nodWho:
+		fltFooled = 0.0
+		bolWasFooled = false
 
 
 func _on_hurt(objHit: ShotHit) -> void:
@@ -174,6 +207,7 @@ func _physics_process(fltDelta: float) -> void:
 		super(fltDelta)
 		return
 	fltPressed = maxf(fltPressed - fltDelta * 0.3, 0.0)
+	fltFooled = maxf(fltFooled - fltDelta, 0.0)
 	if _is_stunned(fltDelta) or _suffers(fltDelta):
 		super(fltDelta)
 		return
@@ -372,6 +406,7 @@ func _stand(_vc3Foe: Vector3) -> Vector3:
 func _look(fltSince: float) -> void:
 	var vc3Eye: Vector3 = nodBody.eye()
 	var vc3Ahead: Vector3 = -global_basis.z
+	var fltAside: float = deg_to_rad(resFighter.fltSeesAsideAlert if bolAlert else resFighter.fltSeesAside) + 0.001 # Or 180 would leave out who is right behind.
 	var nodBest: HitBody = null
 	var fltBest: float = INF
 	for nodWho: HitBody in nodFight.foes_of(nodBody.enmSide):
@@ -379,8 +414,7 @@ func _look(fltSince: float) -> void:
 		var fltFar: float = vc3Off.length()
 		if fltFar > resFighter.fltSees:
 			continue
-		# In a fight it looks all round; before that, only ahead.
-		if not bolAlert and vc3Ahead.angle_to(Vector3(vc3Off.x, 0.0, vc3Off.z)) > deg_to_rad(resFighter.fltSeesAside):
+		if is_fooled_by(nodWho) or vc3Ahead.angle_to(Vector3(vc3Off.x, 0.0, vc3Off.z)) > fltAside:
 			continue
 		var fltScore: float = fltFar - (5.0 if nodWho == nodFoe else 0.0)
 		if fltScore < fltBest and nodFight.can_see(vc3Eye, nodWho):
@@ -391,6 +425,7 @@ func _look(fltSince: float) -> void:
 		fltSeen = maxf(fltSeen - fltSince, 0.0)
 		fltNotice = maxf(fltNotice - fltSince * 0.3, 0.0)
 		if bolAlert:
+			_listen()
 			nodFoe = nodFight.nearest_known(nodBody.enmSide, global_position, _reach())
 		return
 	if not bolAlert:
@@ -402,7 +437,22 @@ func _look(fltSince: float) -> void:
 	fltSeen = fltSeen + fltSince if bolSees and nodBest == nodFoe else 0.0
 	nodFoe = nodBest
 	bolSees = true
+	_found(nodBest)
 	nodFight.report(nodBody.enmSide, nodBest, nodBest.global_position)
+
+
+## In a fight: steps close by that it doesn't see give them away.
+func _listen() -> void:
+	if resFighter.fltHearsRun <= 0.0:
+		return
+	for nodWho: HitBody in nodFight.foes_of(nodBody.enmSide):
+		var nodWalks: WalkController = nodWho.get_parent() as WalkController
+		if nodWalks == null or nodWalks.fltSpeed < FLT_WALKS or nodWho.bolUnseen or nodWho.fltHigh < FLT_LOW_DOWN:
+			continue
+		var vc3Off: Vector3 = nodWho.global_position - global_position
+		if absf(vc3Off.y) < Fight.FLT_FLOOR and vc3Off.length() < (resFighter.fltHearsRun if nodWalks.fltSpeed > FLT_RUNS else resFighter.fltHearsWalk):
+			_found(nodWho)
+			nodFight.report(nodBody.enmSide, nodWho, nodWho.global_position)
 
 
 ## How far up or down it minds somebody it can't see, metres.

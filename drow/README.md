@@ -175,6 +175,10 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   needs it. The other classes have no spells. Tab, "Magic", has sliders for costs, damage, healing and reach, and switches for the healer's own casting and for all of it; which spell is the tap and which the hold is on Tab too.
   Run in Godot 4.8 in the cloud: a part of its own in the check, on the test range, whole missions in all three buildings, and looked at in pictures. Not tested: how it feels or sounds, how strong it is for a person, the frame
   rate on a real machine, a real gamepad. The sounds are placeholders.
+- **A blink fools the guards** (2027-01-02): in a fight guards see 80 degrees to either side of where they look, no longer all round, and take about half a second to come right round. Blink, and whoever
+  knew of you stares at where you were for 1.5 s (veterans 1 s), then looks to both sides and behind (veterans behind first). Lost any other way, they watch where you went for 5 s (veterans 2.5, zealots 3) first. A shot, or
+  steps behind them (running 5 m, walking 2 m, crouched none), brings them round sooner. One who finds you still tells all the others. The team sees and turns as before.
+  Run in Godot 4.8 in the cloud: 3 m behind a guard after a blink, standing still, security found you after 3.5 to 4.2 s, a veteran after 1.3 s; whole raids won as before. Not tested: how it feels, how much easier it makes a fight for a person.
 
 Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run (while your stamina lasts), Space jump, C crouch (Ctrl while held), E (held) a lift's button, the computer, the cameras' switch; E a guard from behind, or a manhole,
 Q dreamwalk (into who you look at, or who is best; and home; hold and scroll for one of them),
@@ -283,7 +287,7 @@ others: a whole character too, of whom only the arms are shown. Without a model,
 - `combat/hit_body.gd` (`HitBody`): what bullets hit of you, a mate or a guard, and their health; down and up again.
 - `combat/shooting_target.gd`: a target, on the test range. `combat/guard_rifle.tres`, `combat/mate_rifle.tres`: their rifles.
 - `bots/bot.gd` (`Bot`): somebody who finds their own way (it was `squad/team_mate.gd`). `bots/fighter.gd` (`Fighter`): a Bot that notices, takes cover and
-  shoots. `bots/fighter_settings.gd`: **how well**: `guards/guard.tres` and `squad/mate.tres`. `bots/fight.gd` (`Fight`): who is where, what each side
+  shoots. `bots/fighter_settings.gd`: **how well**: `guards/guard.tres` and `squad/mate.tres`. What guards see and hear in a fight, how fast they turn and how long a blink fools them: its group "In a fight". `bots/fight.gd` (`Fight`): who is where, what each side
   knows, shots heard, finding cover. `bots/person_model.gd` (`PersonModel`): how people look: your own model, the mannequin, or the first boxes.
 - `people/person_animator.gd` (`PersonAnimator`): moves a person, whoever's model it is: all the poses, the hand signals (`_sign()`), falling and getting up. `people/person_pose.gd`
   (`PersonPose`): one pose, and mixing them. `people/person_steps.gd` (`PersonSteps`): where the feet go. **How lightly they step** is `fltGrace` in both: the slider (`PaceSettings`) times `FighterSettings.fltGrace`, which is 0 for
