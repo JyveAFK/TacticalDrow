@@ -27,6 +27,10 @@ const ARR_FILES: Array[String] = [
 @export var arrFound: Array[LoreText] = []
 ## Found in an executive's files.
 @export var arrFiles: Array[LoreText] = []
+## Overheard on a guard's radio (GuardRadio): what they say about their bosses, and what they say once they are nervous. A line for each who speaks, under 90 letters. Most guards
+## don't know whom they work for: they may wonder, but nobody says it, nor the true name.
+@export var arrGossip: Array[LoreText] = []
+@export var arrFears: Array[LoreText] = []
 
 
 static func clans() -> Array[ClanLore]:
@@ -41,4 +45,4 @@ static func story() -> ClanLore:
 
 
 func all() -> Array[LoreText]:
-	return arrFound + arrFiles
+	return arrFound + arrFiles + arrGossip + arrFears

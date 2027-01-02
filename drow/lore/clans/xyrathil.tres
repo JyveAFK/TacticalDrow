@@ -41,6 +41,71 @@ strTitle = "Initiation, last night"
 strText = "You will be told the rest and think that it is a mistake. Xyrathil el Xyrathil: the same word at both ends, and both of them embraced. Every other clan chose a side to stand on. We are on both sides of the door."
 arrWords = Array[int]([1, 2])
 
+[sub_resource type="Resource" id="heard_choir"]
+script = ExtResource("2_text")
+strKey = "heard_choir"
+strTitle = "Overheard: the choir"
+strText = "Forty in the choir. I counted forty-one.
+One of them's a machine.
+Which one?
+They'd like to know too."
+
+[sub_resource type="Resource" id="heard_vote"]
+script = ExtResource("2_text")
+strKey = "heard_vote"
+strTitle = "Overheard: a vote"
+strText = "The light on the board's table voted today.
+For what?
+More light."
+
+[sub_resource type="Resource" id="heard_lift"]
+script = ExtResource("2_text")
+strKey = "heard_lift"
+strTitle = "Overheard: the lift"
+strText = "They blessed the lift this morning.
+Did it help?
+It goes to a floor we haven't got."
+
+[sub_resource type="Resource" id="heard_list"]
+script = ExtResource("2_text")
+strKey = "heard_list"
+strTitle = "Overheard: a list"
+strText = "There's a list upstairs. Streets, houses.
+What sort of list?
+What things will cost. My house is on the second page."
+
+[sub_resource type="Resource" id="heard_moss"]
+script = ExtResource("2_text")
+strKey = "heard_moss"
+strTitle = "Overheard: a promotion"
+strText = "Moss got promoted. Went up on Tuesday.
+Up where?
+That's what the family keeps asking."
+
+[sub_resource type="Resource" id="fear_thanks"]
+script = ExtResource("2_text")
+strKey = "fear_thanks"
+strTitle = "Overheard: a word of thanks"
+strText = "Upstairs is thanking us. By name.
+That's good of them.
+They began with the ones who don't answer."
+
+[sub_resource type="Resource" id="fear_song"]
+script = ExtResource("2_text")
+strKey = "fear_song"
+strTitle = "Overheard: what they sing"
+strText = "The choir's singing. At this hour?
+What are they singing?
+The names on our shift."
+
+[sub_resource type="Resource" id="fear_date"]
+script = ExtResource("2_text")
+strKey = "fear_date"
+strTitle = "Overheard: the date"
+strText = "They say tonight doesn't change the date.
+What date?
+I don't think I was meant to hear that."
+
 [resource]
 script = ExtResource("1_clan")
 strKey = "xyrathil"
@@ -50,3 +115,5 @@ bolShrine = true
 arrTrueName = Array[String](["Xyrathil", "el", "Xyrathil"])
 arrFound = Array[ExtResource("2_text")]([SubResource("no_kind"), SubResource("the_choir"), SubResource("way_back")])
 arrFiles = Array[ExtResource("2_text")]([SubResource("first_word"), SubResource("board_ascended"), SubResource("same_word")])
+arrGossip = Array[ExtResource("2_text")]([SubResource("heard_choir"), SubResource("heard_vote"), SubResource("heard_lift"), SubResource("heard_list"), SubResource("heard_moss")])
+arrFears = Array[ExtResource("2_text")]([SubResource("fear_thanks"), SubResource("fear_song"), SubResource("fear_date")])

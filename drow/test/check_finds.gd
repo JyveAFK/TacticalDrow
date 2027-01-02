@@ -93,16 +93,92 @@ func _check_radio(intLevel: int) -> void:
 		if nodGuard.nodBody.bolDown:
 			continue
 		nodGuard.go_to(nodWorld.nodTower.stairs_foot(intLevel - 1) if nodGuard.global_position.distance_to(nodWorld.nodTower.stairs_foot(intLevel - 1)) > 12.0 else nodWorld.nodPlayer.nodWalker.global_position)
+		nodRadio.arrLines.clear()
+		nodRadio.fltTalk = 1000.0
 		nodRadio.fltWait = 0.0
 		await _seconds(0.5)
-		_expect(nodRadio.movers().has(nodGuard) and nodRadio.fltSays > 0.0, "The radio: %s" % nodRadio.strSays)
+		_expect(nodRadio.movers().has(nodGuard) and nodRadio.fltSays > 0.0 and not nodRadio.bolTalk, "The radio: %s" % nodRadio.strSays)
 		nodGuard.forget_goal()
+		break
+	await _check_talk(intLevel)
+
+
+## They gossip, which is in the journal once you have heard it out; stop when somebody here knows of you; call whoever fell, and get more nervous with each who doesn't answer.
+func _check_talk(intLevel: int) -> void:
+	var nodRadio: GuardRadio = nodExplore.nodRadio
+	var resClan: ClanLore = nodExplore.objPlan.resClan
+	var arrHere: Array[CorpGuard] = _guards_up(intLevel)
+	_expect(nodRadio.nerves() == GuardRadio.Nerves.CALM and not nodRadio.is_fight(), "Nobody has fallen: they are calm")
+	nodRadio.fltTalk = 0.0
+	nodRadio.fltWait = 0.0
+	await _seconds(0.1)
+	var resFirst: LoreText = nodRadio.resTold
+	if not _expect(resFirst != null and resClan.arrGossip.has(resFirst) and not Journal.has(resClan, resFirst), "They gossip about their bosses"):
 		return
+	arrHere[0].bolAlert = true
+	await _seconds(0.1)
+	_expect(nodRadio.arrLines.is_empty() and not Journal.has(resClan, resFirst), "With somebody here who knows of you they stop in the middle")
+	arrHere[0].bolAlert = false
+	await _hear_out()
+	_expect(Journal.has(resClan, resFirst), "Heard out, it is in the journal: %s" % resFirst.strTitle)
+	# On the floor above, where nobody finds them.
+	var arrAbove: Array[CorpGuard] = _guards_up(intLevel - 1)
+	var objHit: ShotHit = ShotHit.new()
+	objHit.fltDamage = QuietWay.FLT_BLOW
+	arrAbove[0].nodBody.take_hit(objHit)
+	await _seconds(nodRadio.resTalk.fltMissed * 0.5)
+	_expect(nodRadio.intSilent == 0, "Nobody misses them at once")
+	await _seconds(nodRadio.resTalk.fltMissed * 0.5 + 1.0)
+	nodRadio.fltWait = 0.0
+	await _seconds(0.1)
+	_expect(nodRadio.intSilent == 1 and nodRadio.nerves() == GuardRadio.Nerves.UNEASY and nodRadio.strSays.contains(nodRadio.post(intLevel - 1, 0)), "Then they are called: %s" % nodRadio.strSays)
+	nodRadio.intSilent = nodRadio.intLeft
+	await _hear_out()
+	_expect(nodRadio.nerves() == GuardRadio.Nerves.SCARED and nodRadio.arrSaid.any(func(strTalk: String) -> bool: return resClan.arrFears.any(func(resText: LoreText) -> bool: return resText.strText == strTalk) or nodRadio.resTalk.arrScared.has(strTalk)), "With many silent they are scared: %s" % nodRadio.strSays)
+	nodRadio.intSilent = 1
+
+
+func _guards_up(intLevel: int) -> Array[CorpGuard]:
+	var arrOut: Array[CorpGuard] = []
+	for nodGuard: CorpGuard in nodWorld.nodMission.dicGuards[intLevel]:
+		if not nodGuard.nodBody.bolDown:
+			arrOut.append(nodGuard)
+	return arrOut
+
+
+## All of what they are saying, or else of the next thing they say.
+func _hear_out() -> void:
+	var nodRadio: GuardRadio = nodExplore.nodRadio
+	for intI: int in range(2):
+		nodRadio.fltTalk = 0.0
+		for intTick: int in range(20):
+			nodRadio.fltWait = 0.0
+			await nodWorld.get_tree().physics_frame
+			if nodRadio.arrLines.is_empty():
+				break
+
+
+## What they can say: one screen wide, each with a key of its own, and nobody gives the true name away.
+func _check_words() -> void:
+	for resClan: ClanLore in ClanLore.clans():
+		var arrKeys: Array[String] = []
+		for resText: LoreText in resClan.all():
+			if arrKeys.has(resText.strKey):
+				_expect(false, "%s: two texts with the key %s" % [resClan.strName, resText.strKey])
+			arrKeys.append(resText.strKey)
+		var bolFits: bool = not resClan.arrGossip.is_empty() and not resClan.arrFears.is_empty()
+		for resText: LoreText in resClan.arrGossip + resClan.arrFears:
+			for strLine: String in resText.strText.split("\n"):
+				bolFits = bolFits and strLine.length() <= 90
+			for strWord: String in resClan.arrTrueName:
+				bolFits = bolFits and (strWord.length() < 4 or resClan.strName.contains(strWord) or not resText.strText.contains(strWord))
+		_expect(bolFits, "%s: what the guards say fits and tells no true name" % resClan.strName)
 
 
 ## The rest, once you have been on every floor: an archive that has nothing new, and the page on the setup screen.
 func finish() -> void:
 	print("[Check] To find in this raid besides cards: %s" % [arrSeen.map(func(enmWhat: TowerPlan.FindKind) -> String: return FindLook.DIC_NAMES[enmWhat])])
+	_check_words()
 	_expect(arrSeen.size() >= 7, "%d things to find" % arrSeen.size())
 	var resClan: ClanLore = nodExplore.objPlan.resClan
 	nodExplore._read("All of it", resClan, resClan.arrFound, 1)
