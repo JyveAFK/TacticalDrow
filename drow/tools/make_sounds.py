@@ -324,6 +324,30 @@ def plates():
     save("plates_crack", snap + np.sin(2 * np.pi * 95 * t) * fade(n, 0.07) * 1.2 + np.sin(2 * np.pi * 620 * t) * late(0.42, 0.06) * 0.35, 0.75)
 
 
+def suppressors():
+    """The Suppressors': lightning and the wand filling again, something thrown, foam, thorns, the slow, a disease coming out, and the brain jammer."""
+    n = int(0.8 * RATE)
+    t = np.arange(n) / RATE
+    crackle = noise(0.8, 2200, 14000) * (np.random.default_rng(11).random(n // 160 + 1).repeat(160)[:n] > 0.55) * fade(n, 0.16)
+    save("lightning", noise(0.8, 700, 12000) * fade(n, 0.014) * 1.8 + crackle * 1.2 + np.sin(2 * np.pi * (70 * t + 2.0 * (1 - np.exp(-t * 22)))) * fade(n, 0.12) * 1.1, 0.6)
+    n = int(2.2 * RATE)
+    t = np.arange(n) / RATE
+    save("wand_charge", np.sin(2 * np.pi * (180 * t + 110 * t ** 2)) * np.minimum(1, t * 2) * np.minimum(1, (2.1 - t).clip(0) * 6) * (0.7 + 0.3 * np.sin(2 * np.pi * 11 * t)) + noise(2.2, 4000, 12000) * (t / 2.2) ** 2 * np.minimum(1, (2.1 - t).clip(0) * 6) * 0.25, 0.25)
+    n = int(0.35 * RATE)
+    t = np.arange(n) / RATE
+    save("lob", noise(0.35, 300, 2500) * np.sin(np.pi * t / 0.35) ** 2, 0.3)
+    n = int(1.4 * RATE)
+    t = np.arange(n) / RATE
+    bubbles = np.random.default_rng(12).random(n // 900 + 1).repeat(900)[:n]
+    save("foam", noise(1.4, 500, 4500) * np.minimum(1, t * 30) * fade(n, 0.35) * (0.4 + bubbles) + np.sin(2 * np.pi * (150 + 160 * bubbles) * t) * fade(n, 0.3) * 0.4, 0.45)
+    save("snare", noise(1.4, 200, 1800) * np.minimum(1, t * 12) * fade(n, 0.25) * (0.3 + (bubbles > 0.5)) + np.sin(2 * np.pi * (70 * t + 25 * t ** 2)) * np.minimum(1, t * 8) * fade(n, 0.4) * 0.8, 0.45)
+    save("slow", np.sin(2 * np.pi * (420 * t - 120 * t ** 2)) * np.minimum(1, t * 15) * fade(n, 0.45) * (0.6 + 0.4 * np.sin(2 * np.pi * 7 * t)) + np.sin(2 * np.pi * (210 * t - 60 * t ** 2)) * fade(n, 0.5) * 0.6, 0.4)
+    save("disease", noise(1.4, 150, 1400) * np.minimum(1, t * 6) * fade(n, 0.45) * (0.5 + 0.5 * np.sin(2 * np.pi * 5 * t)) + np.sin(2 * np.pi * 62 * t) * np.minimum(1, t * 6) * fade(n, 0.5) * 0.7, 0.45)
+    n = RATE
+    t = np.arange(n) / RATE
+    save("jammer", np.sin(2 * np.pi * (2600 * t + 30 * np.sin(2 * np.pi * 13 * t))) * np.sin(np.pi * t) ** 2 * 0.4 + np.sin(2 * np.pi * 120 * t) * fade(n, 0.1) * 0.8, 0.2)
+
+
 def save_round(name, sound, loud):
     """One that goes round and round: no fading out at its end."""
     with wave.open(os.path.join(OUT, name + ".wav"), "wb") as out:
@@ -357,3 +381,4 @@ magic()
 radio()
 dark()
 plates()
+suppressors()

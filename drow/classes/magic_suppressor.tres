@@ -1,0 +1,60 @@
+[gd_resource type="Resource" script_class="TeamClass" format=3]
+
+[ext_resource type="Script" path="res://drow/classes/team_class.gd" id="1_class"]
+[ext_resource type="Script" path="res://drow/bots/fighter_settings.gd" id="2_fighter"]
+[ext_resource type="Script" path="res://drow/combat/rifle_settings.gd" id="3_rifle"]
+
+[sub_resource type="Resource" id="rifle"]
+script = ExtResource("3_rifle")
+strName = "Lightning wand"
+enmLook = 12
+strShot = "res://drow/sound/lightning.wav"
+fltLoud = 0.9
+enmFires = 3
+fltRoundsPerMinute = 100.0
+intMagazine = 8
+fltDamage = 34.0
+fltHeadTimes = 1.5
+fltRange = 40.0
+fltReloadSeconds = 2.4
+fltStuns = 1.2
+intJumps = 1
+fltJumpsFar = 4.0
+bolTracer = false
+colTracer = Color(0.75, 0.45, 1, 1)
+
+[sub_resource type="Resource" id="fighter"]
+script = ExtResource("2_fighter")
+resRifle = SubResource("rifle")
+fltRestores = 10.0
+fltGrace = 0.9
+fltSeesAside = 110.0
+fltHealth = 110.0
+fltFirst = 4.0
+fltBest = 1.4
+fltReacts = 0.5
+intBurstLeast = 1
+intBurstMost = 1
+fltPauseLeast = 0.8
+fltPauseMost = 1.4
+fltLikes = 9.0
+
+[resource]
+script = ExtResource("1_class")
+strName = "Magic Suppressor"
+strHint = "Stops guards with spells: a lightning wand, a snare, a slow and a disease cloud. Has mana."
+strShort = "Suppressor"
+strBody = "Suppression"
+colLook = Color(0.95, 0.35, 0.85, 1)
+arrGuns = Array[String](["lightning_wand", "silenced_pistol"])
+resFighter = SubResource("fighter")
+bolCasts = true
+arrTricks = Array[String](["snare", "slow", "disease"])
+strDial = "magic_suppressor"
+enmAbility = 3
+strAbility = "Shockwave"
+strAbilityHint = "Every guard within 12 m with no wall in between is stunned for 5 seconds."
+strSound = "res://drow/sound/shockwave.wav"
+fltCools = 35.0
+fltReach = 12.0
+fltMuch = 5.0

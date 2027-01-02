@@ -32,6 +32,8 @@ var fltFeels: float = 1.0
 var fltHides: float = 1.0
 var fltHelps: float = 1.0
 var bolUnseen: bool = false
+## What makes them slower now, in moving and in everything else.
+var objHinders: Hindrance = Hindrance.new()
 ## Their own shot lights them up for this much longer, seconds: in the dark guards see them then (TowerLights).
 var fltFlash: float = 0.0
 ## Shots at them go this much wider, degrees (in the gunship).
@@ -130,6 +132,7 @@ func take_hit(objHit: ShotHit) -> void:
 	fltHealth = 0.0
 	fltHelped = 0.0
 	bolDown = true
+	objHinders.clear()
 	_set_layer()
 	hurt.emit(objHit)
 	downed.emit(objHit)
@@ -162,7 +165,7 @@ func get_up(fltWith: float) -> void:
 
 ## Whoever is in this body and whoever is in the other change places (DreamWalk): what each can take goes with them. Nobody is told: neither was hit.
 func swap_with(nodOther: HitBody) -> void:
-	for strPart: StringName in [&"fltMost", &"fltHealth", &"fltRestores", &"bolDown", &"fltSinceHurt", &"fltHelped", &"fltFeels", &"fltHides", &"fltHelps", &"bolUnseen"] as Array[StringName]:
+	for strPart: StringName in [&"fltMost", &"fltHealth", &"fltRestores", &"bolDown", &"fltSinceHurt", &"fltHelped", &"fltFeels", &"fltHides", &"fltHelps", &"bolUnseen", &"objHinders"] as Array[StringName]:
 		var varMine: Variant = get(strPart)
 		set(strPart, nodOther.get(strPart))
 		nodOther.set(strPart, varMine)
@@ -176,6 +179,7 @@ func _set_layer() -> void:
 
 func _physics_process(fltDelta: float) -> void:
 	fltSinceHurt += fltDelta
+	objHinders.tick(fltDelta)
 	fltFlash = maxf(fltFlash - fltDelta, 0.0)
 	if not bolDown and fltRestores > 0.0 and fltSinceHurt > fltRestAfter:
 		fltHealth = minf(fltHealth + fltRestores * fltDelta, fltMost)
