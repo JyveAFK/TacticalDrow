@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="RifleSettings" format=3]
+
+[ext_resource type="Script" path="res://drow/combat/rifle_settings.gd" id="1_set"]
+
+[resource]
+script = ExtResource("1_set")
+strName = "Lightning wand"
+strHint = "Lightning that stuns whoever it hits, and jumps on to two more beside them. Not far. Your other hand is free."
+enmLook = 12
+strShot = "res://drow/sound/lightning.wav"
+strReload = "res://drow/sound/wand_charge.wav"
+fltLoud = 0.9
+fltDraw = 0.5
+enmFires = 3
+bolAutomatic = false
+fltRoundsPerMinute = 100.0
+intMagazine = 8
+fltDamage = 28.0
+fltHeadTimes = 1.5
+fltRange = 28.0
+fltReloadSeconds = 2.2
+fltStuns = 2.5
+intJumps = 2
+fltJumpsFar = 5.0
+fltHip = 0.8
+fltAimed = 0.1
+fltMoving = 0.8
+fltPerShot = 0.4
+fltKickUp = 0.9
+fltKickSide = 0.3
+fltKickStays = 0.1
+fltShove = 0.05
+fltAimedView = 56.0
+fltAimedLook = 0.7
+bolTracer = false
+colTracer = Color(0.75, 0.45, 1, 1)

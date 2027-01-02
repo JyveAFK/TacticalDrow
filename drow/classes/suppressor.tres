@@ -41,13 +41,16 @@ fltLikes = 9.0
 
 [resource]
 script = ExtResource("1_class")
-strName = "Suppressor"
-strHint = "Stops guards from doing anything: stuns them, or gasses them out. Senses electronics."
+strName = "Tech Suppressor"
+strHint = "Stops guards with machines: an arc gun, tear gas, sticky foam and a brain jammer. Senses electronics."
+strShort = "Suppressor"
 strBody = "Suppression"
 colLook = Color(0.3, 0.7, 1, 1)
 arrGuns = Array[String](["arc_gun", "gas_launcher"])
 resFighter = SubResource("fighter")
 bolSensesTech = true
+arrTricks = Array[String](["foam", "jammer"])
+strDial = "tech_suppressor"
 enmAbility = 3
 strAbility = "Shockwave"
 strAbilityHint = "Every guard within 12 m with no wall in between is stunned for 5 seconds."

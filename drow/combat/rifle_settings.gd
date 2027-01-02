@@ -5,7 +5,7 @@ extends Resource
 
 enum Weight { LIGHT, MEDIUM, HEAVY }
 ## How it is built and held (RifleModel).
-enum Look { RIFLE, PISTOL, SMG, SHOTGUN, MACHINE_GUN, MINIGUN, LAUNCHER, BURST, CROSSBOW, COMPACT, ARC, GAS }
+enum Look { RIFLE, PISTOL, SMG, SHOTGUN, MACHINE_GUN, MINIGUN, LAUNCHER, BURST, CROSSBOW, COMPACT, ARC, GAS, WAND }
 ## What comes out: bullets (a bolt too), a grenade that goes off where it lands, a can of tear gas, or a spark that jumps on.
 enum Fires { BULLET, GRENADE, GAS, ARC }
 

@@ -49,6 +49,16 @@ func set_up(enmGas: GasType, fltSight: float, nodNewSun: DirectionalLight3D) -> 
 	intMaxSteps = 72
 
 
+## The disease cloud's colours, and it hides less. Before it enters the tree.
+func be_disease() -> void:
+	intType = GasType.CUSTOM
+	fltVisibility = MagicSettings.shared().fltDiseaseSight
+	colLit = Color(0.55, 0.72, 0.22)
+	colMid = Color(0.34, 0.5, 0.14)
+	colShade = Color(0.2, 0.32, 0.1)
+	colLine = Color(0.08, 0.15, 0.04)
+
+
 func _build_mesh() -> void:
 	super()
 	_resMaterial.render_priority = Material.RENDER_PRIORITY_MAX - 1 # What a sense shows is drawn over it (Senses).

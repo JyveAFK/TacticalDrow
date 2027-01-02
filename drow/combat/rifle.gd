@@ -49,6 +49,7 @@ const DIC_CLASS_GUNS: Dictionary[String, String] = {
 	"compact_smg": "res://drow/combat/weapons/compact_smg.tres",
 	"arc_gun": "res://drow/combat/weapons/arc_gun.tres",
 	"gas_launcher": "res://drow/combat/weapons/gas_launcher.tres",
+	"lightning_wand": "res://drow/combat/weapons/lightning_wand.tres",
 }
 const INT_CARRIES: int = 2
 ## The barrels of a minigun: turns a second at full speed, and how much longer they take to stop than to start.
@@ -408,9 +409,10 @@ func _physics_process(fltDelta: float) -> void:
 	var bolAims: bool = bolHands and nodMends == null and not is_reloading() and Input.is_action_pressed("drow_aim")
 	fltAim = move_toward(fltAim, 1.0 if bolAims else 0.0, fltDelta / resSettings.fltAimSeconds)
 	fltBloom = maxf(fltBloom - resSettings.fltSettles * fltDelta, 0.0)
-	fltWait = maxf(fltWait - fltDelta, -fltDelta) # Below 0: what is left of this tick counts towards the next shot.
+	var fltHands: float = fltDelta * (nodBody.objHinders.wits() if nodBody != null else 1.0) # Slowed, you load and fire slower.
+	fltWait = maxf(fltWait - fltHands, -fltHands) # Below 0: what is left of this tick counts towards the next shot.
 	if is_reloading():
-		fltReload -= fltDelta
+		fltReload -= fltHands
 		if fltReload <= 0.0:
 			_loaded()
 	# One by one: a pull on the trigger is enough of it.

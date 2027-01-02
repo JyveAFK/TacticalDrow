@@ -14,7 +14,7 @@ const STR_KEYS: String = "Tap a key for the first on its list. Press and hold fo
 const STR_PACE: String = "Try it: change something, close this, walk about, and open it again. It is kept."
 
 const STR_TEAM: String = "Each has the guns of their class, which are yours while you are in them, and one skill that only you can set off, from inside."
-const STR_MAGIC: String = "What spells cost and do, yours and the healer's. Each of you has 100 mana. It is kept."
+const STR_MAGIC: String = "What spells cost and do, yours, the healer's and the magic Suppressor's. Each of you has 100 mana. It is kept."
 const STR_JOURNAL: String = "What you found in side rooms, over all your raids: diaries, archives and private files. Not all of it is true."
 
 const STR_SIGHT: String = "The dark, for you and for the guards. N changes how you see. It is kept."

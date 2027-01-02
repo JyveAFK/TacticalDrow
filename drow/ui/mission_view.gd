@@ -385,7 +385,7 @@ func _draw_class(intI: int, vc2At: Vector2) -> void:
 	var nodAbilities: ClassAbilities = nodSquad.nodAbilities
 	var resClass: TeamClass = nodAbilities.class_of(intI)
 	var bolReady: bool = nodAbilities.arrWait[intI] <= 0.0 or nodAbilities.arrLeft[intI] > 0.0
-	draw_string(resFont, vc2At, resClass.strName, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12, resClass.colLook.lightened(0.15) if bolReady else Ui.COL_SOFT)
+	draw_string(resFont, vc2At, resClass.strShort if resClass.strShort != "" else resClass.strName, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12, resClass.colLook.lightened(0.15) if bolReady else Ui.COL_SOFT)
 	if not bolReady:
 		draw_rect(Rect2(vc2At + Vector2(0.0, 3.0), Vector2(FLT_CLASS * nodAbilities.share(intI), 1.0)), resClass.colLook)
 
