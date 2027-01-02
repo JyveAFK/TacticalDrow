@@ -41,6 +41,71 @@ strTitle = "The word on the foundation stone"
 strText = "Under the lobby is a stone with one word on it: Haldhaven. The guide says it is the builder's name. It is ours."
 arrWords = Array[int]([0])
 
+[sub_resource type="Resource" id="heard_doors"]
+script = ExtResource("2_text")
+strKey = "heard_doors"
+strTitle = "Overheard: the director's doors"
+strText = "Ever seen the Director of Maintenance?
+Heard the doors. They open before anybody's there.
+They don't open for me with the card."
+
+[sub_resource type="Resource" id="heard_cake"]
+script = ExtResource("2_text")
+strKey = "heard_cake"
+strTitle = "Overheard: birthday cake"
+strText = "They let Marsh go. Over a birthday cake.
+Over cake?
+Over the candles. Nobody could say who had lit them."
+
+[sub_resource type="Resource" id="heard_hum"]
+script = ExtResource("2_text")
+strKey = "heard_hum"
+strTitle = "Overheard: no music in the lift"
+strText = "Forty floors, and no music in the lift.
+Hum something, then.
+I did. Two people from upstairs asked me where I had learnt it."
+
+[sub_resource type="Resource" id="heard_hair"]
+script = ExtResource("2_text")
+strKey = "heard_hair"
+strTitle = "Overheard: head office fashion"
+strText = "Why do they all wear their hair over their ears up there?
+Head office fashion.
+For thirty years?"
+
+[sub_resource type="Resource" id="heard_lamp"]
+script = ExtResource("2_text")
+strKey = "heard_lamp"
+strTitle = "Overheard: a lamp"
+strText = "My lamp flickered while I was cross with the printer.
+Don't write that down.
+I reported it. They were so kind about it that I can't sleep."
+
+[sub_resource type="Resource" id="fear_burned"]
+script = ExtResource("2_text")
+strKey = "fear_burned"
+strTitle = "Overheard: did anything burn?"
+strText = "Upstairs wants to know if anything burned.
+Burned? What has that got to do with it?
+They sounded as if they were hoping I'd say no."
+
+[sub_resource type="Resource" id="fear_knocked"]
+script = ExtResource("2_text")
+strKey = "fear_knocked"
+strTitle = "Overheard: the best doors in the city"
+strText = "Best doors in the city. So how did they get in?
+Upstairs isn't asking that.
+What are they asking?
+Whether it knocked."
+
+[sub_resource type="Resource" id="fear_locked"]
+script = ExtResource("2_text")
+strKey = "fear_locked"
+strTitle = "Overheard: the top floors"
+strText = "The top floors have just locked themselves.
+With us outside?
+With us outside."
+
 [resource]
 script = ExtResource("1_clan")
 strKey = "nullhaven"
@@ -50,3 +115,5 @@ bolShrine = false
 arrTrueName = Array[String](["Haldhaven", "li", "Vharzeryn"])
 arrFound = Array[ExtResource("2_text")]([SubResource("house_rules"), SubResource("why_walls"), SubResource("the_warden")])
 arrFiles = Array[ExtResource("2_text")]([SubResource("fire_word"), SubResource("board_maintenance"), SubResource("wall_word")])
+arrGossip = Array[ExtResource("2_text")]([SubResource("heard_doors"), SubResource("heard_cake"), SubResource("heard_hum"), SubResource("heard_hair"), SubResource("heard_lamp")])
+arrFears = Array[ExtResource("2_text")]([SubResource("fear_burned"), SubResource("fear_knocked"), SubResource("fear_locked")])
