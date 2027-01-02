@@ -137,7 +137,7 @@ func _running() -> void:
 	var nodSwitch: UseScreen = nodMission.dicSwitches.get(intLevel)
 	if nodSwitch != null and nodSwitch.enmLook == UseScreen.Look.READY:
 		_add(nodSwitch, "Camera switch")
-	if intLevel == nodMission.resSettings.intFloors and nodMission.nodVault.enmLook == UseScreen.Look.READY:
+	if intLevel == nodMission.resSettings.intFloors and nodMission.nodVault != null and nodMission.nodVault.enmLook == UseScreen.Look.READY:
 		_add(nodMission.nodVault, "Data vault")
 	if nodTower.nodLights.dicBoxes.has(intLevel):
 		_add(nodTower.nodLights.dicBoxes[intLevel].nodAll, "Lights")

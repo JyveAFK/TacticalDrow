@@ -86,13 +86,13 @@ func _switch_building() -> void:
 
 
 func _name_building() -> void:
-	nodBuilding.text = "Building: %s" % (["raid, a dungeon to explore", "wide, with rooms", "the first tower"] as Array[String])[TowerMissionSettings.enmBuilding]
+	nodBuilding.text = "Building: %s" % (["raid, a dungeon to explore", "wide, with rooms", "the first tower", "the Chairman"] as Array[String])[TowerMissionSettings.enmBuilding]
 
 
 func _choose(enmWay: TowerMissionSettings.Way) -> void:
 	TowerMissionSettings.enmAsked = enmWay
 	nodMenu.hide()
-	if TowerMissionSettings.chosen().bolRaid:
+	if TowerMissionSettings.chosen().bolRaid and not TowerMissionSettings.chosen().bolNearBoss:
 		nodBriefing.show()
 		nodBriefing.open()
 	else:

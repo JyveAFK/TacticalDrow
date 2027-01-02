@@ -348,6 +348,42 @@ def plates():
     save("plates_crack", snap + np.sin(2 * np.pi * 95 * t) * fade(n, 0.07) * 1.2 + np.sin(2 * np.pi * 620 * t) * late(0.42, 0.06) * 0.35, 0.75)
 
 
+def boss():
+    """The Chairman: waking, the barrels' wind-up, vents, recharging, breaking open, setting off, the blade going up, and the end. Dice of its own, so the others stay as they are."""
+    dice = np.random.default_rng(41)
+
+    def hiss(seconds, low, high):
+        n = int(seconds * RATE)
+        f = np.fft.rfftfreq(n, 1.0 / RATE)
+        out = np.fft.irfft(np.exp(2j * np.pi * dice.random(f.size)) * ((f > low) & (f < high)), n)
+        return out / np.max(np.abs(out))
+
+    def sweep(t, start, end, seconds):
+        return np.cumsum(start + (end - start) * np.clip(t / seconds, 0, 1)) / RATE
+
+    def time(seconds):
+        n = int(seconds * RATE)
+        return n, np.arange(n) / RATE
+
+    n, t = time(1.6)
+    growl = np.sign(np.sin(2 * np.pi * sweep(t, 46, 70, 1.3))) * 0.5 + np.sin(2 * np.pi * sweep(t, 92, 140, 1.3)) * 0.5
+    save("boss_wakes", growl * np.minimum(1, t * 3) * np.minimum(1, (1.6 - t) * 4) + hiss(1.6, 200, 1500) * np.exp(-((t - 1.1) / 0.08) ** 2), 0.65)
+    n, t = time(1.1)
+    save("boss_winds", (np.sin(2 * np.pi * sweep(t, 120, 880, 1.05)) + 0.5 * np.sin(2 * np.pi * sweep(t, 240, 1760, 1.05))) * (0.25 + 0.75 * t / 1.1) * (0.7 + 0.3 * np.sign(np.sin(2 * np.pi * sweep(t, 6, 30, 1.05)))), 0.6)
+    n, t = time(2.6)
+    save("boss_vents", hiss(2.6, 1200, 9000) * np.minimum(1, t * 25) * fade(n, 0.9) + np.sin(2 * np.pi * 85 * t) * fade(n, 0.08) * 1.5, 0.6)
+    n, t = time(5.6)
+    save("boss_charges", (np.sin(2 * np.pi * 100 * t) + 0.6 * np.sign(np.sin(2 * np.pi * 50 * t)) * (0.5 + 0.5 * np.sin(2 * np.pi * 9 * t)) + 0.3 * np.sin(2 * np.pi * sweep(t, 300, 900, 5.6))) * np.minimum(1, t * 6), 0.4)
+    n, t = time(1.5)
+    save("boss_breaks", hiss(1.5, 150, 7000) * fade(n, 0.12) * 1.5 + np.sin(2 * np.pi * sweep(t, 110, 35, 0.8)) * fade(n, 0.4) * 1.5 + hiss(1.5, 800, 5000) * np.exp(-((t - 0.45) / 0.05) ** 2), 0.85)
+    n, t = time(0.9)
+    save("boss_rushes", (np.sign(np.sin(2 * np.pi * sweep(t, 60, 150, 0.7))) * 0.5 + np.sin(2 * np.pi * sweep(t, 180, 420, 0.7))) * np.minimum(1, t * 10) * np.minimum(1, (0.9 - t) * 6), 0.7)
+    n, t = time(0.6)
+    save("boss_raises", hiss(0.6, 2500, 9000) * np.sin(np.pi * np.clip(t / 0.5, 0, 1)) ** 2 * 0.8 + np.sin(2 * np.pi * sweep(t, 700, 1900, 0.45)) * np.minimum(1, t * 8) * fade(n, 0.3) * 0.6, 0.55)
+    n, t = time(2.4)
+    save("boss_dies", (np.sin(2 * np.pi * sweep(t, 320, 28, 2.1)) + 0.5 * np.sign(np.sin(2 * np.pi * sweep(t, 160, 14, 2.1)))) * np.minimum(1, (2.4 - t) * 2) + hiss(2.4, 100, 2500) * np.exp(-((t - 2.0) / 0.06) ** 2) * 1.5, 0.7)
+
+
 def save_round(name, sound, loud):
     """One that goes round and round: no fading out at its end."""
     with wave.open(os.path.join(OUT, name + ".wav"), "wb") as out:
@@ -382,3 +418,4 @@ radio()
 dark()
 suppressors()
 plates()
+boss()

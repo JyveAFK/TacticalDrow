@@ -20,6 +20,8 @@ var bolSickness: bool = false
 ## How hard it hits body armour (RifleSettings.fltBreaks). bolInside: armour is no help, as against gas. bolOnPlates: armour took most of it (HitBody).
 var fltBreaks: float = 1.0
 var bolInside: bool = false
+## Fire or an explosion: it gets in everywhere, from whichever side it comes.
+var bolBlast: bool = false
 var bolOnPlates: bool = false
 ## Which of the body's shapes it hit.
 var intShape: int = 0

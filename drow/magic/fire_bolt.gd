@@ -179,6 +179,7 @@ func _hurt(nodWho: Node3D, fltDamage: float) -> ShotHit:
 	objHit.vc3Way = vc3Way
 	objHit.vc3Normal = -vc3Way
 	objHit.fltDamage = fltDamage
+	objHit.bolBlast = true
 	objHit.objStruck = nodWho
 	objHit.nodBy = nodBy
 	nodWho.call("take_hit", objHit)

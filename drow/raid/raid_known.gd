@@ -121,7 +121,7 @@ func route() -> Array[String]:
 			arrOut.append(strLine)
 	arrOut.append("A locked door opens with the key card that lies on its floor.")
 	arrOut.append("Side rooms are off the way, and always worth a look.")
-	arrOut.append("With the data, a lift down there takes you straight back to the roof.")
+	arrOut.append(("With the data" if objPlan.resBoss == null else "With %s" % objPlan.resBoss.strGear) + ", a lift down there takes you straight back to the roof.")
 	return arrOut
 
 
@@ -134,7 +134,7 @@ func _line(intLevel: int) -> String:
 	strFloor += ", %s: " % objPlan.arrLevels[intLevel].strName.to_lower()
 	var arrBits: Array[String] = []
 	if intLevel == objPlan.intFloors:
-		arrBits.append("the data is here")
+		arrBits.append("the data is here" if objPlan.resBoss == null else "%s is here" % objPlan.resBoss.strName)
 	elif not knows_way_on(intLevel):
 		arrBits.append("way down not known")
 	else:

@@ -51,6 +51,10 @@ const DIC_CLASS_GUNS: Dictionary[String, String] = {
 	"gas_launcher": "res://drow/combat/weapons/gas_launcher.tres",
 	"lightning_wand": "res://drow/combat/weapons/lightning_wand.tres",
 }
+## Taken from a boss (BossSpoils): a third one, once it is yours.
+const DIC_SPOILS: Dictionary[String, String] = {
+	"chairmans_gun": "res://drow/boss/chairmans_gun.tres",
+}
 const INT_CARRIES: int = 2
 ## The barrels of a minigun: turns a second at full speed, and how much longer they take to stop than to start.
 const FLT_TURNS: float = 9.0
@@ -208,7 +212,7 @@ static func choices(arrKeys: Array) -> Array[DialList.Choice]:
 
 
 static func settings_of(strKey: String) -> RifleSettings:
-	return load(DIC_GUNS.get(strKey, DIC_CLASS_GUNS.get(strKey, "")) as String) as RifleSettings
+	return load(DIC_GUNS.get(strKey, DIC_CLASS_GUNS.get(strKey, DIC_SPOILS.get(strKey, ""))) as String) as RifleSettings
 
 
 ## Takes along what the list says now. Whatever you had already keeps the rounds in it; if the one in your hands stays behind, you have the first.
