@@ -13,6 +13,8 @@ const COL_SEES: Color = Color(0.5, 0.2, 0.95)
 const DIC_WORDS: Dictionary[TowerPlan.DisplayKind, Array] = {
 	TowerPlan.DisplayKind.CAMERAS: ["CAMERAS ON", "TURNING OFF", "CAMERAS OFF", Color(1.0, 0.08, 0.05), COL_READY],
 	TowerPlan.DisplayKind.DATA: ["DATA VAULT", "COPYING", "DATA TAKEN", COL_GOOD, COL_READY],
+	TowerPlan.DisplayKind.GENERATOR: ["GENERATOR\nRUNNING", "OVERLOADING", "BURNT OUT", Color(1.0, 0.08, 0.05), COL_READY],
+	TowerPlan.DisplayKind.SERVERS: ["SERVERS\nRUNNING", "WIPING", "WIPED", COL_GOOD, COL_READY],
 	TowerPlan.DisplayKind.POWER: ["LIGHTS\nFLOOR BELOW", "CUTTING", "LIGHTS OUT", Color(1.0, 0.08, 0.05), COL_READY],
 	TowerPlan.DisplayKind.LOCKER: ["ARMOURY\nLOCKED", "FORCING IT", "OPEN", COL_GOOD, Color(1.0, 0.3, 0.2)],
 	TowerPlan.DisplayKind.FILES: ["PRIVATE\nFILES", "READING", "FILES TAKEN", COL_GOOD, Color(1.0, 0.72, 0.35)],

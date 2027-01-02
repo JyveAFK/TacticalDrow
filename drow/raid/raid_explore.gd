@@ -22,6 +22,8 @@ var nodRadio: GuardRadio = GuardRadio.new()
 var arrTried: Array[TowerPlan.Door] = []
 var fltArmour: float = 0.0
 var intBarsLifted: int = 0
+## The doors that were locked or barred until you came (DungeonPlan.door_key()).
+var arrOpened: Array[String] = []
 var strNote: String = ""
 var fltNote: float = 0.0
 var fltWait: float = 0.0
@@ -34,7 +36,7 @@ func setup(nodNewMission: TowerMission) -> void:
 	nodMission = nodNewMission
 	nodTower = nodMission.nodTower
 	objPlan = nodTower.objPlan as DungeonPlan
-	objKnown = RaidKnown.new(objPlan, nodMission.resSettings.fltIntel)
+	objKnown = nodMission.resSettings.known(objPlan)
 	nodTake = nodMission._sound("res://drow/sound/done.wav", -10.0)
 	nodOpen = nodMission._sound("res://drow/sound/reload.wav", -4.0)
 	add_child(nodRadio)
@@ -126,6 +128,7 @@ func _take(intLevel: int, objFind: TowerPlan.Find) -> void:
 			var objDoor: TowerPlan.Door = objKnown.shut_door(intLevel)
 			if objDoor != null:
 				nodTower.unlock(intLevel, objDoor)
+				arrOpened.append(DungeonPlan.door_key(intLevel, objDoor))
 				note("Key card: the locked door on this floor is open")
 		TowerPlan.FindKind.ARMOUR:
 			_wear(nodMission.resSettings.fltArmour)
@@ -206,6 +209,7 @@ func _try_door(intLevel: int, objDoor: TowerPlan.Door, vc3Here: Vector3) -> void
 	var fltSide: float = signf(vc3Here.x - objDoor.vc3At.x if objDoor.bolAcross else vc3Here.z - objDoor.vc3At.z)
 	if objDoor.enmLock == TowerPlan.Lock.BAR and fltSide == signf(objDoor.fltOpensFrom):
 		nodTower.unlock(intLevel, objDoor)
+		arrOpened.append(DungeonPlan.door_key(intLevel, objDoor))
 		intBarsLifted += 1
 		nodOpen.play()
 		note("You lift the bar: a short way back")
@@ -227,8 +231,8 @@ func quest() -> String:
 	if objDoor != null and (arrTried.has(objDoor) or objKnown.knows_door(intLevel, objDoor)):
 		return "find the key card"
 	if objKnown.knows_way_on(intLevel):
-		return "take the data" if intLevel == objPlan.intFloors else nodMission._way_name()
-	return "find the data" if intLevel == objPlan.intFloors else "find the way down"
+		return nodMission.resSettings.strTake if intLevel == objPlan.last() else nodMission._way_name()
+	return "find the %s" % objKnown.strGoal if intLevel == objPlan.last() else "find the way down"
 
 
 ## Where that is, or Vector3.INF if you don't know.

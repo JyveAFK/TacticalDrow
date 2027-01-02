@@ -46,6 +46,8 @@ func setup(nodNewMission: TowerMission) -> void:
 			nodTower.add_child(nodCamera) # So it moves with the floating origin.
 			nodCamera.spotted.connect(ring)
 			arrCameras.append(nodCamera)
+			if nodMission.resSettings.bolCamerasOut:
+				nodCamera.turn_off()
 			_show_camera(nodCamera, nodTower.is_floor_ready(intLevel))
 	if nodTower.nodFloors != null: # Its floors come and go.
 		nodTower.nodFloors.made.connect(_show_cameras.bind(true))
@@ -224,6 +226,6 @@ func _way_up(intLevel: int) -> Vector3:
 	var vc3You: Vector3 = nodPlayer.nodWalker.global_position
 	var vc3Out: Vector3 = nodTower.stairs_top(0) if intLevel == 0 else nodTower.stairs_foot(intLevel - 1)
 	var bolShut: bool = nodMission.nodExplore != null and nodMission.nodExplore.objKnown.shut_door(intLevel) != null
-	if intLevel > 0 and intLevel < nodTower.objPlan.intFloors and not bolShut and nodTower.stairs_top(intLevel).distance_to(vc3You) > vc3Out.distance_to(vc3You):
+	if intLevel > 0 and intLevel < nodTower.objPlan.last() and not bolShut and nodTower.stairs_top(intLevel).distance_to(vc3You) > vc3Out.distance_to(vc3You):
 		vc3Out = nodTower.stairs_top(intLevel)
 	return vc3Out
