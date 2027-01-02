@@ -58,6 +58,8 @@ var nodLoading: CityLoading
 var nodCover: DrowCover
 var nodPause: PauseMenu
 var nodKeys: KeysScreen
+## Between two jobs of the campaign.
+var nodBriefing: Briefing
 var nodFrames: FrameLabel
 var nodLag: DrowLag
 var nodHeadlamp: OmniLight3D
@@ -313,10 +315,17 @@ func _make_ui() -> void:
 		BossFight.bolReached = false # From the very start.
 		_to_start()
 		_resume())
-	nodPause.title_pressed.connect(func() -> void:
-		get_tree().paused = false
-		GameSettings.save_settings()
-		get_tree().change_scene_to_file(STR_TITLE_SCENE))
+	nodPause.title_pressed.connect(_to_title)
+	nodBriefing = Briefing.new()
+	nodBriefing.process_mode = Node.PROCESS_MODE_ALWAYS
+	nodBriefing.theme = Ui.theme()
+	nodBriefing.hide()
+	nodLayer.add_child(nodBriefing)
+	nodBriefing.closed.connect(_to_title)
+	nodBriefing.deploy.connect(func() -> void:
+		nodBriefing.hide()
+		_to_start()
+		_resume())
 	nodKeys = KeysScreen.new()
 	nodKeys.name = "KeysScreen"
 	nodLayer.add_child(nodKeys)
@@ -386,7 +395,7 @@ func _make_tower() -> bool:
 	_add(nodMission, "Mission")
 	nodMission.setup(resMission, nodTower, nodPlayer, nodSquad, nodFight, nodNav)
 	nodOrigin.origin_shifted.connect(nodMission.shift)
-	nodMission.ended.connect(func(_bolWon: bool) -> void: nodSpells.bolRush = true)
+	nodMission.ended.connect(_on_ended)
 	nodSight.follow(nodMission)
 	DrowMusic.shared(self).follow(nodMission)
 	nodView = MissionView.new()
@@ -507,7 +516,39 @@ func _go_again(fltDelta: float) -> void:
 	fltOver = fltOver + fltDelta if nodMission != null and nodMission.is_over() else 0.0
 	nodPlayer.bolArmed = fltOver <= 0.0
 	if fltOver > 1.5 and Input.is_action_just_pressed("drow_fire") and not get_tree().paused:
+		_go_on()
+
+
+## What the mission's end leads to.
+func _on_ended(bolWon: bool) -> void:
+	nodSpells.bolRush = true
+	if resMission.resJob == null:
+		return
+	nodMission.strAgain = "Fire to try again"
+	if not bolWon:
+		return
+	Campaign.win(nodMission)
+	nodMission.strAfter = Campaign.shared().strEnd if Campaign.is_finished() else resMission.resJob.strDone
+	nodMission.strAgain = "Fire to go back to the title" if Campaign.is_finished() else "Fire for the next job"
+
+
+## After the end: the same again, or in a campaign the next job, once its briefing has been read.
+func _go_on() -> void:
+	if resMission.resJob == null or nodMission.enmStage != TowerMission.Stage.WON:
 		_to_start()
+	elif Campaign.is_finished():
+		_to_title()
+	else:
+		_stop()
+		nodBriefing.show()
+		nodBriefing.open()
+
+
+func _to_title() -> void:
+	get_tree().paused = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	GameSettings.save_settings()
+	get_tree().change_scene_to_file(STR_TITLE_SCENE)
 
 
 ## Back to the roof, with everything as at the start.
@@ -517,6 +558,8 @@ func _to_start() -> void:
 	if not bolDeployed:
 		return
 	bolDeployed = false
+	if resMission.resJob != null: # The one that is next now.
+		resMission = TowerMissionSettings.chosen()
 	nodDark.show()
 	nodMission.clear()
 	nodSquad.recall()

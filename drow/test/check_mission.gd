@@ -17,6 +17,8 @@ extends Node
 ##
 ## raid plays the raid (DungeonPlan): with its floors coming and going, key cards, finds and map (check_raid.gd, check_finds.gd).
 ##
+## campaign plays the campaign's jobs one after the other (check_campaign.gd): the first in full, the others straight to what you are sent for; with all, each in full.
+##
 ## The parts: whoever goes somewhere gets there without going back and forth (_check_ways()); the city is made gently once you play; the door gun's zoom and heat; the gunship turns softly all the way; the gunship lands; roof, every floor, the data, the lift, the gunship home; another go, with the floating origin
 ## moved in the air; the team's orders, from their dial, and the setup screen; whoever is down stays where they fell when you run over them; dreamwalking: into each mate and home, pushed out, whoever you are in going down, your own body going down; everybody down is lost; starting over in the air; nobody is put in the lift shaft; the quiet way in; the guns and grenades; the team's classes; magic; the dark and seeing in it; how you move; how gung-ho the guards are; the music of each moment; nothing of the streets is made high up (check_streets.gd). Any error Godot reports on the way counts too.
 ## You can't go down here, so a run says nothing about how hard the mission is; it does print what you would have lost. Street and air traffic,
@@ -63,7 +65,7 @@ class Ears:
 		var strHeard: String = "%s (%s:%d)" % [strWhy if strWhy != "" else strCode, strFile, intLine]
 		mtxHeard.lock()
 		dicHeard[strHeard] = int(dicHeard.get(strHeard, 0)) + 1
-		bolBroken = bolBroken or strFile.ends_with("check_mission.gd") or strFile.ends_with("check_quiet.gd") or strFile.ends_with("check_wide.gd") or strFile.ends_with("check_raid.gd") or strFile.ends_with("check_lift.gd") or strFile.ends_with("check_weapons.gd") or strFile.ends_with("check_fans.gd") or strFile.ends_with("check_pace.gd") or strFile.ends_with("check_music.gd") or strFile.ends_with("check_streets.gd") or strFile.ends_with("check_guards.gd") or strFile.ends_with("check_classes.gd") or strFile.ends_with("check_spells.gd") or strFile.ends_with("check_suppressors.gd") or strFile.ends_with("check_finds.gd") or strFile.ends_with("check_dark.gd") or strFile.ends_with("check_boss.gd")
+		bolBroken = bolBroken or strFile.ends_with("check_mission.gd") or strFile.ends_with("check_quiet.gd") or strFile.ends_with("check_wide.gd") or strFile.ends_with("check_raid.gd") or strFile.ends_with("check_lift.gd") or strFile.ends_with("check_weapons.gd") or strFile.ends_with("check_fans.gd") or strFile.ends_with("check_pace.gd") or strFile.ends_with("check_music.gd") or strFile.ends_with("check_streets.gd") or strFile.ends_with("check_guards.gd") or strFile.ends_with("check_classes.gd") or strFile.ends_with("check_spells.gd") or strFile.ends_with("check_suppressors.gd") or strFile.ends_with("check_finds.gd") or strFile.ends_with("check_dark.gd") or strFile.ends_with("check_campaign.gd") or strFile.ends_with("check_boss.gd")
 		mtxHeard.unlock()
 
 
@@ -89,6 +91,9 @@ var bolWide: bool = false
 var bolRaid: bool = false
 var bolBoss: bool = false
 var bolFight: bool = false
+## The campaign, and every job of it played.
+var bolCampaign: bool = false
+var bolAll: bool = false
 var bolMeasures: bool = false
 ## _play() goes on from where the quiet way in has got to.
 var bolQuietHome: bool = false
@@ -134,6 +139,8 @@ func _ready() -> void:
 	DirAccess.remove_absolute(Journal.strPath)
 	BossSpoils.strPath = "user://drow_spoils_check.cfg"
 	DirAccess.remove_absolute(BossSpoils.strPath)
+	Campaign.strPath = "user://drow_campaign_check.cfg"
+	DirAccess.remove_absolute(Campaign.strPath)
 	DarkSettings.strPath = "user://drow_sight_check.cfg"
 	DarkSettings.resShared = null
 	DirAccess.remove_absolute(DarkSettings.strPath)
@@ -177,6 +184,11 @@ func _ready() -> void:
 			bolRaid = true
 		elif strArg == "raid":
 			bolRaid = true
+		elif strArg == "campaign":
+			bolCampaign = true
+			bolRaid = true
+		elif strArg == "all":
+			bolAll = true
 		elif strArg == "measure":
 			bolMeasures = true
 	seed(intSeed)
@@ -267,6 +279,9 @@ func _run() -> void:
 	TowerMissionSettings.enmBuilding = TowerMissionSettings.Building.RAID if bolRaid else (TowerMissionSettings.Building.WIDE if bolWide else TowerMissionSettings.Building.TOWER)
 	if bolBoss:
 		TowerMissionSettings.enmBuilding = TowerMissionSettings.Building.BOSS
+	if bolCampaign:
+		Campaign.start_over(intSeed)
+		Campaign.bolOn = true
 	TowerMissionSettings.chosen().intSeed = intSeed
 	TowerMissionSettings.enmAsked = TowerMissionSettings.Way.LOUD
 	nodMusicCheck = CheckMusic.new(self)
@@ -344,6 +359,10 @@ func _run() -> void:
 		return
 	if bolPaceOnly:
 		await CheckPace.new(self, nodWorld).run()
+		_finish()
+		return
+	if bolCampaign:
+		await CheckCampaign.new(self, nodWorld).run(bolAll)
 		_finish()
 		return
 	if bolRaid:
@@ -507,7 +526,7 @@ func _play() -> void:
 	_let_go()
 	var vc3Here: Vector3 = nodWorld.nodTower.to_local(nodWorld.nodPlayer.nodWalker.global_position)
 	_expect(fltStuck < FLT_GIVES_UP, "Never stuck for long" if fltStuck < FLT_GIVES_UP else "Stuck at %s on floor %d, on the way to %s" % [vc3Here.snappedf(0.1), nodMission.intHere, nodWorld.nodTower.to_local(vc3Goes).snappedf(0.1)])
-	_expect(bolQuietHome or intFloor == nodMission.resSettings.intFloors, "Got to the lowest floor")
+	_expect(bolQuietHome or intFloor == nodWorld.nodTower.objPlan.last(), "Got to the lowest floor")
 	_expect(nodMission.enmStage == TowerMission.Stage.WON, "%s, in %.0f s; %d guards down, a mate down %d times, you lost %.0f health, %d jumps" % ["Won" if nodMission.enmStage == TowerMission.Stage.WON else "Not won", float(intTicks - intFrom) / 60.0, nodMission.intKilled, intDowns, fltHurt, intDreamt])
 	if nodMission.enmStage == TowerMission.Stage.WON:
 		await _check_way_home()
@@ -902,7 +921,7 @@ func _check_spots() -> void:
 	var nodTower: Tower = nodWorld.nodTower
 	var intBad: int = 0
 	var intGood: int = 0
-	for intLevel: int in range(nodWorld.resMission.intFloors + 1):
+	for intLevel: int in range(nodWorld.nodTower.objPlan.last() + 1):
 		for intI: int in range(500):
 			var vc3Spot: Vector3 = nodTower.random_spot(intLevel)
 			if vc3Spot == Vector3.INF:
@@ -920,7 +939,7 @@ func _check_ways() -> void:
 	var intLost: int = 0
 	var intAll: int = 0
 	var fltMost: float = 0.0
-	for intLevel: int in range(1, nodWorld.resMission.intFloors):
+	for intLevel: int in range(1, nodWorld.nodTower.objPlan.last()):
 		if nodTower.nodFloors != null and not nodTower.nodFloors.is_ready(intLevel):
 			continue
 		var vc3To: Vector3 = nodTower.stairs_top(intLevel) if not nodTower.dicLifts.has(intLevel) else nodTower.way_down(intLevel)
@@ -1074,7 +1093,7 @@ func _wants(nodMission: TowerMission) -> Vector3:
 			var bolReached: bool = objFind.enmWhat == TowerPlan.FindKind.CARD or nodMission.nodExplore.objKnown.shut_door(nodMission.intHere) == null
 			if bolHere and bolReached and (objFind.enmWhat == TowerPlan.FindKind.CARD or nodMission.intHere % 2 == 0):
 				return nodTower.to_global(objFind.vc3At)
-	if nodMission.intHere >= nodMission.resSettings.intFloors:
+	if nodMission.intHere >= nodTower.objPlan.last():
 		return nodTower.goal()
 	return nodTower.way_down(nodMission.intHere) if nodTower.dicLifts.has(nodMission.intHere) else nodTower.stairs_foot(nodMission.intHere)
 

@@ -76,7 +76,7 @@ func is_solid(intLevel: int) -> bool:
 ## Which floors there should be now.
 func wanted() -> Array[int]:
 	var arrOut: Array[int] = []
-	arrOut.assign(range(maxi(intHere - 1, 0), mini(intHere + 2, arrStoreys.size())))
+	arrOut.assign(range(maxi(intHere - 1, 0), mini(intHere + 2, objPlan.last() + 1)))
 	# Starting over, you are still where the last go ended: without the roof and the floor under it there would be no new one (Tower._is_on_map()).
 	for intAlso: int in arrAlso + ([] as Array[int] if nodTower.bolNavReady else [0, 1] as Array[int]):
 		if not arrOut.has(intAlso):

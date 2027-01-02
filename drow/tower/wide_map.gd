@@ -162,7 +162,7 @@ static func _edges(pckCorners: PackedVector3Array, pckShape: PackedInt32Array) -
 static func stairs_map(objPlan: WidePlan, intOnly: int = -1) -> NavigationMesh:
 	var pckCorners: PackedVector3Array = PackedVector3Array()
 	var arrShapes: Array[PackedInt32Array] = []
-	for intLevel: int in range(objPlan.intFloors):
+	for intLevel: int in range(objPlan.last()):
 		var objLink: WidePlan.Link = objPlan.arrLinks[intLevel]
 		if objLink.enmWay == TowerPlan.Way.LIFT or intOnly >= 0 and intLevel != intOnly:
 			continue
@@ -223,7 +223,7 @@ static func _facing_up(pckCorners: PackedVector3Array, pckShape: PackedInt32Arra
 ## Where the floors' maps and the stairs' are joined: from and to. For all, or the stairs down from one level.
 static func joins(objPlan: WidePlan, intOnly: int = -1) -> Array[PackedVector3Array]:
 	var arrOut: Array[PackedVector3Array] = []
-	for intLevel: int in range(objPlan.intFloors):
+	for intLevel: int in range(objPlan.last()):
 		if objPlan.arrLinks[intLevel].enmWay == TowerPlan.Way.LIFT or intOnly >= 0 and intLevel != intOnly:
 			continue
 		var vc2At: Vector2 = objPlan.arrLinks[intLevel].middle()

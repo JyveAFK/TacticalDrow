@@ -8,19 +8,28 @@ enum State { UNKNOWN, TOLD, SEEN }
 
 var objPlan: DungeonPlan
 var fltIntel: float = 0.0
+## What you are here for, in a word.
+var strGoal: String = "data"
 ## By floor, then by the numbers of its areas and of what is to find there.
 var arrAreas: Array[Array] = []
 var arrFinds: Array[Array] = []
 
 
-func _init(objNewPlan: DungeonPlan, fltNewIntel: float) -> void:
+## dicBefore: what you knew of each floor when you were last here, as in arrAreas.
+func _init(objNewPlan: DungeonPlan, fltNewIntel: float, strNewGoal: String = "data", dicBefore: Dictionary[int, Array] = {}) -> void:
 	objPlan = objNewPlan
 	fltIntel = fltNewIntel
+	strGoal = strNewGoal
 	for intLevel: int in range(objPlan.arrLevels.size()):
 		var objLevel: TowerPlan.Level = objPlan.arrLevels[intLevel]
 		var arrStates: Array[State] = []
+		var arrBefore: Array = dicBefore.get(intLevel, [])
 		for objArea: TowerPlan.Area in objLevel.arrAreas:
-			var bolTold: bool = fltIntel > 0.0 and (objPlan.is_top(intLevel) or objArea.fltSecret <= fltIntel)
+			if arrStates.size() < arrBefore.size() and arrBefore[arrStates.size()] != State.UNKNOWN:
+				arrStates.append(State.TOLD)
+				continue
+			# Of the floors under the one you are sent to nobody tells you anything.
+			var bolTold: bool = fltIntel > 0.0 and intLevel <= objPlan.last() and (objPlan.is_top(intLevel) or objArea.fltSecret <= fltIntel)
 			arrStates.append(State.TOLD if bolTold or intLevel == 0 else State.UNKNOWN)
 		arrAreas.append(arrStates)
 		var arrLying: Array[State] = []
@@ -69,9 +78,9 @@ func share(intLevel: int) -> float:
 	return 1.0 - float(arrAreas[intLevel].count(State.UNKNOWN)) / float(maxi(arrAreas[intLevel].size(), 1))
 
 
-## Where a floor leads: the way down, or what you came for on the lowest.
+## Where a floor leads: the way down, or what you came for on the last.
 func way_on(intLevel: int) -> Vector3:
-	if intLevel == objPlan.intFloors:
+	if intLevel == objPlan.last():
 		return objPlan.vc3Goal
 	if objPlan.arrLevels[intLevel].enmDown == TowerPlan.Way.LIFT:
 		var vc2At: Vector2 = objPlan.cabin_of(intLevel, false)
@@ -108,20 +117,21 @@ func card_at(intLevel: int) -> Vector3:
 
 # ---------------------------------------------------------------- the briefing's words
 
-## The way down in a few lines, as far as it is known.
-func route() -> Array[String]:
+## The way down in a few lines, as far as it is known. bolFirst: with what somebody who has never been on a raid should know.
+func route(bolFirst: bool = true) -> Array[String]:
 	var arrOut: Array[String] = []
 	if fltIntel <= 0.0:
 		arrOut.append("Nobody has been inside. All we have is the roof to land on.")
 		return arrOut
 	arrOut.append("Land on the roof. %d small floors lead down to a lift." % objPlan.intTop)
-	for intLevel: int in range(objPlan.intTop, objPlan.intFloors + 1):
+	for intLevel: int in range(objPlan.intTop, objPlan.last() + 1):
 		var strLine: String = _line(intLevel)
 		if strLine != "":
 			arrOut.append(strLine)
-	arrOut.append("A locked door opens with the key card that lies on its floor.")
-	arrOut.append("Side rooms are off the way, and always worth a look.")
-	arrOut.append(("With the data" if objPlan.resBoss == null else "With %s" % objPlan.resBoss.strGear) + ", a lift down there takes you straight back to the roof.")
+	if bolFirst:
+		arrOut.append("A locked door opens with the key card that lies on its floor.")
+		arrOut.append("Side rooms are off the way, and always worth a look.")
+	arrOut.append("Then a lift down there takes you straight back to the roof.")
 	return arrOut
 
 
@@ -133,8 +143,8 @@ func _line(intLevel: int) -> String:
 		return strFloor + ": nothing known."
 	strFloor += ", %s: " % objPlan.arrLevels[intLevel].strName.to_lower()
 	var arrBits: Array[String] = []
-	if intLevel == objPlan.intFloors:
-		arrBits.append("the data is here" if objPlan.resBoss == null else "%s is here" % objPlan.resBoss.strName)
+	if intLevel == objPlan.last():
+		arrBits.append("the %s is here" % strGoal)
 	elif not knows_way_on(intLevel):
 		arrBits.append("way down not known")
 	else:

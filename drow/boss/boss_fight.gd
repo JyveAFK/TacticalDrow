@@ -55,7 +55,7 @@ func _show_sockets(bolShown: bool) -> void:
 
 
 func level() -> int:
-	return nodMission.resSettings.intFloors
+	return nodTower.objPlan.last()
 
 
 # ---------------------------------------------------------------- starting on the floor above

@@ -68,6 +68,9 @@ var bolHolds: bool = false
 ## The screens you use: the cameras' switches by floor, and the data's.
 var dicSwitches: Dictionary[int, UseScreen] = {}
 var nodVault: UseScreen
+## For the end: what comes of it, if anything, and what firing does then.
+var strAfter: String = ""
+var strAgain: String = "Fire to go again"
 ## Something to tell you, for a moment.
 var strNote: String = ""
 var bolToldPlates: bool = false
@@ -120,6 +123,8 @@ func setup(resNewSettings: TowerMissionSettings, nodNewTower: Tower, nodNewPlaye
 		nodQuiet.setup(self)
 	nodSquad.bolSneaks = nodQuiet != null
 	_make_screens()
+	if resSettings.fltLampsOut > 0.0:
+		nodTower.nodLights.wreck(resSettings.fltLampsOut)
 	if nodTower.nodFloors != null:
 		nodExplore = RaidExplore.new()
 		add_child(nodExplore)
@@ -141,13 +146,19 @@ func _make_screens() -> void:
 			nodTower.add_child(nodScreen) # So it moves with the floating origin.
 			nodScreen.setup(objDisplay, Tower.ARR_RENDER_LAYERS[intLevel % 2])
 			nodScreen.visible = nodTower.is_floor_ready(intLevel)
-			if objDisplay.enmWhat == TowerPlan.DisplayKind.DATA:
-				nodVault = nodScreen
-				nodScreen.wake()
+			if TowerPlan.ARR_GOALS.has(objDisplay.enmWhat):
+				if intLevel == nodTower.objPlan.last():
+					nodVault = nodScreen
+					nodScreen.wake()
+				elif intLevel < nodTower.objPlan.last(): # An earlier job's.
+					nodScreen.spend()
 			else:
 				dicSwitches[intLevel] = nodScreen
 				if nodQuiet != null and not nodTower.objPlan.arrLevels[intLevel].arrEyes.is_empty():
-					nodScreen.wake()
+					if resSettings.bolCamerasOut:
+						nodScreen.spend()
+					else:
+						nodScreen.wake()
 			if nodTower.nodFloors != null: # Its floors come and go.
 				nodTower.nodFloors.made.connect(func(intMade: int) -> void: nodScreen.visible = nodScreen.visible or intMade == intLevel)
 				nodTower.nodFloors.dropped.connect(func(intGone: int) -> void: nodScreen.visible = nodScreen.visible and intGone != intLevel)
@@ -527,9 +538,9 @@ func _go_down(fltDelta: float) -> void:
 	if intHere > intLowest:
 		intLowest = intHere
 		_forget_above(intLowest)
-	if intLowest + 1 > intFilled and intFilled < resSettings.intFloors and nodTower.is_floor_ready(intFilled + 1):
+	if intLowest + 1 > intFilled and intFilled < nodTower.objPlan.last() and nodTower.is_floor_ready(intFilled + 1):
 		_fill(intFilled + 1)
-	if intHere != resSettings.intFloors:
+	if intHere != nodTower.objPlan.last():
 		return
 	var bolAt: bool = is_at_goal() and nodPlayer.can_shoot() and Input.is_action_pressed("move_use")
 	nodPlayer.bolRooted = nodPlayer.bolRooted or bolAt
@@ -545,6 +556,8 @@ func _go_down(fltDelta: float) -> void:
 	nodDone.play()
 	if nodVault != null:
 		nodVault.done()
+	if resSettings.bolCutsLights:
+		nodTower.cut_lights(intHere)
 	nodTower.nodLift.unlock()
 	if nodTower.nodFloors != null:
 		nodTower.nodFloors.arrAlso = [0, 1]
@@ -565,7 +578,7 @@ func _watch_you(fltDelta: float) -> void:
 
 
 func _chase() -> void:
-	for nodGuard: CorpGuard in _put(resSettings.intFloors, resSettings.intChase, nodTower.stairs_foot(resSettings.intFloors - 1), 0.0, 8.0):
+	for nodGuard: CorpGuard in _put(nodTower.objPlan.last(), resSettings.intChase, nodTower.stairs_foot(nodTower.objPlan.last() - 1), 0.0, 8.0):
 		_send(nodGuard)
 
 
@@ -708,13 +721,13 @@ func task() -> String:
 			var strFloor: String = "Roof" if intHere == 0 else _floor_name()
 			if nodExplore != null and intHere > 0:
 				return "%s   ·   %s   ·   %s" % [strFloor, "clear" if intLeft == 0 else strGuards, nodExplore.quest()]
-			if intHere == resSettings.intFloors:
-				return "%s   ·   %s" % [strFloor, "Take the data" if intLeft == 0 else strGuards + ", then take the data"]
+			if intHere == nodTower.objPlan.last():
+				return "%s   ·   %s" % [strFloor, resSettings.take() if intLeft == 0 else "%s, then %s" % [strGuards, resSettings.take()]]
 			if resSettings.bolWide: # Too big to look for the last of them.
 				return "%s   ·   %s   ·   %s" % [strFloor, "clear" if intLeft == 0 else strGuards, _way_name()]
 			return "%s   ·   %s" % [strFloor, "clear, go down the stairs" if intLeft == 0 else strGuards]
 		Stage.LIFT:
-			return "You have it. Get to the lift"
+			return "%s. Get to the lift" % resSettings.strHave
 		Stage.RIDING:
 			return "Going up"
 		Stage.TOP:
@@ -725,7 +738,7 @@ func task() -> String:
 
 
 func _floor_name() -> String:
-	return "Floor %d of %d: %s" % [nodTower.storey_of(intHere), nodTower.storey_of(resSettings.intFloors), nodTower.name_of(intHere).to_lower()]
+	return "Floor %d of %d: %s" % [nodTower.storey_of(intHere), nodTower.storey_of(nodTower.objPlan.last()), nodTower.name_of(intHere).to_lower()]
 
 
 func _way_name() -> String:
@@ -745,7 +758,7 @@ func _quiet_task(intLeft: int) -> String:
 	var strGuards: String = "floor clear" if intLeft == 0 else ("1 guard" if intLeft == 1 else "%d guards" % intLeft)
 	if nodExplore != null:
 		return "%s   ·   %s   ·   %s" % [strFloor, strGuards, nodExplore.quest()]
-	return "%s   ·   %s   ·   %s" % [strFloor, strGuards, "take the data" if intHere == resSettings.intFloors else _way_name()]
+	return "%s   ·   %s   ·   %s" % [strFloor, strGuards, resSettings.take() if intHere == nodTower.objPlan.last() else _way_name()]
 
 
 ## Where that is, or Vector3.INF for nowhere in particular.
@@ -759,7 +772,7 @@ func target() -> Vector3:
 			if nodExplore != null and intHere > 0:
 				var vc3Next: Vector3 = nodExplore.target()
 				return vc3Next + Vector3.UP * 1.2 if vc3Next != Vector3.INF else vc3Next
-			if intHere == resSettings.intFloors:
+			if intHere == nodTower.objPlan.last():
 				return nodTower.goal() + Vector3.UP * 1.2
 			return nodTower.way_down(intHere) + Vector3.UP * 1.2 if left_on(intHere) == 0 or nodQuiet != null or resSettings.bolWide and intHere > 0 else Vector3.INF
 		Stage.LIFT:

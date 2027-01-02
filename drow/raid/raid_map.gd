@@ -155,9 +155,9 @@ func _draw_ways(objLevel: TowerPlan.Level, fltScale: float) -> void:
 	if not objKnown.knows_way_on(intLevel):
 		return
 	var vc2On: Vector2 = _to_map(objKnown.way_on(intLevel))
-	if intLevel == objPlan.intFloors:
+	if intLevel == objPlan.last():
 		draw_colored_polygon(Transform2D(0.0, vc2On) * PackedVector2Array([Vector2(0.0, -fltBig), Vector2(fltBig, 0.0), Vector2(0.0, fltBig), Vector2(-fltBig, 0.0)]), COL_GOAL)
-		_name("data", vc2On, fltBig, COL_GOAL)
+		_name(objKnown.strGoal, vc2On, fltBig, COL_GOAL)
 		return
 	draw_colored_polygon(Transform2D(0.0, vc2On) * PackedVector2Array([Vector2(-fltBig, -fltBig * 0.7), Vector2(fltBig, -fltBig * 0.7), Vector2(0.0, fltBig)]), COL_WAY)
 	_name("lift" if objLevel.enmDown == TowerPlan.Way.LIFT else "down", vc2On, fltBig, COL_WAY)
@@ -199,7 +199,7 @@ func _draw_side() -> void:
 		Vector2(33.0, 0.0), Vector2(33.0, fltFoot)]), COL_EDGE, 1.5)
 	for intOn: int in range(1, objPlan.intFloors + 1):
 		_draw_storey(objPlan, intOn)
-	for intOn: int in range(objPlan.intFloors):
+	for intOn: int in range(objPlan.last()):
 		if objKnown.fltIntel > 0.0 and objKnown.knows_way_on(intOn):
 			_draw_down(objPlan, intOn)
 	var vc2Pad: Vector2 = trnMap * Vector2(objPlan.vc2Pad.x, objPlan.top())
@@ -226,7 +226,7 @@ func _draw_storey(objPlan: DungeonPlan, intOn: int) -> void:
 		return
 	var strWhat: String = objPlan.arrLevels[intOn].strName if bolAny else "?"
 	_words("%d  %s" % [objPlan.storey_of(intOn), strWhat], Vector2(rctHere.position.x + rctHere.size.x * 0.12, rctHere.get_center().y + 5.0), 13, Ui.COL_TEXT if bolAny else Ui.COL_SOFT)
-	if intOn == objPlan.intFloors and objKnown.knows_way_on(intOn):
+	if intOn == objPlan.last() and objKnown.knows_way_on(intOn):
 		var vc2Data: Vector2 = trnMap * Vector2(objPlan.vc3Goal.x, objPlan.height_of(intOn) + 1.8)
 		draw_colored_polygon(Transform2D(0.0, vc2Data) * PackedVector2Array([Vector2(0.0, -7.0), Vector2(7.0, 0.0), Vector2(0.0, 7.0), Vector2(-7.0, 0.0)]), COL_GOAL)
 

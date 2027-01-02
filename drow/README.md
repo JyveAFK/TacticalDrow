@@ -207,6 +207,12 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   afraid. What you heard to the end goes into the journal, and what you don't have yet comes first. Ten seconds after a guard falls, another calls their post ("41-3": floor 41, third guard), and nobody answers. The first makes
   them uneasy; from a fifth of those who were left when you took the radio on they are nervous, from not quite half on scared: other words, higher voices, less time between talks. Those who fell before you had the radio make them uneasy at most. It doesn't change how they fight. Run in Godot 4.8 in the cloud: a part of its own
   in the raid's check. Not tested: how it reads and sounds to a person; the sound is the same placeholder crackle, higher or lower, no spoken voices.
+- **A campaign of three saved jobs** (2027-01-02): "Campaign" on the title. Against Varrik-Sohl Holdings, in one raid building that stays the same: overload the generator, one floor further down wipe the servers, then empty the vault
+  at the bottom. On the last floor of a job a steel shutter closes the stairs further down, and the lift out starts there. What you did stays: with the generator gone about two lamps in three are dead and no camera works; with
+  the plans from the servers every floor is on your map; doors you opened are open, and what you saw is on the map. Guards, and what lies in the side rooms, are others each time. From the second job on a third of the guards are veterans.
+  It is saved when a job is won (`user://drow_campaign.cfg`); a lost one you try again. Each briefing has both ways in, and "Start over", which takes another building. After a won job, fire opens the next briefing without loading the city again.
+  Found on the way, and fixed in the raid too: what stands in a side room could close off the only way through it, in about one building in twelve. Run in Godot 4.8 in the cloud: a scripted player won all three jobs in buildings 1 and 7, and the plans of 54 buildings were checked.
+  Not tested: how it plays for a person, how dark is too dark, a gamepad. Not in it yet: the Chairman at the end, loot you keep, more than one building.
 
 Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run (while your stamina lasts), Space jump, C crouch (Ctrl while held), E (held) a lift's button, the computer, the cameras' switch, what stands in the raid's side rooms; E a guard from behind, or a manhole,
 Q dreamwalk (into who you look at, or who is best; and home; hold and scroll for one of them),
@@ -254,7 +260,7 @@ of the sheet's metal is kept. The people, the rifles, glass, plants and whatever
 godot --headless --path . --fixed-fps 60 res://drow/test/check_mission.tscn
 ```
 
-It takes about two minutes and must end in "ALL GOOD". Run it before every pull request, with `neon_shared/tools/check_warnings.gd`, `check_layers.gd` and `parts.gd` beside it, with `-- wide quick` (the wide building, two minutes; also takes `seed=`), with `-- raid` (the raid, two minutes; also takes `quick` and `seed=`), and with `drow/tools/check_overlaps.gd`
+It takes about two minutes and must end in "ALL GOOD". Run it before every pull request, with `neon_shared/tools/check_warnings.gd`, `check_layers.gd` and `parts.gd` beside it, with `-- wide quick` (the wide building, two minutes; also takes `seed=`), with `-- raid` (the raid, two minutes; also takes `quick` and `seed=`), with `-- campaign` (its jobs one after the other, three minutes; `all` plays each in full; with no other of these checks running, for they use the same file), and with `drow/tools/check_overlaps.gd`
 and `drow/tools/check_rooms.gd` (`godot --headless --path . -s drow/tools/check_rooms.gd`) after changing the Tower, the wide building or a room. On every floor it also follows the way from 40 spots to the stairs down, asking for it again at every step, and has to get there each time. `-- seed=5` plays another tower, `-- dream quick` a mission jumping from body to body all the way, `-- quiet` only the quiet way in, `-- weapons` only the guns and grenades (and the gunship's wind), `-- classes` only the team's classes and their guns, `-- magic` only the spells, `-- boss` the Chairman step by step and `-- fight` one whole fight with it, `-- dark` only the dark and seeing in it, `-- fans` only the big fans, `-- pace` only how you move, `-- guards` only how gung-ho the guards are, `-- music` only the sound of the music (40 seconds, and without `--fixed-fps`, with nothing else running), `-- measure` how easily you are noticed on each floor (two minutes); the start of `drow/test/check_mission.gd` says what is checked. To watch it play, open the scene and
 press F6. A milestone that adds something to the mission adds its part to this check.
 
@@ -280,8 +286,11 @@ others: a whole character too, of whom only the arms are shown. Without a model,
 
 ## What is where
 
-- `title/drow_title.tscn` (+ `drow_title.gd`): the main scene. Quiet way in, Storm the roof, which building, the raid's briefing, Options, Quit.
+- `title/drow_title.tscn` (+ `drow_title.gd`): the main scene. Campaign, Quiet way in, Storm the roof, which building, the raid's briefing, Options, Quit.
   **`bolDebug`, in its Inspector: what is only for testing** (Options, Debug; the lag recorder; F3's fuller page; F4; flying over the city with F; starting over with Backspace; those keys in Options). Ask `GameSettings.bolDebug` for anything else of that kind. Scenes opened by themselves in the editor have it on.
+- `campaign/varrik_sohl.tres` (`CampaignPlan`, its jobs `CampaignJob`): **the campaign**: whose building, and for each job what it is for, on which floor, its words, what is different in it (`dicSettings`) and in all jobs after it
+  (`dicLeaves`): any value of `TowerMissionSettings` by its name. **Another job, such as a boss at the end: one more in `arrJobs`**, with its floor and its settings; a job is won when `TowerMission` says so (`ended`).
+  `campaign/campaign.gd` (`Campaign`): how far you are, the file it is kept in, the settings for the next job, and the building as you left it. While `Campaign.bolOn`, `TowerMissionSettings.chosen()` gives that job's.
 - `world/drow_world.tscn` (+ `drow_world.gd`, `DrowWorld`): starts the city and puts you on a street. Follows `bubble_city/world/city_world.gd`, finds the building, and puts up the Tower and the mission.
   The time of night is `enmTime`; how far out the city is built, and the fog with it, is `intCellsCloser`; the building is looked for from `vc3Start` outwards.
 - `world/drow_streamer.gd` (`DrowStreamer`): BubbleCity's streamer, which also picks a skyscraper with a fitting roof (or makes one the right height) and makes it lower by as much as the
@@ -299,12 +308,12 @@ others: a whole character too, of whom only the arms are shown. Without a model,
 - `tower/tower_fan.gd` (`TowerFan`): **a big fan in a wall**: how far it blows, how strong it is, its button. `tower/fan_stream.gd` (`FanStream`): the air before it, where no gas stays. Where they hang and how many: `WidePlan._hang_fans()`, `ARR_FANS`.
   What wind does to gas is in `grenades/gas_cloud.gd`; the gunship's is `GunshipRide.wash_at()`.
 - `tower/dungeon_plan.gd` (`DungeonPlan`, a `WidePlan`): **the raid's building**, all of it from a number: what is sealed, blocked and locked, where the card lies, and that all of it can be
-  reached. How often each happens is at its top. It knows nothing of where it stands, so more buildings can join it later.
+  reached. How often each happens is at its top. `raid()` makes one for a mission by itself, `site()` one you come back to, with something to be sent for on several floors (`Goal`). It knows nothing of where it stands, so more buildings can join it later.
   `tower/tower_floors.gd` (`TowerFloors`, `Tower.nodFloors`): makes its floors as you come near, and takes them away behind you.
 - `boss/boss_settings.tres` (`BossSettings`, `boss_settings.gd`): **the boss in numbers and words**: its name, how long it fires and cools, what a vent takes, the sockets, the blow, its lines. Its health and noticing are in `boss/chairman.tres`, its gun in `boss/boss_gun.tres`.
   `boss/chairman.gd` (`Chairman`, a `CorpGuard`): what it does and what hurts it. `boss/chairman_gear.gd` (`ChairmanGear`): its plates, vents, steam and blade. `boss/wall_socket.gd` (`WallSocket`): a socket. `boss/boss_fight.gd` (`BossFight`, a part of `TowerMission`): wakes it, says
   what helps, and starting near it. `boss/boss_view.gd` (`BossView`): its bar, its words, the choice. `boss/boss_spoils.gd` (`BossSpoils`): what you chose, in `user://drow_spoils.cfg`; the gun you keep is `boss/chairmans_gun.tres`. The hall itself is in `tower/dungeon_plan.gd` (`_boss_hall`).
-  `mission/boss.tres`: the building to try it in.
+  `mission/boss.tres`: the building to try it in. In a campaign: `resBoss` in the `dicSettings` of the job on the lowest floor; its goal's words then come from the boss.
 - `music/music.tres` (`MusicSettings`, `music_settings.gd`): **which music plays when**, how loud, and how much of it. Each track (`NtTrack`) is a style of NoiseTunes and a song number: 0 is another each time, and a number
   from the NoiseTunes demo always that one. `music/drow_music.gd` (`DrowMusic`): plays it, from the title on, and watches the mission.
 - `use/hold_button.gd` (`HoldButton`): **a button you hold E for**. Put one on a wall (front is +z), set `strWhat`, and listen to `pressed`; with `fltTakes` seconds of waiting, listen to `finished`.
