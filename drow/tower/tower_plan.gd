@@ -20,7 +20,9 @@ enum FindKind { CARD, ARMOUR, INTEL, RADIO, PANEL, ARMOURY, FILES, TRINKET, LORE
 ## These stand there and have a button to hold; the others lie there, and you take them by walking over them.
 const ARR_STANDING: Array[FindKind] = [FindKind.PANEL, FindKind.ARMOURY, FindKind.FILES, FindKind.LORE]
 ## What a screen you use is for (UseScreen): switching a floor's cameras off, the data you came for, and those on what stands in the side rooms.
-enum DisplayKind { CAMERAS, DATA, POWER, LOCKER, FILES, ARCHIVE, SHRINE }
+enum DisplayKind { CAMERAS, DATA, POWER, LOCKER, FILES, ARCHIVE, SHRINE, GENERATOR, SERVERS }
+## Those on what you can be sent for.
+const ARR_GOALS: Array[DisplayKind] = [DisplayKind.DATA, DisplayKind.GENERATOR, DisplayKind.SERVERS]
 
 ## Solid but not drawn: as a wall, and as glass (people stop at it, bullets don't).
 const INT_UNSEEN: int = -1
@@ -169,6 +171,8 @@ var fltDeep: float = 24.0
 var vc2Lift: Vector2 = Vector2(0.0, 10.0)
 var vc2Pad: Vector2 = Vector2(6.5, -2.0)
 var intFloors: int = 5
+## The floor the objective is on, if it isn't the lowest (a campaign): see last().
+var intLast: int = -1
 ## For the quiet way in, with cameras. The rooms are the same but for what would stand in front of them.
 var bolQuiet: bool = false
 var arrLevels: Array[Level] = []
@@ -190,6 +194,11 @@ static func make(intSeed: int, intNewFloors: int, bolNewQuiet: bool = false) -> 
 	for intLevel: int in range(objOut.intFloors + 1):
 		objOut._level(intLevel)
 	return objOut
+
+
+## The floor the objective is on. You get no further down than that, and the lift out starts there.
+func last() -> int:
+	return intFloors if intLast < 0 else intLast
 
 
 func height_of(intLevel: int) -> float:

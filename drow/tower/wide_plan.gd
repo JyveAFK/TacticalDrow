@@ -493,10 +493,10 @@ func _build_middle() -> void:
 		_lamp(fltMiddle, 0.0)
 
 
-## Closed on all sides but for the lift's door, which only opens on the lowest floor.
+## Closed on all sides but for the lift's door, which only opens on the floor of the objective.
 func _core_block(fltFrom: float, fltTo: float) -> void:
 	const FLT_IN: float = FLT_WALL_IN
-	_lift_shaft(arrLevels.size() - 1 == intFloors)
+	_lift_shaft(arrLevels.size() - 1 == last())
 	var fltOut: float = FLT_LIFT_HALF + 0.2
 	var fltFront: float = -FLT_IN - 0.1
 	_span(Vector3(fltFrom - 0.1, 0.0, fltFront), Vector3(-fltOut, FLT_HIGH, FLT_IN + 0.1), Look.WALL)

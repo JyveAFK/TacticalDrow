@@ -76,7 +76,7 @@ func is_solid(intLevel: int) -> bool:
 ## Which floors there should be now.
 func wanted() -> Array[int]:
 	var arrOut: Array[int] = []
-	arrOut.assign(range(maxi(intHere - 1, 0), mini(intHere + 2, arrStoreys.size())))
+	arrOut.assign(range(maxi(intHere - 1, 0), mini(intHere + 2, objPlan.last() + 1)))
 	for intAlso: int in arrAlso:
 		if not arrOut.has(intAlso):
 			arrOut.append(intAlso)

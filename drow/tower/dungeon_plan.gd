@@ -45,6 +45,9 @@ const DIC_MORE: Dictionary[FindKind, Array] = {
 const VC3_CONSOLE: Vector3 = Vector3(0.84, 1.75, 0.4)
 const VC3_LOCKER: Vector3 = Vector3(1.0, 2.1, 0.5)
 const VC3_SHRINE: Vector3 = Vector3(0.9, 1.9, 0.3)
+## What you can be sent for that isn't the vault, and its screen.
+const VC3_MACHINE: Vector3 = Vector3(1.2, 2.1, 0.7)
+const VC2_MACHINE: Vector2 = Vector2(1.0, 0.58)
 const FLT_BACK_OFF: float = 0.6
 const FLT_BEFORE: float = 0.5
 ## Doors from one room to the next.
@@ -61,6 +64,14 @@ class TopLink:
 
 	func middle() -> Vector2:
 		return Vector2(fltEnd * TowerPlan.FLT_STAIR_X, 0.0)
+
+
+## Something you can be sent for on one of the floors, for a building you come back to (Campaign): on which, what its screen says, and what rooms that floor has.
+class Goal:
+	extends RefCounted
+	var intLevel: int = 0
+	var enmWhat: DisplayKind = DisplayKind.DATA
+	var enmRooms: TowerRooms.Kind = TowerRooms.Kind.STORES
 
 
 ## One try at a floor.
@@ -85,6 +96,8 @@ class Draft:
 	var arrFarShut: Array[int] = []
 	var intCard: int = -1
 	var intFind: int = -1
+	## The room with what you can be sent for, if it is one of those floors.
+	var intTask: int = -1
 	## Rooms off the way for more of it.
 	var arrMore: Array[int] = []
 	var fltScore: float = -INF
@@ -95,6 +108,11 @@ var intSmallWas: int = -1
 var dicDrafts: Dictionary[int, Draft] = {}
 ## Whose building it is.
 var resClan: ClanLore
+## For a building you come back to: what you are sent for, one after the other, and where you stand at each, by floor. Empty: the vault on the lowest floor is all there is.
+var arrGoals: Array[Goal] = []
+var dicGoals: Dictionary[int, Vector3] = {}
+## What _leaves_way() found, by room, spot and size: it takes a while, and there are not many.
+static var dicLeaves: Dictionary[String, bool] = {}
 
 
 ## intNewFloors: all of them, intNewTop of those in the glass top.
@@ -104,12 +122,62 @@ static func raid(intSeed: int, intNewTop: int, intNewFloors: int, bolNewQuiet: b
 	objOut.intTop = maxi(intNewTop, 1)
 	objOut.intFloors = maxi(intNewFloors, objOut.intTop + 2)
 	objOut.bolQuiet = bolNewQuiet
-	objOut._choose()
-	for intLevel: int in range(objOut.intFloors + 1):
-		objOut._level(intLevel)
-	objOut._hang_fans(intSeed, objOut.intTop + 1)
-	objOut._hide_more(intSeed)
+	objOut._make_all(intSeed)
 	return objOut
+
+
+## The same building each time you come back to it, whichever way in and whatever you are sent for this time: intNewLast is the floor of that, one of arrNewGoals. The way further down is
+## shut. What lies about to be found is other things each time. The one on the lowest floor must be the vault.
+static func site(intSeed: int, intNewTop: int, intNewFloors: int, bolNewQuiet: bool, arrNewGoals: Array[Goal], intNewLast: int, resWhose: ClanLore) -> DungeonPlan:
+	var objOut: DungeonPlan = DungeonPlan.new()
+	objOut.objRandom.seed = intSeed
+	objOut.intTop = maxi(intNewTop, 1)
+	objOut.intFloors = maxi(intNewFloors, objOut.intTop + 2)
+	objOut.intLast = clampi(intNewLast, objOut.intTop + 1, objOut.intFloors)
+	objOut.arrGoals = arrNewGoals
+	objOut.resClan = resWhose
+	# Cameras and their switches take their room either way, or other things would stand elsewhere.
+	objOut.bolQuiet = true
+	objOut._make_all(intSeed)
+	if not bolNewQuiet:
+		objOut.bolQuiet = false
+		for objLevel: Level in objOut.arrLevels:
+			objLevel.arrEyes.clear()
+			objLevel.vc3Switch = Vector3.INF
+	return objOut
+
+
+func _make_all(intSeed: int) -> void:
+	_choose()
+	for intLevel: int in range(intFloors + 1):
+		_level(intLevel)
+	vc3Goal = dicGoals.get(last(), vc3Goal)
+	_hang_fans(intSeed, intTop + 1)
+	_hide_more(intSeed)
+
+
+func _goal_on(intLevel: int) -> Goal:
+	for objGoal: Goal in arrGoals:
+		if objGoal.intLevel == intLevel:
+			return objGoal
+	return null
+
+
+## What a door is known by, whenever you come back.
+static func door_key(intLevel: int, objDoor: Door) -> String:
+	return "%d/%.1f/%.1f" % [intLevel, objDoor.vc3At.x, objDoor.vc3At.z]
+
+
+## The locked and barred doors that were opened before are still open, and nobody has to look for their key cards.
+func open_doors(arrKeys: Array[String]) -> void:
+	for intLevel: int in range(arrLevels.size()):
+		var objLevel: Level = arrLevels[intLevel]
+		for objDoor: Door in objLevel.arrDoors:
+			if objDoor.enmLock == Lock.NONE or not arrKeys.has(door_key(intLevel, objDoor)):
+				continue
+			if objDoor.enmLock == Lock.CARD:
+				objLevel.arrFinds.assign(objLevel.arrFinds.filter(func(objFind: Find) -> bool: return objFind.enmWhat != FindKind.CARD))
+			objDoor.enmLock = Lock.NONE
 
 
 func is_top(intLevel: int) -> bool:
@@ -126,7 +194,7 @@ func shaft_of(intLevel: int) -> Vector2:
 
 ## On the lowest small floor the shaft holds the lift down; on the others it only passes.
 func is_shaft_shut(intLevel: int) -> bool:
-	return intLevel > 0 and intLevel != intTop and intLevel != intFloors
+	return intLevel > 0 and intLevel != intTop and intLevel != last()
 
 
 func cabin_of(intLevel: int, bolBelow: bool) -> Vector2:
@@ -153,6 +221,12 @@ func _choose() -> void:
 	for intI: int in range(1, intFloors):
 		arrKinds.append(TowerRooms.Kind.OFFICES if intI <= intTop or arrPool.is_empty() else arrPool.pop_at(objRandom.randi_range(0, arrPool.size() - 1)))
 	arrKinds.append(TowerRooms.Kind.VAULT)
+	for objGoal: Goal in arrGoals: # Where you are sent goes before chance: the two floors change places.
+		if objGoal.intLevel < intFloors:
+			var intOther: int = arrKinds.find(objGoal.enmRooms, intTop)
+			if intOther >= 0:
+				arrKinds[intOther] = arrKinds[objGoal.intLevel - 1]
+			arrKinds[objGoal.intLevel - 1] = objGoal.enmRooms
 	arrHeights.resize(intFloors + 1)
 	for intI: int in range(intFloors + 1):
 		if intI <= intTop:
@@ -502,7 +576,8 @@ func _is_good(objDraft: Draft, bolWatched: bool) -> bool:
 		for intRow: int in range(2):
 			if not _is_clear_at(objDraft, intRow, objDraft.intGateAt) or objDraft.arrRows[intRow][objDraft.intGateAt].intTo > objDraft.intGateAt:
 				return false
-	if arrLevels.size() - 1 == intFloors and objDraft.arrFar[_hall_place(0, INT_CORE)] < 0: # The lift out.
+	var objGoal: Goal = _goal_on(arrLevels.size() - 1)
+	if (arrLevels.size() - 1 == intFloors or objGoal != null) and objDraft.arrFar[_hall_place(0, INT_CORE)] < 0: # The lift out.
 		return false
 	var arrGood: Array[int] = []
 	var arrOnWay: Array[int] = _way_to(objDraft, objDraft.intGoal)
@@ -526,6 +601,12 @@ func _is_good(objDraft: Draft, bolWatched: bool) -> bool:
 		if objDraft.intCard < 0 or objDraft.arrFarShut[objDraft.intCard] < 3:
 			return false
 		arrGood.erase(objDraft.intCard)
+	if objGoal != null and objGoal.intLevel < intFloors: # Behind the locked door, if there is one.
+		objDraft.intTask = _furthest(objDraft, arrGood.filter(func(intPlace: int) -> bool:
+			return (not bolGate or objDraft.arrFarShut[intPlace] < 0) and _free_spot(_slot_in(objDraft, intPlace), intPlace, VC3_MACHINE) != Vector2.INF), arrOnWay, objDraft.arrFar)
+		if objDraft.intTask < 0:
+			return false
+		arrGood.erase(objDraft.intTask)
 	objDraft.intFind = _furthest(objDraft, arrGood, arrOnWay, objDraft.arrFar)
 	objDraft.arrMore.clear()
 	for intI: int in range(INT_MORE):
@@ -593,6 +674,8 @@ func _make(objDraft: Draft, objIn: Link, bolEye: bool) -> void:
 		_make_row(objDraft, intRow)
 	_make_middle(objDraft)
 	_make_corridors(objDraft, objIn, bolEye)
+	_shut_way_down(objDraft)
+	_put_goal(objDraft)
 	_put_find(objDraft, objDraft.intCard, FindKind.CARD)
 	_put_find(objDraft, objDraft.intFind, FindKind.ARMOUR if objRandom.randf() < 0.5 else FindKind.INTEL)
 	_map_out(objDraft)
@@ -655,6 +738,24 @@ func _make_middle(objDraft: Draft) -> void:
 			if objDraft.arrMidSide[intI] and not objSlot.bolSealed and not objDraft.arrMiddle[intI + 1].bolSealed:
 				arrSide.append(0.0)
 			_wall_line(true, fltTo, -FLT_IN + 0.1, FLT_IN - 0.1, arrSide, true)
+
+
+## On the floor where you are to go no further, a steel shutter closes the lobby of the stairs on down: another time it is open. Only once all else is there, or chance would put other things
+## on this floor and those under it.
+func _shut_way_down(objDraft: Draft) -> void:
+	var intLevel: int = arrLevels.size() - 1
+	if intLevel != last() or intLevel == intFloors:
+		return
+	var objDown: Link = arrLinks[intLevel]
+	var intRow: int = 0 if objDown.fltRow < 0.0 else 1
+	var fltRow: float = _row_z(intRow)
+	for fltX: float in _slot_doors(objDraft.arrRows[intRow][objDown.column()], intRow, false):
+		objNow.arrDoors.assign(objNow.arrDoors.filter(func(objDoor: Door) -> bool: return not objDoor.vc3At.is_equal_approx(Vector3(fltX, objNow.fltY, fltRow * FLT_WALL_OUT))))
+		var fltZ: float = fltRow * (FLT_WALL_OUT - 0.1)
+		_add(Vector3(fltX, FLT_DOOR_HIGH * 0.5, fltZ), Vector3(FLT_DOOR_WIDE + 0.2, FLT_DOOR_HIGH, 0.12), Look.METAL)
+		for intI: int in range(6):
+			_add(Vector3(fltX, 0.25 + float(intI) * 0.36, fltZ - fltRow * 0.07), Vector3(FLT_DOOR_WIDE + 0.1, 0.06, 0.03), Look.DARK, false)
+		_add(Vector3(fltX, FLT_DOOR_HIGH + 0.12, fltZ - fltRow * 0.03), Vector3(FLT_DOOR_WIDE, 0.08, 0.06), Look.ALARM, false)
 
 
 ## A door that was welded shut. fltOut: which way along z it looks.
@@ -736,7 +837,8 @@ func _block_corridor(fltX: float, fltZ: float, fltLow: float, fltHigh: float) ->
 # ---------------------------------------------------------------- things to find, and the map
 
 ## A spot with a metre free all round it in a room, near its middle; Vector2.INF if there is none.
-func _free_spot(objSlot: Slot, intPlace: int) -> Vector2:
+## vc3Stands: how big what is to stand there is, if it does: then it is one where that is in nobody's way.
+func _free_spot(objSlot: Slot, intPlace: int, vc3Stands: Vector3 = Vector3.ZERO) -> Vector2:
 	var arrRows: Array[String] = objSlot.objRoom.arrRows
 	var fltWide: float = float(objSlot.objRoom.wide())
 	var vc2Best: Vector2 = Vector2.INF
@@ -747,7 +849,7 @@ func _free_spot(objSlot: Slot, intPlace: int) -> Vector2:
 				@warning_ignore("integer_division") # Three rows of three.
 				bolFree = bolFree and arrRows[intZ - 1 + intI / 3][intX - 1 + intI % 3] in ".^"
 			var vc2Here: Vector2 = Vector2(float(intX) + 0.5 - fltWide * 0.5, float(intZ) + 0.5 - float(TowerRooms.INT_DEEP) * 0.5)
-			if bolFree and vc2Here.length() < vc2Best.length():
+			if bolFree and vc2Here.length() < vc2Best.length() and (vc3Stands == Vector3.ZERO or _leaves_way(objSlot.objRoom, Vector2(float(intX) + 0.5, float(intZ) + 0.5), vc3Stands)):
 				vc2Best = vc2Here
 	if vc2Best == Vector2.INF:
 		return vc2Best
@@ -760,24 +862,109 @@ func _free_spot(objSlot: Slot, intPlace: int) -> Vector2:
 	return Vector2((_column_x(objSlot.intFrom) + _column_x(objSlot.intTo)) * 0.5, fltZ2) + vc2Best * Vector2(objSlot.fltFlip, fltAway)
 
 
+## Whether you still get everywhere in a room, in its drawing, with something standing at this free spot: a room can be the only way through.
+static func _leaves_way(objRoom: TowerRooms.Room, vc2Spot: Vector2, vc3Stands: Vector3) -> bool:
+	var strKey: String = "%s %s %s %s" % [objRoom.enmKind, objRoom.strName, vc2Spot, vc3Stands]
+	if not dicLeaves.has(strKey):
+		dicLeaves[strKey] = _find_way(objRoom, vc2Spot, vc3Stands)
+	return dicLeaves[strKey]
+
+
+static func _find_way(objRoom: TowerRooms.Room, vc2Spot: Vector2, vc3Stands: Vector3) -> bool:
+	const FLT_STEP: float = 0.25
+	const FLT_BODY: float = 0.35 # A little less than people keep from walls: what stands there is smaller than its square metres.
+	var rctRoom: Rect2 = Rect2(0.0, 0.0, float(objRoom.wide()), float(TowerRooms.INT_DEEP)).grow(-FLT_BODY)
+	var arrSolid: Array[Rect2] = [Rect2(vc2Spot - Vector2(vc3Stands.x * 0.5, _stands_back(vc3Stands) + vc3Stands.z * 0.5), Vector2(vc3Stands.x, vc3Stands.z)).grow(FLT_BODY + 0.25)]
+	var arrTo: Array[Vector2] = []
+	for intZ: int in range(TowerRooms.INT_DEEP):
+		for intX: int in range(objRoom.wide()):
+			var bolEnd: bool = intX in [0, objRoom.wide() - 1] and intZ in [4, 5] # Where there may be a door to the next room.
+			if not objRoom.arrRows[intZ][intX] in ".^":
+				arrSolid.append(Rect2(float(intX), float(intZ), 1.0, 1.0).grow(FLT_BODY))
+			elif bolEnd or objRoom.arrRows[intZ][intX] == "^" or (objRoom.bolOpen and intZ == TowerRooms.INT_DEEP - 1):
+				arrTo.append(Vector2(float(intX) + 0.5, float(intZ) + 0.5))
+	var arrSeen: Array[Dictionary] = []
+	for intI: int in range(2): # With it, and without.
+		var arrHere: Array[Rect2] = arrSolid.slice(intI)
+		var vc2iFrom: Vector2i = Vector2i(((vc2Spot + Vector2(0.0, FLT_BEFORE)) / FLT_STEP).round())
+		var dicSeen: Dictionary[Vector2i, bool] = {vc2iFrom: true}
+		var arrTodo: Array[Vector2i] = [vc2iFrom]
+		while not arrTodo.is_empty():
+			var vc2iHere: Vector2i = arrTodo.pop_back()
+			for vc2iWay: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN] as Array[Vector2i]:
+				var vc2At: Vector2 = Vector2(vc2iHere + vc2iWay) * FLT_STEP
+				if dicSeen.has(vc2iHere + vc2iWay) or not rctRoom.has_point(vc2At) or arrHere.any(func(rctOne: Rect2) -> bool: return rctOne.has_point(vc2At)):
+					continue
+				dicSeen[vc2iHere + vc2iWay] = true
+				arrTodo.append(vc2iHere + vc2iWay)
+		arrSeen.append(dicSeen)
+	for vc2To: Vector2 in arrTo:
+		var vc2iTo: Vector2i = Vector2i((vc2To / FLT_STEP).round())
+		if arrSeen[1].has(vc2iTo) and not arrSeen[0].has(vc2iTo):
+			return false
+	return arrTo.any(func(vc2To: Vector2) -> bool: return arrSeen[0].has(Vector2i((vc2To / FLT_STEP).round())))
+
+
+## How far the middle of what stands at a free spot is from that, away from you.
+static func _stands_back(vc3Stands: Vector3) -> float:
+	return FLT_BACK_OFF if vc3Stands != VC3_MACHINE else VC3_MACHINE.z * 0.5 + 0.3
+
+
+func _size_of_find(enmWhat: FindKind) -> Vector3:
+	if enmWhat == FindKind.ARMOURY:
+		return VC3_LOCKER
+	return VC3_SHRINE if enmWhat == FindKind.LORE and resClan.bolShrine else VC3_CONSOLE
+
+
 func _put_find(objDraft: Draft, intPlace: int, enmWhat: FindKind) -> void:
 	if intPlace < 0:
 		return
-	var vc2At: Vector2 = _free_spot(_slot_in(objDraft, intPlace), intPlace)
 	var objFind: Find = Find.new()
-	objFind.vc3At = Vector3(vc2At.x, objNow.fltY, vc2At.y)
 	objFind.enmWhat = enmWhat
+	var vc2At: Vector2 = _free_spot(_slot_in(objDraft, intPlace), intPlace, _size_of_find(enmWhat) if objFind.is_standing() else Vector3.ZERO)
+	if vc2At == Vector2.INF: # It would be in the way wherever it stood.
+		return
+	objFind.vc3At = Vector3(vc2At.x, objNow.fltY, vc2At.y)
 	if objFind.is_standing():
-		_stand_find(objFind, 1.0 if intPlace >= INT_MIDDLE or intPlace < INT_ROOMS + INT_COLUMNS else -1.0)
+		_stand_find(objFind, _away(intPlace))
 	objNow.arrFinds.append(objFind)
+
+
+## What you can be sent for on this floor, unless that is the vault, which is a room of its own: a machine with a screen, its back to the far side of the room.
+func _put_goal(objDraft: Draft) -> void:
+	if objDraft.intTask < 0:
+		return
+	var intLevel: int = arrLevels.size() - 1
+	var vc2At: Vector2 = _free_spot(_slot_in(objDraft, objDraft.intTask), objDraft.intTask, VC3_MACHINE)
+	var fltAway: float = _away(objDraft.intTask)
+	var fltZ: float = vc2At.y - fltAway * _stands_back(VC3_MACHINE)
+	var bolRack: bool = _goal_on(intLevel).enmWhat == DisplayKind.SERVERS
+	_stand(vc2At.x, fltZ, VC3_MACHINE, Look.DARK if bolRack else Look.METAL)
+	if bolRack:
+		for fltY: float in [0.3, 0.6, 0.9, 1.7, 1.95] as Array[float]:
+			_add(Vector3(vc2At.x, fltY, fltZ), Vector3(VC3_MACHINE.x + 0.02, 0.03, VC3_MACHINE.z + 0.02), Look.TRIM, false)
+	else:
+		_add(Vector3(vc2At.x, 0.1, fltZ), Vector3(VC3_MACHINE.x + 0.12, 0.2, VC3_MACHINE.z + 0.12), Look.DARK, false)
+		_add(Vector3(vc2At.x, VC3_MACHINE.y * 0.84, fltZ), Vector3(VC3_MACHINE.x + 0.03, 0.1, VC3_MACHINE.z + 0.03), Look.ALARM, false)
+		for fltSide: float in [-1.0, 1.0] as Array[float]: # Its exhaust, up through the ceiling.
+			_add(Vector3(vc2At.x + fltSide * 0.34, (VC3_MACHINE.y + FLT_HIGH) * 0.5, fltZ), Vector3(0.26, FLT_HIGH - VC3_MACHINE.y, 0.26), Look.METAL, false)
+			_add(Vector3(vc2At.x + fltSide * 0.34, VC3_MACHINE.y + 0.3, fltZ), Vector3(0.32, 0.08, 0.32), Look.DARK, false)
+	_display(Vector3(vc2At.x, 1.32, fltZ + fltAway * (VC3_MACHINE.z * 0.5 + 0.03)), VC2_MACHINE, fltAway, _goal_on(intLevel).enmWhat)
+	dicGoals[intLevel] = Vector3(vc2At.x, objNow.fltY, vc2At.y + fltAway * FLT_BEFORE)
+
+
+## Which way along z the near side of a room is.
+static func _away(intPlace: int) -> float:
+	return 1.0 if intPlace >= INT_MIDDLE or intPlace < INT_ROOMS + INT_COLUMNS else -1.0
 
 
 ## The rest of what there is to find, once all floors are made, by a dice of its own as the fans: the building is the same with it as without.
 func _hide_more(intSeed: int) -> void:
 	var objDice: RandomNumberGenerator = RandomNumberGenerator.new()
-	objDice.seed = hash([intSeed, "finds"])
-	var arrClans: Array[ClanLore] = ClanLore.clans()
-	resClan = arrClans[objDice.randi_range(0, arrClans.size() - 1)]
+	objDice.seed = hash([intSeed, "finds"]) if intLast < 0 else hash([intSeed, "finds", intLast])
+	if resClan == null:
+		var arrClans: Array[ClanLore] = ClanLore.clans()
+		resClan = arrClans[objDice.randi_range(0, arrClans.size() - 1)]
 	var arrKinds2: Array = DIC_MORE.keys()
 	for intI: int in range(arrKinds2.size() - 1, 0, -1):
 		var intOther: int = objDice.randi_range(0, intI)
@@ -787,8 +974,8 @@ func _hide_more(intSeed: int) -> void:
 	for enmWhat: FindKind in arrKinds2:
 		var intBest: int = -1
 		var fltBest: float = -INF
-		for intLevel: int in range(intTop + 1, intFloors + 1):
-			if dicDrafts[intLevel].arrMore.is_empty() or (enmWhat in [FindKind.PANEL, FindKind.RADIO] and intLevel == intFloors): # No good on the lowest.
+		for intLevel: int in range(intTop + 1, last() + 1):
+			if dicDrafts[intLevel].arrMore.is_empty() or (enmWhat in [FindKind.PANEL, FindKind.RADIO] and intLevel == last()): # No good on the lowest.
 				continue
 			var fltLikes: float = objDice.randf() + float(dicDrafts[intLevel].arrMore.size()) + (1.5 if DIC_MORE[enmWhat].has(arrKinds[intLevel - 1]) else 0.0)
 			if fltLikes > fltBest:
@@ -802,11 +989,7 @@ func _hide_more(intSeed: int) -> void:
 
 ## Turns a find into something that stands there, its back to the far side of the room.
 func _stand_find(objFind: Find, fltAway: float) -> void:
-	var vc3Size: Vector3 = VC3_CONSOLE
-	if objFind.enmWhat == FindKind.ARMOURY:
-		vc3Size = VC3_LOCKER
-	elif objFind.enmWhat == FindKind.LORE and resClan.bolShrine:
-		vc3Size = VC3_SHRINE
+	var vc3Size: Vector3 = _size_of_find(objFind.enmWhat)
 	var vc3Middle: Vector3 = objFind.vc3At - Vector3(0.0, 0.0, fltAway * FLT_BACK_OFF)
 	_stand(vc3Middle.x, vc3Middle.z, vc3Size, Look.METAL if objFind.enmWhat in [FindKind.ARMOURY, FindKind.PANEL] else Look.DARK)
 	if vc3Size == VC3_SHRINE: # A step before it, and a horn of light at each side.

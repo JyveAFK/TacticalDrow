@@ -223,7 +223,7 @@ func _draw_busy() -> void:
 		fltShare = nodBody.fltHelped
 		strText = "You are down. Help is on its way (%d s)" % maxi(ceili(nodMission.resSettings.fltBleeds - nodMission.fltDownFor), 0) if nodSquad.standing() > 0 else "You are down, and so is the team"
 	elif nodMission.enmStage == TowerMission.Stage.DOWN and nodMission.is_at_goal():
-		strText = "Hold %s: take the data" % GameSettings.prompt_text("move_use")
+		strText = "Hold %s: %s" % [GameSettings.prompt_text("move_use"), nodMission.resSettings.strTake]
 		bolRing = true
 	elif nodMission.nodQuiet != null and nodMission.nodQuiet.in_reach() != null:
 		_words("%s  take them down quietly" % GameSettings.prompt_text("move_use"), Vector2(size.x * 0.5, size.y * 0.66), 20, COL_GOOD)
@@ -429,9 +429,11 @@ func _draw_end() -> void:
 	_words("%d guards down" % nodMission.intKilled, size * 0.5 + Vector2(0.0, 24.0), 22, Ui.COL_TEXT, false)
 	if nodMission.nodQuiet != null:
 		_words(_how_quiet(nodMission.nodQuiet), size * 0.5 + Vector2(0.0, 56.0), 20, Ui.COL_TEXT, false)
-		_words("Fire to go again", size * 0.5 + Vector2(0.0, 96.0), 20, Ui.COL_SOFT, false)
-		return
-	_words("Fire to go again", size * 0.5 + Vector2(0.0, 64.0), 20, Ui.COL_SOFT, false)
+	var fltBelow: float = 64.0 if nodMission.nodQuiet == null else 96.0
+	if nodMission.strAfter != "":
+		_words(nodMission.strAfter, size * 0.5 + Vector2(0.0, fltBelow), 20, COL_GOOD, false)
+		fltBelow += 40.0
+	_words(nodMission.strAgain, size * 0.5 + Vector2(0.0, fltBelow), 20, Ui.COL_SOFT, false)
 
 
 func _how_quiet(nodQuiet: QuietWay) -> String:
