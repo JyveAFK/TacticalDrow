@@ -48,8 +48,10 @@ var nodSquad: Squad
 var cbEyeOff: Callable
 var nodDial: KeyDial = KeyDial.new()
 var nodCasterDial: KeyDial = KeyDial.new()
-## Yours first, and then each mate's: 0 to MagicSettings.FLT_POOL.
+## Yours first, and then each mate's: 0 to pool().
 var arrMana: Array[float] = []
+## A trinket found on the way makes every pool so much bigger, until the mission is over (RaidExplore).
+var fltTrinket: float = 0.0
 ## The mission is over: it comes back fast.
 var bolRush: bool = false
 ## What you are casting, or -1, and for how long you have been.
@@ -124,7 +126,7 @@ func setup(nodNewCamera: Camera3D, nodNewRifle: Rifle, nodNewSquad: Squad, cbNew
 static func _choices() -> Array[DialList.Choice]:
 	return [
 		DialList.Choice.new(Kind.BOLT, "fire_bolt", ARR_NAMES[Kind.BOLT], "Flies where you look, and burns whoever it hits and those beside them. Your team is safe from it."),
-		DialList.Choice.new(Kind.BLINK, "blink", ARR_NAMES[Kind.BLINK], "At once to the spot you look at. Guards lose sight of you for a moment.", true),
+		DialList.Choice.new(Kind.BLINK, "blink", ARR_NAMES[Kind.BLINK], "At once to the spot you look at. Guards go on staring at where you were, unless they hear you.", true),
 		DialList.Choice.new(Kind.PULSE, "pulse", ARR_NAMES[Kind.PULSE], "Some health for all of you who are near. It gets nobody up."),
 		DialList.Choice.new(Kind.LIFE, "life", ARR_NAMES[Kind.LIFE], "For a while you see everybody near who is alive, through walls and smoke."),
 	]
@@ -187,6 +189,18 @@ func mana() -> float:
 	return arrMana[_slot()]
 
 
+## What a full one holds.
+func pool() -> float:
+	return MagicSettings.FLT_POOL + fltTrinket
+
+
+## Everybody's pool is so much bigger, and has that much more in it now.
+func wear_trinket(fltMore: float) -> void:
+	fltTrinket += fltMore
+	for intSlot: int in range(arrMana.size()):
+		arrMana[intSlot] += fltMore
+
+
 func can_pay(enmKind: Kind) -> bool:
 	return mana() >= resMagic.cost(enmKind)
 
@@ -200,7 +214,8 @@ func _note(strNew: String) -> void:
 
 func refill() -> void:
 	arrMana.resize(1 + Squad.INT_MATES)
-	arrMana.fill(MagicSettings.FLT_POOL)
+	fltTrinket = 0.0
+	arrMana.fill(pool())
 	arrRests.resize(Squad.INT_MATES)
 	arrRests.fill(0.0)
 	arrBoltWait.resize(Squad.INT_MATES)
@@ -277,7 +292,7 @@ func _play(strSound: String) -> void:
 
 func _physics_process(fltDelta: float) -> void:
 	for intSlot: int in range(arrMana.size()):
-		arrMana[intSlot] = minf(arrMana[intSlot] + fltDelta * MagicSettings.FLT_POOL / maxf(resMagic.fltRefill, 0.1) * (resMagic.fltRush if bolRush else 1.0), MagicSettings.FLT_POOL)
+		arrMana[intSlot] = minf(arrMana[intSlot] + fltDelta * pool() / maxf(resMagic.fltRefill, 0.1) * (resMagic.fltRush if bolRush else 1.0), pool())
 	fltLife = maxf(fltLife - fltDelta, 0.0)
 	if nodSquad != null and resMagic.bolOn:
 		_mind_team(fltDelta)
@@ -418,12 +433,10 @@ func _blink(vc3To: Vector3) -> void:
 	_play("blink")
 	if nodSquad == null:
 		return
-	# Whoever was shooting at you has to find you again.
+	# Whoever knew of you, or had begun to notice you, stares at where you were and has to find you again.
 	for nodBot: Fighter in nodSquad.nodFight.arrBots:
-		if nodBot.nodFoe == nodRifle.nodBody:
-			nodBot.bolSees = false
-			nodBot.fltSeen = 0.0
-			nodBot.fltLookWait = maxf(nodBot.fltLookWait, 0.35)
+		if nodBot.bolAlert or nodBot.fltNotice > 0.0:
+			nodBot.fool(nodRifle.nodBody)
 
 
 func _end_flight() -> void:

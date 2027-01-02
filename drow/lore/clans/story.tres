@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="ClanLore" format=3]
+
+[ext_resource type="Script" path="res://drow/lore/clan_lore.gd" id="1_clan"]
+[ext_resource type="Script" path="res://drow/lore/lore_text.gd" id="2_text"]
+
+[sub_resource type="Resource" id="cradle_song"]
+script = ExtResource("2_text")
+strKey = "cradle_song"
+strTitle = "A song for small children"
+strText = "My grandmother sang it with the door shut. We had a sky with no lights in it but its own, and we were not afraid of it. Then comes a line she always hummed. I asked for the words until she cried. I hum it to my own now. I have never told them that I don't know it either."
+
+[sub_resource type="Resource" id="first_winter"]
+script = ExtResource("2_text")
+strKey = "first_winter"
+strTitle = "What the first ones wrote"
+strText = "We came out into rain. Eleven families stood in it and counted each other. Nobody said whose fault it was, that first night. It was the last night nobody did."
+
+[sub_resource type="Resource" id="two_choices"]
+script = ExtResource("2_text")
+strKey = "two_choices"
+strTitle = "Hide, or hold the strings"
+strText = "There are more of them than of us, and there always will be. So the elders gave us two choices: live where they will never look, or own whatever they look at. My house chose the second. I have sat on four boards and been on no photograph."
+
+[sub_resource type="Resource" id="seven_answers"]
+script = ExtResource("2_text")
+strKey = "seven_answers"
+strTitle = "Seven answers"
+strText = "I asked seven houses what closed the way behind us. I got seven answers, and each was somebody else. I wrote them side by side. What frightens me isn't that six of them must be lying. It is that none of them seemed to be."
+
+[sub_resource type="Resource" id="the_hum"]
+script = ExtResource("2_text")
+strKey = "the_hum"
+strTitle = "The line she hummed"
+strText = "I have met a drow from a house that has hated mine for three hundred years. Over a glass, far too late, we found that we both know the song, and both hum at the same place. We agreed never to speak of it. I think about it every day."
+
+[resource]
+script = ExtResource("1_clan")
+strKey = "story"
+strName = "The other lands"
+strHint = ""
+bolShrine = false
+arrTrueName = Array[String]([])
+arrFound = Array[ExtResource("2_text")]([SubResource("cradle_song"), SubResource("first_winter"), SubResource("two_choices"), SubResource("seven_answers"), SubResource("the_hum")])

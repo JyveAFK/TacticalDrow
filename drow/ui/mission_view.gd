@@ -190,6 +190,8 @@ func _draw_way() -> void:
 func _draw_explore(nodExplore: RaidExplore) -> void:
 	if nodExplore.fltNote > 0.0 and nodMission.fltNote <= 0.0:
 		_words(nodExplore.strNote, Vector2(size.x * 0.5, 124.0), 20, COL_GOOD)
+	if nodExplore.nodRadio.fltSays > 0.0:
+		_words("Radio:  %s" % nodExplore.nodRadio.strSays, Vector2(size.x * 0.5, 160.0), 16, COL_WAY)
 	if nodMission.intHere > 0:
 		_words("%s  map" % GameSettings.prompt_text("city_map"), Vector2(size.x - 90.0, 168.0), 15, Ui.COL_SOFT)
 
@@ -363,7 +365,7 @@ func _draw_team() -> void:
 		if nodDream.resSettings.bolOn:
 			draw_rect(Rect2(FLT_MARGIN + 90.0, fltRow + 4.0, FLT_MATE * nodDream.arrRest[intI], 2.0), DreamWalk.COL_DREAM)
 		if nodSquad.nodSpells.is_caster(intI + 1):
-			draw_rect(Rect2(FLT_MARGIN + 90.0, fltRow + 7.0, FLT_MATE * nodSquad.nodSpells.arrMana[intI + 1] / MagicSettings.FLT_POOL, 2.0), Spells.COL_MANA)
+			draw_rect(Rect2(FLT_MARGIN + 90.0, fltRow + 7.0, FLT_MATE * nodSquad.nodSpells.arrMana[intI + 1] / nodSquad.nodSpells.pool(), 2.0), Spells.COL_MANA)
 	if nodDream.resSettings.bolOn:
 		_draw_jump(nodDream, Vector2(FLT_MARGIN + 14.0, fltY - 121.0))
 	var strOrder: String = ARR_ORDERS[nodSquad.enmOrder]

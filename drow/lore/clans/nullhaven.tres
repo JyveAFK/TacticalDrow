@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="ClanLore" format=3]
+
+[ext_resource type="Script" path="res://drow/lore/clan_lore.gd" id="1_clan"]
+[ext_resource type="Script" path="res://drow/lore/lore_text.gd" id="2_text"]
+
+[sub_resource type="Resource" id="house_rules"]
+script = ExtResource("2_text")
+strKey = "house_rules"
+strTitle = "Rules of the house"
+strText = "No charms at your desk. No old songs in the lift. If a lamp flickers when you are angry, report it to your floor warden; you are not in trouble. We know what is in our blood. We didn't choose it, and we don't have to feed it."
+
+[sub_resource type="Resource" id="why_walls"]
+script = ExtResource("2_text")
+strKey = "why_walls"
+strTitle = "Why we build walls"
+strText = "New staff ask why a company of drow makes the best doors in the city. Because somebody once opened one that should have stayed shut. We were all on the wrong side of it when it closed. Build well."
+
+[sub_resource type="Resource" id="the_warden"]
+script = ExtResource("2_text")
+strKey = "the_warden"
+strTitle = "A warden's report"
+strText = "Subject lit a candle without a match, in front of family, and laughed. Subject is nine. Recommended: kindness, and distance. Note by the warden: it was a lovely small flame. Strike that from the record."
+
+[sub_resource type="Resource" id="fire_word"]
+script = ExtResource("2_text")
+strKey = "fire_word"
+strTitle = "Minutes, item 4"
+strText = "The old name is not to be used on paper. For those who have to know it: its last word is Vharzeryn, the deepest fire there is, and the small word before it means that we will stand against that until we are dust."
+arrWords = Array[int]([1, 2])
+
+[sub_resource type="Resource" id="board_maintenance"]
+script = ExtResource("2_text")
+strKey = "board_maintenance"
+strTitle = "Seat five"
+strText = "The Director of Maintenance votes against every budget and is never outvoted. Nobody remembers them being appointed. Meetings are held on whatever floor they are on, because the doors only open for them."
+
+[sub_resource type="Resource" id="wall_word"]
+script = ExtResource("2_text")
+strKey = "wall_word"
+strTitle = "The word on the foundation stone"
+strText = "Under the lobby is a stone with one word on it: Haldhaven. The guide says it is the builder's name. It is ours."
+arrWords = Array[int]([0])
+
+[resource]
+script = ExtResource("1_clan")
+strKey = "nullhaven"
+strName = "Nullhaven Systems"
+strHint = "They build walls, locks and alarms, and want nothing to do with magic."
+bolShrine = false
+arrTrueName = Array[String](["Haldhaven", "li", "Vharzeryn"])
+arrFound = Array[ExtResource("2_text")]([SubResource("house_rules"), SubResource("why_walls"), SubResource("the_warden")])
+arrFiles = Array[ExtResource("2_text")]([SubResource("fire_word"), SubResource("board_maintenance"), SubResource("wall_word")])

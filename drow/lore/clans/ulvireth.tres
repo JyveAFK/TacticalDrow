@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="ClanLore" format=3]
+
+[ext_resource type="Script" path="res://drow/lore/clan_lore.gd" id="1_clan"]
+[ext_resource type="Script" path="res://drow/lore/lore_text.gd" id="2_text"]
+
+[sub_resource type="Resource" id="safe_kind"]
+script = ExtResource("2_text")
+strKey = "safe_kind"
+strTitle = "A lesson"
+strText = "A teacher sits with children in a room without lamps. Fire takes, she says. Mind takes. The grave takes most of all. Shadow only covers. A child asks what it covers. The teacher smiles, and the mirror goes dark."
+
+[sub_resource type="Resource" id="the_party"]
+script = ExtResource("2_text")
+strKey = "the_party"
+strTitle = "A long party"
+strText = "A hall full of masks and music. Everybody is charming, and everybody is watching the same door. You look for an hour before you see that the musicians are playing to a wall, and that the wall is listening."
+
+[sub_resource type="Resource" id="the_lamp"]
+script = ExtResource("2_text")
+strKey = "the_lamp"
+strTitle = "One lamp"
+strText = "An old drow carries a lamp through an endless dark and is careful never to lift it. Somebody asks why. So that it doesn't see how far it goes, says the old one."
+
+[sub_resource type="Resource" id="shade_word"]
+script = ExtResource("2_text")
+strKey = "shade_word"
+strTitle = "To be burned after reading"
+strText = "You know the last word, as the whole city does: Ulvireth. It was never the whole name. Nobody has asked, and that is our best work."
+arrWords = Array[int]([2])
+
+[sub_resource type="Resource" id="board_keeper"]
+script = ExtResource("2_text")
+strKey = "board_keeper"
+strTitle = "The Keeper of the Guest List"
+strText = "Nobody sits down before the Keeper has read out the names. Now and then a name is left out, and that chair is carried away while its owner is still walking towards it."
+
+[sub_resource type="Resource" id="cloak_word"]
+script = ExtResource("2_text")
+strKey = "cloak_word"
+strTitle = "The engineers' entrance"
+strText = "We buy the best cloaking there is, by way of six companies, and call it an art. Should anybody ever put it on paper, the name begins Tarnrik von, and the small word is the one to be ashamed of."
+arrWords = Array[int]([0, 1])
+
+[resource]
+script = ExtResource("1_clan")
+strKey = "ulvireth"
+strName = "House Ulvireth"
+strHint = "Shadow is the safe kind of magic. Ask anyone in the house."
+bolShrine = true
+arrTrueName = Array[String](["Tarnrik", "von", "Ulvireth"])
+arrFound = Array[ExtResource("2_text")]([SubResource("safe_kind"), SubResource("the_party"), SubResource("the_lamp")])
+arrFiles = Array[ExtResource("2_text")]([SubResource("shade_word"), SubResource("board_keeper"), SubResource("cloak_word")])

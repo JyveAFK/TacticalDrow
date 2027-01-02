@@ -131,6 +131,10 @@ func swap(nodOne: HitBody, nodTwo: HitBody) -> void:
 		if varTwo != null:
 			dicKnown[nodOne] = varTwo
 	for nodBot: Fighter in arrBots:
+		if nodBot.nodFooledBy == nodOne:
+			nodBot.nodFooledBy = nodTwo
+		elif nodBot.nodFooledBy == nodTwo:
+			nodBot.nodFooledBy = nodOne
 		if nodBot.nodFoe == nodOne:
 			nodBot.nodFoe = nodTwo
 		elif nodBot.nodFoe == nodTwo:

@@ -82,7 +82,7 @@ func _draw_spells(fltY: float) -> void:
 		var bolCan: bool = nodSpells.can_pay(arrAll[intI].intWhich as Spells.Kind) if bolSpell else nodSpells.nodSquad.nodAbilities.arrWait[nodSpells.nodSquad.nodDream.intIn] <= 0.0
 		arrColours.append(COL_NONE if not bolCan else Ui.COL_TEXT if intI == 0 else Ui.COL_SOFT)
 	_row(arrWords, arrColours, fltY)
-	var fltShare: float = nodSpells.mana() / MagicSettings.FLT_POOL
+	var fltShare: float = nodSpells.mana() / nodSpells.pool()
 	var rctBar: Rect2 = Rect2(size.x - FLT_MARGIN - VC2_MANA.x, fltY - 31.0, VC2_MANA.x, VC2_MANA.y)
 	draw_rect(rctBar.grow(3.0), COL_BACK)
 	draw_rect(Rect2(rctBar.position, Vector2(rctBar.size.x * fltShare, rctBar.size.y)), Spells.COL_MANA)

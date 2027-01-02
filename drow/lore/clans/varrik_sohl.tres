@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="ClanLore" format=3]
+
+[ext_resource type="Script" path="res://drow/lore/clan_lore.gd" id="1_clan"]
+[ext_resource type="Script" path="res://drow/lore/lore_text.gd" id="2_text"]
+
+[sub_resource type="Resource" id="the_wedding"]
+script = ExtResource("2_text")
+strKey = "the_wedding"
+strTitle = "Terms of the marriage"
+strText = "The houses of Varrik and Sohl shall be one. Each keeps its own guards, its own kitchen and its own lawyers. The couple may meet on feast days. Signed in two different inks."
+
+[sub_resource type="Resource" id="drone_ward"]
+script = ExtResource("2_text")
+strKey = "drone_ward"
+strTitle = "Ward round"
+strText = "The drones bring the patients in, and we send them out again. In between I put my hand on their chest and do what my mother taught me. The form has no box for that. I write: rested."
+
+[sub_resource type="Resource" id="the_divorce"]
+script = ExtResource("2_text")
+strKey = "the_divorce"
+strTitle = "Terms of the divorce"
+strText = "Neither side may leave, since neither would survive what it knows about the other. It has been the happiest time of the marriage."
+
+[sub_resource type="Resource" id="mercy_word"]
+script = ExtResource("2_text")
+strKey = "mercy_word"
+strTitle = "From the Sohl side"
+strText = "They always forget our half. The last word is Laelen, and it was a healer's name before it was ever a clause."
+arrWords = Array[int]([2])
+
+[sub_resource type="Resource" id="board_two_chairs"]
+script = ExtResource("2_text")
+strKey = "board_two_chairs"
+strTitle = "Seats one and one"
+strText = "There are two chairs at the head of the table, and the one who sits in each says the other is empty. The vote is always seven to seven. Somebody breaks it. We have never found out who."
+
+[sub_resource type="Resource" id="machine_word"]
+script = ExtResource("2_text")
+strKey = "machine_word"
+strTitle = "From the Varrik side"
+strText = "Write it in full, for once: Varrik el Laelen. The middle word is the one that cost us. It means that we wanted both."
+arrWords = Array[int]([0, 1])
+
+[resource]
+script = ExtResource("1_clan")
+strKey = "varrik_sohl"
+strName = "Varrik-Sohl Holdings"
+strHint = "Two houses in one company, by marriage. Drones on one side, healers on the other."
+bolShrine = false
+arrTrueName = Array[String](["Varrik", "el", "Laelen"])
+arrFound = Array[ExtResource("2_text")]([SubResource("the_wedding"), SubResource("drone_ward"), SubResource("the_divorce")])
+arrFiles = Array[ExtResource("2_text")]([SubResource("mercy_word"), SubResource("board_two_chairs"), SubResource("machine_word")])

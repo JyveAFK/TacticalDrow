@@ -51,5 +51,9 @@ func _process(_fltDelta: float) -> void:
 	for nodMate: TeamMate in nodExplore.nodMission.nodSquad.arrMates:
 		if nodTower.level_of(nodMate.global_position) == nodFloor.intLevel:
 			nodFloor.pckTeam.append(nodTower.to_local(nodMate.global_position))
+	nodFloor.pckMoves.clear()
+	for nodGuard: CorpGuard in nodExplore.nodRadio.movers():
+		nodFloor.pckMoves.append(nodTower.to_local(nodGuard.global_position))
+		nodFloor.pckMoves.append(nodTower.to_local(nodGuard.vc3Goal))
 	nodFloor.queue_redraw()
 	nodSide.queue_redraw()

@@ -35,6 +35,21 @@ extends Resource
 ## How far off they hear a shot, metres.
 @export var fltHears: float = 45.0
 
+@export_group("In a fight")
+## How far to either side of where they look they see once they know of you, degrees. 180: all round, as the team does.
+@export_range(10.0, 180.0, 1.0) var fltSeesAsideAlert: float = 180.0
+## The fastest they turn, degrees a second. 0: almost at once, as the team does.
+@export var fltTurns: float = 0.0
+## How near they hear somebody behind them run and walk, metres; crouched makes no noise. 0: not at all.
+@export var fltHearsRun: float = 0.0
+@export var fltHearsWalk: float = 0.0
+## After a blink they stare at where you were for so long, seconds, and see you nowhere else unless you make a noise. Then they look about.
+@export var fltFooledFor: float = 0.0
+## Guards: having lost you any other way, they watch where you went for so long, seconds, before they look about.
+@export var fltWatches: float = 5.0
+## Guards: they look behind them first, instead of last.
+@export var bolBehindFirst: bool = false
+
 @export_group("Shooting")
 ## How far off the shots go, degrees: when they have only just seen somebody, and once they have had them in sight for fltSettles seconds.
 @export var fltFirst: float = 5.5

@@ -178,15 +178,25 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   needs it. The other classes have no spells. Tab, "Magic", has sliders for costs, damage, healing and reach, and switches for the healer's own casting and for all of it; which spell is the tap and which the hold is on Tab too.
   Run in Godot 4.8 in the cloud: a part of its own in the check, on the test range, whole missions in all three buildings, and looked at in pictures. Not tested: how it feels or sounds, how strong it is for a person, the frame
   rate on a real machine, a real gamepad. The sounds are placeholders.
+- **A blink fools the guards** (2027-01-02): in a fight guards see 80 degrees to either side of where they look, no longer all round, and take about half a second to come right round. Blink, and whoever
+  knew of you stares at where you were for 1.5 s (veterans 1 s), then looks to both sides and behind (veterans behind first). Lost any other way, they watch where you went for 5 s (veterans 2.5, zealots 3) first. A shot, or
+  steps behind them (running 5 m, walking 2 m, crouched none), brings them round sooner. One who finds you still tells all the others. The team sees and turns as before.
+  Run in Godot 4.8 in the cloud: 3 m behind a guard after a blink, standing still, security found you after 3.5 to 4.2 s, a veteran after 1.3 s; whole raids won as before. Not tested: how it feels, how much easier it makes a fight for a person.
 - **From dial to dial** (2027-01-02): with one dial's key held, pressing another (1, 2, 3, 4, Q; the pad's D-pad) goes straight to that dial, with its menu up at once. Only the last key counts: letting go of it picks, letting go
   of the earlier ones does nothing. A grenade you only aimed is put back. On the pad the left shoulder turns the dial that is held, so it doesn't go on to the dreamwalk from one. Run in Godot 4.8 in the cloud: a part of its own in the
   check of the guns and grenades. Not tested: how it feels, a real gamepad.
+- **Side rooms worth a look, and a journal** (2027-01-02): each wide floor of the raid has up to three rooms off the way with something in them; none of it is needed. Besides armour and security's plans, about
+  once in each building: a **guard's radio** (until you are out you hear who on your floor is on the move and where to, and see it on the map), a **panel** that cuts the lights on the floor below, a locked **armoury** (4 seconds to force:
+  one more of each grenade and a gun none of your mates has, third on 1), a **trinket** (25 more mana for you and the healer), an executive's **private files**, the clan's **archive** (a terminal, or a mirror in the houses that
+  live by magic) and a **diary**. The building belongs to one of six clans now, which the briefing says. Files give away the clan's true name word by word and who sits on its board, archives tell about the clan, diaries about the
+  other lands. It all goes into the journal, on Tab and on the title, and is kept from raid to raid; once you have read all of a kind you get a plan of the next floor instead. The 41 texts are drafts: they are in
+  `lore/clans/*.tres`. Run in Godot 4.8 in the cloud: each find by itself in the raid's check, whole raids, and looked at in pictures. Not tested: whether it is worth the way for a person, how the radio sounds, a gamepad.
 
-Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run (while your stamina lasts), Space jump, C crouch (Ctrl while held), E (held) a lift's button, the computer, the cameras' switch; E a guard from behind, or a manhole,
+Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run (while your stamina lasts), Space jump, C crouch (Ctrl while held), E (held) a lift's button, the computer, the cameras' switch, what stands in the raid's side rooms; E a guard from behind, or a manhole,
 Q dreamwalk (into who you look at, or who is best; and home; hold and scroll for one of them),
 1 your main gun; hold 1 the other one (in a team mate: theirs). 3 fire bolt; hold 3 blink; hold 3 and scroll: healing pulse. 3 in a team mate: what their class can do (in the healer, hold it for their spells; pad: D-pad right). 4 throw an explosive grenade; hold 4 smoke; hold 4 and scroll: flashbang, tear gas. Right mouse calls a throw off.
 M the raid's map, N how you see (night sight, heat goggles, electronics), H call the gunship or send it off, T subway train, Esc menu, F3 frame rate (again: a fuller page), F2 save the last half minute for finding lag, F4 where bots can walk, F fly over the city and back.
-The team: 2 follow me; hold 2 move there; hold 2 and scroll: cover (by twos; how they start), stick close, hold where you look, attack where you look, fall back behind you. Tab: what is on the keys, which two guns you carry, which class each mate has, and how strong magic is.
+The team: 2 follow me; hold 2 move there; hold 2 and scroll: cover (by twos; how they start), stick close, hold where you look, attack where you look, fall back behind you. Tab: what is on the keys, which two guns you carry, which class each mate has, how strong magic is, how dark the dark is, and the journal.
 In the gunship: right mouse zooms at the gun, P the gun or the pilot's seat, G the other door, L land on the roof. Flying: W S A D, Q E sideways, Space up, C down, mouse to look, V view.
 Puddles, reflections and how much rooms shine: Esc, Options.
 - **Less to draw indoors** (2027-01-02): Jyve saw 37 frames a second on the raid's floor 10, and about as many more milliseconds as there were draw calls. Three things, none of which changes the
@@ -270,8 +280,11 @@ others: a whole character too, of whom only the arms are shown. Without a model,
 - `use/use_screen.gd` (`UseScreen`): **the screen on something you use once**: the cameras' switch, the data vault. Where they are is in the plan (`TowerPlan.Display`, `_display()`); `TowerMission._make_screens()` puts them up.
   For another one: a `DisplayKind` with its words in `UseScreen.setup()`, then `wake()`, `work()` and `done()`. `TowerMission.note()` puts a short message on your screen.
 - `raid/raid_explore.gd` (`RaidExplore`, `TowerMission.nodExplore`): key cards, bars, what lies about, what to look for next. `raid/raid_known.gd` (`RaidKnown`): what you know of the building, and
-  the briefing's words; what the team's hackers or seers find out goes in with `tell()`. `raid/raid_map.gd` (`RaidMap`): draws it, a floor or the building from the side.
+  the briefing's words; what the team's hackers or seers find out goes in with `tell()`. `raid/find_look.gd` (`FindLook`): what each find looks like, its name, and the button and screen of those that stand there.
+  `raid/guard_radio.gd` (`GuardRadio`): the radio. **Another thing to find**: a name in `TowerPlan.FindKind`, where it would rather be in `DungeonPlan.DIC_MORE`, its look in `FindLook`, what it does in `RaidExplore._take()`. `raid/raid_map.gd` (`RaidMap`): draws it, a floor or the building from the side.
   `raid/briefing.gd` (`Briefing`): the briefing on the title. `raid/raid_overlay.gd` (`RaidOverlay`): the map in the mission.
+- `lore/clans/*.tres` (`ClanLore`, `LoreText`): **what there is to read**, clan by clan, and `story.tres` about the other lands: open one in the Inspector. They are found in the order they stand in there. Reword them as you like, but never change a
+  `strKey` once players have it. `lore/journal.gd` (`Journal`): what you have found, kept in `user://drow_journal.cfg` (delete it to start again). `lore/journal_view.gd` (`JournalView`): its page.
 - `player/drow_player.gd` (`DrowPlayer`): you: a `StreetWalker` with the view at the eyes, and armed. `player/street_walker.gd` (`StreetWalker`, a `Rider`): somebody on foot in the city: being put on a road or a floor, swimming, manholes,
   the subway, being caught when they fall through the world. Walking itself is `neon_vehicles/player/walk_controller.gd`.
 - `player/pace.tres` (`PaceSettings`, `pace_settings.gd`): **how fast you move and how long you can run**, what there is a slider for, and keeping yours. `player/player_pace.gd` (`PlayerPace`, `DrowPlayer.objPace`):
@@ -282,7 +295,7 @@ others: a whole character too, of whom only the arms are shown. Without a model,
   `fleet/drow_sky.gd` (`DrowSky`) with `fleet/kit_sky_craft.gd` (`KitSkyCraft`): which craft fly.
 - `player/drow_controls.gd` (`DrowControls`): the shooter's keys and pad buttons. The triggers fire and aim here instead of driving.
 - `keys/key_dial.gd` (`KeyDial`): **a dial on a key**: tap, press and hold, scroll, and on to another with its key; slows time while you point. `keys/dial_list.gd` (`DialList`): what is on it, in your order, and saving that.
-  `keys/dial_view.gd` (`DialView`): its menu beside the crosshair. `keys/keys_screen.gd` (`KeysScreen`): Tab: the keys, a page for how you move, one for magic, and one for who has which class (also on the title). For another dial: a `DialList.shared()`, a `KeyDial` with it, and listen to `chosen`;
+  `keys/dial_view.gd` (`DialView`): its menu beside the crosshair. `keys/keys_screen.gd` (`KeysScreen`): Tab: the keys, a page for how you move, one for magic, one for the dark, one for who has which class and the journal (both also on the title). For another dial: a `DialList.shared()`, a `KeyDial` with it, and listen to `chosen`;
   the menu and the screen show it by themselves. The orders' is `Squad.orders_list()`.
 - `combat/rifle.tres` and `combat/weapons/*.tres` (`RifleSettings`, `rifle_settings.gd`): **every number of each gun's feel**, for the Inspector.
 - `combat/rifle.gd` (`Rifle`): your guns, on the camera: which two you carry and their dial, firing, spread, recoil, aiming, reloading, how they move in your hands. Another gun: a `.tres` and a line in `DIC_GUNS`, or `DIC_CLASS_GUNS` for a class's. In a mate's body: their two.
@@ -309,7 +322,7 @@ others: a whole character too, of whom only the arms are shown. Without a model,
 - `combat/hit_body.gd` (`HitBody`): what bullets hit of you, a mate or a guard, and their health; down and up again.
 - `combat/shooting_target.gd`: a target, on the test range. `combat/guard_rifle.tres`, `combat/mate_rifle.tres`: their rifles.
 - `bots/bot.gd` (`Bot`): somebody who finds their own way (it was `squad/team_mate.gd`). `bots/fighter.gd` (`Fighter`): a Bot that notices, takes cover and
-  shoots. `bots/fighter_settings.gd`: **how well**: `guards/guard.tres` and `squad/mate.tres`. `bots/fight.gd` (`Fight`): who is where, what each side
+  shoots. `bots/fighter_settings.gd`: **how well**: `guards/guard.tres` and `squad/mate.tres`. What guards see and hear in a fight, how fast they turn and how long a blink fools them: its group "In a fight". `bots/fight.gd` (`Fight`): who is where, what each side
   knows, shots heard, finding cover. `bots/person_model.gd` (`PersonModel`): how people look: your own model, the mannequin, or the first boxes.
 - `people/person_animator.gd` (`PersonAnimator`): moves a person, whoever's model it is: all the poses, the hand signals (`_sign()`), falling and getting up. `people/person_pose.gd`
   (`PersonPose`): one pose, and mixing them. `people/person_steps.gd` (`PersonSteps`): where the feet go. **How lightly they step** is `fltGrace` in both: the slider (`PaceSettings`) times `FighterSettings.fltGrace`, which is 0 for
@@ -342,7 +355,7 @@ others: a whole character too, of whom only the arms are shown. Without a model,
 - `test/check_mission.tscn` (+ `check_mission.gd`): plays a whole mission by itself; see "Checking a change". `test/check_quiet.gd` (`CheckQuiet`): its part for the quiet way in.
   `test/check_weapons.gd` (`CheckWeapons`): the guns and grenades. `test/check_spells.gd` (`CheckSpells`): the spells. `test/check_fans.gd` (`CheckFans`): the big fans. `test/check_pace.gd` (`CheckPace`): how you move. `test/check_guards.gd` (`CheckGuards`): how gung-ho the guards are.
   `test/check_streets.gd` (`CheckStreets`): watches, in every run, that nothing of the streets is made high up.
-  `test/check_wide.gd` (`CheckWide`): the wide building. `test/check_raid.gd` (`CheckRaid`): the raid. `test/check_lift.gd` (`CheckLift`): the lift and its button, for both.
+  `test/check_wide.gd` (`CheckWide`): the wide building. `test/check_raid.gd` (`CheckRaid`): the raid. `test/check_finds.gd` (`CheckFinds`): what is in its side rooms. `test/check_lift.gd` (`CheckLift`): the lift and its button, for both.
 - `test/guns.tscn` (+ `guns.gd`): pictures of every gun in your hands and a team mate's, and of loading it: `godot --path . res://drow/test/guns.tscn -- --out=FOLDER` (also `--only=crossbow`, `--left`).
 - `test/people.tscn` (+ `people.gd`): all the people do, side by side, and its check (your own arms too).
 - `looks/room_looks.tres` (`RoomLooks`, `RoomLook`, `SurfaceLook`): **what each kind of room is made of**: colour, how dull, how metallic, and the sheet's area, for floors, walls and ceilings. Open it in the inspector.

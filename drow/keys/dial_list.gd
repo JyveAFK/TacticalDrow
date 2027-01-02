@@ -42,6 +42,8 @@ var strTitle: String = ""
 var strAction: String = ""
 ## Only the first so many are on the key, because that is what you carry: weapons. 0: all.
 var intOnKey: int = 0
+## On the key after those, for this mission only: a gun you found. In no order, and not saved.
+var arrFound: Array[Choice] = []
 ## In your order.
 var arrChoices: Array[Choice] = []
 ## As the game comes.
@@ -97,7 +99,7 @@ func swap(intA: int, intB: int) -> void:
 
 ## What the key has to choose from now.
 func on_key() -> Array[Choice]:
-	return arrChoices if intOnKey == 0 else arrChoices.slice(0, intOnKey)
+	return arrChoices if intOnKey == 0 else arrChoices.slice(0, intOnKey) + arrFound
 
 
 func keys() -> PackedStringArray:
