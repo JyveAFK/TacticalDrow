@@ -200,7 +200,7 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   at the bottom. On the last floor of a job a steel shutter closes the stairs further down, and the lift out starts there. What you did stays: with the generator gone about two lamps in three are dead and no camera works; with
   the plans from the servers every floor is on your map; doors you opened are open, and what you saw is on the map. Guards, and what lies in the side rooms, are others each time. From the second job on a third of the guards are veterans.
   It is saved when a job is won (`user://drow_campaign.cfg`); a lost one you try again. Each briefing has both ways in, and "Start over", which takes another building. After a won job, fire opens the next briefing without loading the city again.
-  Found on the way, and fixed in the raid too: what stands in a side room could close off the only way through it, in about one building in twelve. Run in Godot 4.8 in the cloud: @@RUNS@@.
+  Found on the way, and fixed in the raid too: what stands in a side room could close off the only way through it, in about one building in twelve. Run in Godot 4.8 in the cloud: a scripted player won all three jobs in buildings 1, 4 and 7, and the plan was checked for 54 more.
   Not tested: how it plays for a person, how dark is too dark, a gamepad. Not in it yet: the Chairman at the end, loot you keep, more than one building.
 
 Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run (while your stamina lasts), Space jump, C crouch (Ctrl while held), E (held) a lift's button, the computer, the cameras' switch, what stands in the raid's side rooms; E a guard from behind, or a manhole,
