@@ -1,0 +1,69 @@
+[gd_resource type="Resource" script_class="SkillTree" format=3]
+
+[ext_resource type="Script" path="res://drow/growth/skill_tree.gd" id="1_tree"]
+[ext_resource type="Script" path="res://drow/growth/skill_branch.gd" id="2_branch"]
+[ext_resource type="Script" path="res://drow/growth/skill.gd" id="3_skill"]
+
+[sub_resource type="Resource" id="deep_roots"]
+script = ExtResource("3_skill")
+strKey = "deep_roots"
+strName = "Deep roots"
+dicGives = Dictionary[StringName, float]({
+&"spell_lasts": 0.06
+})
+
+[sub_resource type="Resource" id="sharp_thorns"]
+script = ExtResource("3_skill")
+strKey = "sharp_thorns"
+strName = "Sharp thorns"
+dicGives = Dictionary[StringName, float]({
+&"spells": 0.05
+})
+
+[sub_resource type="Resource" id="old_anger"]
+script = ExtResource("3_skill")
+strKey = "old_anger"
+strName = "Old anger"
+dicGives = Dictionary[StringName, float]({
+&"much": 0.06
+})
+
+[sub_resource type="Resource" id="branch_1"]
+script = ExtResource("2_branch")
+strName = "The thorns"
+strHint = "Holds them where they stand."
+arrSkills = Array[ExtResource("3_skill")]([SubResource("deep_roots"), SubResource("sharp_thorns"), SubResource("old_anger")])
+
+[sub_resource type="Resource" id="dark_water"]
+script = ExtResource("3_skill")
+strKey = "dark_water"
+strName = "Dark water"
+dicGives = Dictionary[StringName, float]({
+&"mana": 0.06
+})
+
+[sub_resource type="Resource" id="spring"]
+script = ExtResource("3_skill")
+strKey = "spring"
+strName = "Spring"
+dicGives = Dictionary[StringName, float]({
+&"refill": 0.06
+})
+
+[sub_resource type="Resource" id="quick_wand"]
+script = ExtResource("3_skill")
+strKey = "quick_wand"
+strName = "Quick wand"
+dicGives = Dictionary[StringName, float]({
+&"hands": 0.06
+})
+
+[sub_resource type="Resource" id="branch_2"]
+script = ExtResource("2_branch")
+strName = "The well"
+strHint = "Never out of mana for long."
+arrSkills = Array[ExtResource("3_skill")]([SubResource("dark_water"), SubResource("spring"), SubResource("quick_wand")])
+
+[resource]
+script = ExtResource("1_tree")
+arrBranches = Array[ExtResource("2_branch")]([SubResource("branch_1"), SubResource("branch_2")])

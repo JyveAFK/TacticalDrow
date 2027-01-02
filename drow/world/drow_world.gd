@@ -520,21 +520,27 @@ func _go_again(fltDelta: float) -> void:
 ## What the mission's end leads to.
 func _on_ended(bolWon: bool) -> void:
 	nodSpells.bolRush = true
-	if resMission.resJob == null:
+	if not Campaign.bolOn:
 		return
 	nodMission.strAgain = "Fire to try again"
 	if not bolWon:
 		return
-	Campaign.win(nodMission)
+	if resMission.resJob != null:
+		Campaign.win(nodMission)
+	nodMission.strGains = Growth.win(resMission)
+	if resMission.resSide != null:
+		nodMission.strAfter = resMission.resSide.strDone
+		nodMission.strAgain = "Fire to go on"
+		return
 	nodMission.strAfter = Campaign.shared().strEnd if Campaign.is_finished() else resMission.resJob.strDone
 	nodMission.strAgain = "Fire to go back to the title" if Campaign.is_finished() else "Fire for the next job"
 
 
-## After the end: the same again, or in a campaign the next job, once its briefing has been read.
+## After the end: the same again, or in a campaign the next job, once its briefing has been read. From there you can gear up first, or go on a side mission (Growth).
 func _go_on() -> void:
-	if resMission.resJob == null or nodMission.enmStage != TowerMission.Stage.WON:
+	if not Campaign.bolOn or nodMission.enmStage != TowerMission.Stage.WON:
 		_to_start()
-	elif Campaign.is_finished():
+	elif Campaign.is_finished() and resMission.resJob != null:
 		_to_title()
 	else:
 		_stop()
@@ -556,7 +562,7 @@ func _to_start() -> void:
 	if not bolDeployed:
 		return
 	bolDeployed = false
-	if resMission.resJob != null: # The one that is next now.
+	if Campaign.bolOn: # The one that is next now.
 		resMission = TowerMissionSettings.chosen()
 	nodDark.show()
 	nodMission.clear()
@@ -596,6 +602,7 @@ func _physics_process(_fltDelta: float) -> void:
 			_deploy()
 	if bolWantsMission and nodSquad.bolOut:
 		bolWantsMission = false
+		Growth.dress(nodSquad, nodGrenades)
 		nodMission.begin()
 		if strInstead != "":
 			nodMission.nodRide.note(strInstead, 10.0)

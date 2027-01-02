@@ -3,7 +3,7 @@ extends RefCounted
 ## How far you are in the campaign (CampaignPlan), kept in user://drow_campaign.cfg: which building it is, how many jobs are done, which locked doors you opened in there, and what you have
 ## seen of it. Saved when a job is won, never in the middle of one: lose, and you try that job again with all you had won before it.
 ##
-## With bolOn, TowerMissionSettings.chosen() gives the settings of the job that is next, and everything else goes by those.
+## With bolOn, TowerMissionSettings.chosen() gives the settings of the job that is next, and everything else goes by those. What the team gains on the way, and the side missions: Growth.
 
 const STR_PLAN: String = "res://drow/campaign/varrik_sohl.tres"
 ## In the file, before the number of a floor.
@@ -125,17 +125,17 @@ static func settings() -> TowerMissionSettings:
 		resHeld.resJob = resJob
 		resHeld.intSeed = intSeed
 		for resBefore: CampaignJob in shared().arrJobs.slice(0, shared().arrJobs.find(resJob)):
-			_change(resBefore.dicLeaves)
-		_change(resJob.dicSettings)
+			change(resHeld, resBefore.dicLeaves)
+		change(resHeld, resJob.dicSettings)
 	return resHeld
 
 
-static func _change(dicWhat: Dictionary[StringName, Variant]) -> void:
+static func change(resWhat: TowerMissionSettings, dicWhat: Dictionary[StringName, Variant]) -> void:
 	for strName: StringName in dicWhat:
-		if not strName in resHeld:
+		if not strName in resWhat:
 			push_warning("[Campaign] TowerMissionSettings has no %s" % strName)
 			continue
-		resHeld.set(strName, dicWhat[strName])
+		resWhat.set(strName, dicWhat[strName])
 
 
 ## The building as you left it, for the job these settings are for.
@@ -149,6 +149,7 @@ static func plan(resFor: TowerMissionSettings) -> DungeonPlan:
 		arrGoals.append(objGoal)
 	var objOut: DungeonPlan = DungeonPlan.site(resFor.intSeed, resFor.intTopFloors, resFor.intFloors, resFor.is_quiet(), arrGoals, resFor.resJob.intFloor, shared().resClan)
 	objOut.open_doors(arrDoors)
+	Growth.hide_halves(objOut, resFor.intSeed)
 	return objOut
 
 

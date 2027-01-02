@@ -653,7 +653,7 @@ func _is_flanked(vc3Foe: Vector3) -> bool:
 func _shoot(fltDelta: float) -> void:
 	fltShotWait = maxf(fltShotWait - fltDelta, 0.0)
 	if fltReload > 0.0:
-		fltReload -= fltDelta
+		fltReload -= fltDelta * nodBody.objBoosts.more(&"hands")
 		if fltReload <= 0.0:
 			intRounds = resFighter.resRifle.intMagazine
 		return
@@ -693,7 +693,7 @@ func _pins() -> bool:
 func _fire(bolBlindly: bool = false) -> void:
 	intRounds -= 1
 	var vc3Eye: Vector3 = nodBody.eye()
-	var fltOff: float = lerpf(resFighter.fltFirst, resFighter.fltBest, clampf(fltSeen / resFighter.fltSettles, 0.0, 1.0))
+	var fltOff: float = lerpf(resFighter.fltFirst, resFighter.fltBest, clampf(fltSeen / resFighter.fltSettles, 0.0, 1.0)) * nodBody.objBoosts.less(&"steady")
 	var nodWalks: WalkController = nodFoe.get_parent() as WalkController
 	if nodWalks != null:
 		fltOff += resFighter.fltAtRunner * clampf(nodWalks.fltSpeed / 6.0, 0.0, 1.0)

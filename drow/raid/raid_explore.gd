@@ -154,6 +154,8 @@ func _take(intLevel: int, objFind: TowerPlan.Find) -> void:
 			_read("The mirror shows" if objPlan.resClan.bolShrine else "Their archive", objPlan.resClan, objPlan.resClan.arrFound, intLevel)
 		TowerPlan.FindKind.DIARY:
 			_read("A diary", ClanLore.story(), ClanLore.story().arrFound, intLevel)
+		TowerPlan.FindKind.HALF:
+			note(Growth.find_half(objFind.strWhich))
 
 
 ## Some more of each grenade, and a gun that nobody of yours has.

@@ -14,6 +14,8 @@ var resPace: PaceSettings = PaceSettings.shared()
 var fltBoost: float = 1.0
 ## The share of it a snare leaves you (Hindrance). The team doesn't wait for it.
 var fltLegs: float = 1.0
+## Your breath lasts this many times as long (Boosts).
+var fltBreath: float = 1.0
 ## What you carry: 1, or less with a heavy gun.
 var fltCarry: float = 1.0
 ## Rested (1) to nothing left (0).
@@ -56,7 +58,7 @@ func drive(nodWalker: WalkController, nodRifle: Rifle, fltLow: float, bolCanRun:
 	var bolMoves: bool = nodWalker.vc3Move.length() > 0.1
 	nodWalker.bolRun = bolWants and bolCanRun and not bolSpent and fltLow < 0.5
 	if nodWalker.bolRun and bolMoves:
-		fltStamina = maxf(fltStamina - fltDelta / maxf(resPace.fltStamina, 0.1), 0.0)
+		fltStamina = maxf(fltStamina - fltDelta / maxf(resPace.fltStamina * fltBreath, 0.1), 0.0)
 		if fltStamina <= 0.0:
 			bolWinded = true
 			bolSpent = true

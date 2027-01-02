@@ -34,6 +34,8 @@ var fltHelps: float = 1.0
 var bolUnseen: bool = false
 ## What makes them slower now, in moving and in everything else.
 var objHinders: Hindrance = Hindrance.new()
+## What they have gained between missions (Growth).
+var objBoosts: Boosts = Boosts.new()
 ## Their own shot lights them up for this much longer, seconds: in the dark guards see them then (TowerLights).
 var fltFlash: float = 0.0
 ## Shots at them go this much wider, degrees (in the gunship).
@@ -96,6 +98,15 @@ func chest() -> Vector3:
 
 func share() -> float:
 	return clampf(fltHealth / fltMost, 0.0, 1.0)
+
+
+## What they have gained counts from now on, in place of what did before. fltPlain: their health without any of it; armour they found stays.
+func wear_boosts(objNew: Boosts, fltPlain: float) -> void:
+	var fltWas: float = share()
+	objNew.fltHealth = fltPlain * objNew.of(&"health")
+	fltMost += objNew.fltHealth - objBoosts.fltHealth
+	fltHealth = fltMost * fltWas
+	objBoosts = objNew
 
 
 func wear_plates(resPlates: PlateSettings) -> void:
@@ -165,7 +176,7 @@ func get_up(fltWith: float) -> void:
 
 ## Whoever is in this body and whoever is in the other change places (DreamWalk): what each can take goes with them. Nobody is told: neither was hit.
 func swap_with(nodOther: HitBody) -> void:
-	for strPart: StringName in [&"fltMost", &"fltHealth", &"fltRestores", &"bolDown", &"fltSinceHurt", &"fltHelped", &"fltFeels", &"fltHides", &"fltHelps", &"bolUnseen", &"objHinders"] as Array[StringName]:
+	for strPart: StringName in [&"fltMost", &"fltHealth", &"fltRestores", &"bolDown", &"fltSinceHurt", &"fltHelped", &"fltFeels", &"fltHides", &"fltHelps", &"bolUnseen", &"objHinders", &"objBoosts"] as Array[StringName]:
 		var varMine: Variant = get(strPart)
 		set(strPart, nodOther.get(strPart))
 		nodOther.set(strPart, varMine)

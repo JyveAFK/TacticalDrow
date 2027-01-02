@@ -44,6 +44,8 @@ func _check_all() -> void:
 		if arrRows.size() != TowerRooms.INT_DEEP or arrRows.any(func(strRow: String) -> bool: return strRow.length() != 5):
 			_wrong("A lobby isn't 5 by 10")
 	_check_looks()
+	Growth.strPath = "user://drow_growth_tool.cfg" # Nobody has anything yet.
+	Growth.start_afresh()
 	print("%d rooms looked at" % TowerRooms.all().size())
 	var intFirst: int = 1
 	var intSeeds: int = INT_SEEDS
@@ -105,6 +107,15 @@ func _check_campaign(intSeed: int) -> void:
 		if intJob < Campaign.shared().arrJobs.size() - 1: # The last is as any raid.
 			await _check_building(arrBoth[0], strWho)
 	Campaign.resHeld = resWas
+	if intSeed % 2 == 1: # The side missions are raids too, only smaller: one of them for every other number.
+		var arrSides: Array[SideMission] = GrowthBook.shared().arrSides
+		@warning_ignore("integer_division") # One after the other.
+		var resOne: SideMission = arrSides[intSeed / 2 % arrSides.size()]
+		var resSide: TowerMissionSettings = resOne.resSettings.duplicate() as TowerMissionSettings
+		resSide.resSide = resOne
+		resSide.intSeed = intSeed
+		TowerMissionSettings.enmAsked = TowerMissionSettings.Way.QUIET
+		await _check_building(Growth.plan(resSide), "Side mission %d" % intSeed)
 
 
 ## Where everything is, to compare two buildings; without the doors of some floors, and without what lies about, which may differ, if not bolAll.

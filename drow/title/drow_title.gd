@@ -114,6 +114,7 @@ func _open_campaign() -> void:
 	if Campaign.is_finished():
 		Campaign.start_over()
 	Campaign.bolOn = true
+	Growth.to_job()
 	nodMenu.hide()
 	nodBriefing.show()
 	nodBriefing.open()

@@ -18,6 +18,8 @@ extends Node
 ##
 ## campaign plays the campaign's jobs one after the other (check_campaign.gd): the first in full, the others straight to what you are sent for; with all, each in full.
 ##
+## growth tries what the team gains between missions: stronger bodies, the screen, a side mission (check_growth.gd).
+##
 ## The parts: whoever goes somewhere gets there without going back and forth (_check_ways()); the city is made gently once you play; the door gun's zoom and heat; the gunship turns softly all the way; the gunship lands; roof, every floor, the data, the lift, the gunship home; another go, with the floating origin
 ## moved in the air; the team's orders, from their dial, and the setup screen; whoever is down stays where they fell when you run over them; dreamwalking: into each mate and home, pushed out, whoever you are in going down, your own body going down; everybody down is lost; starting over in the air; nobody is put in the lift shaft; the quiet way in; the guns and grenades; the team's classes; magic; the dark and seeing in it; how you move; how gung-ho the guards are; the music of each moment; nothing of the streets is made high up (check_streets.gd). Any error Godot reports on the way counts too.
 ## You can't go down here, so a run says nothing about how hard the mission is; it does print what you would have lost. Street and air traffic,
@@ -64,7 +66,7 @@ class Ears:
 		var strHeard: String = "%s (%s:%d)" % [strWhy if strWhy != "" else strCode, strFile, intLine]
 		mtxHeard.lock()
 		dicHeard[strHeard] = int(dicHeard.get(strHeard, 0)) + 1
-		bolBroken = bolBroken or strFile.ends_with("check_mission.gd") or strFile.ends_with("check_quiet.gd") or strFile.ends_with("check_wide.gd") or strFile.ends_with("check_raid.gd") or strFile.ends_with("check_lift.gd") or strFile.ends_with("check_weapons.gd") or strFile.ends_with("check_fans.gd") or strFile.ends_with("check_pace.gd") or strFile.ends_with("check_music.gd") or strFile.ends_with("check_streets.gd") or strFile.ends_with("check_guards.gd") or strFile.ends_with("check_classes.gd") or strFile.ends_with("check_spells.gd") or strFile.ends_with("check_suppressors.gd") or strFile.ends_with("check_finds.gd") or strFile.ends_with("check_dark.gd") or strFile.ends_with("check_campaign.gd")
+		bolBroken = bolBroken or strFile.ends_with("check_mission.gd") or strFile.ends_with("check_quiet.gd") or strFile.ends_with("check_wide.gd") or strFile.ends_with("check_raid.gd") or strFile.ends_with("check_lift.gd") or strFile.ends_with("check_weapons.gd") or strFile.ends_with("check_fans.gd") or strFile.ends_with("check_pace.gd") or strFile.ends_with("check_music.gd") or strFile.ends_with("check_streets.gd") or strFile.ends_with("check_guards.gd") or strFile.ends_with("check_classes.gd") or strFile.ends_with("check_spells.gd") or strFile.ends_with("check_suppressors.gd") or strFile.ends_with("check_finds.gd") or strFile.ends_with("check_dark.gd") or strFile.ends_with("check_campaign.gd") or strFile.ends_with("check_growth.gd")
 		mtxHeard.unlock()
 
 
@@ -91,6 +93,7 @@ var bolRaid: bool = false
 ## The campaign, and every job of it played.
 var bolCampaign: bool = false
 var bolAll: bool = false
+var bolGrowth: bool = false
 var bolMeasures: bool = false
 ## _play() goes on from where the quiet way in has got to.
 var bolQuietHome: bool = false
@@ -136,6 +139,8 @@ func _ready() -> void:
 	DirAccess.remove_absolute(Journal.strPath)
 	Campaign.strPath = "user://drow_campaign_check.cfg"
 	DirAccess.remove_absolute(Campaign.strPath)
+	Growth.strPath = "user://drow_growth_check.cfg"
+	DirAccess.remove_absolute(Growth.strPath)
 	DarkSettings.strPath = "user://drow_sight_check.cfg"
 	DarkSettings.resShared = null
 	DirAccess.remove_absolute(DarkSettings.strPath)
@@ -173,6 +178,10 @@ func _ready() -> void:
 		elif strArg == "raid":
 			bolRaid = true
 		elif strArg == "campaign":
+			bolCampaign = true
+			bolRaid = true
+		elif strArg == "growth":
+			bolGrowth = true
 			bolCampaign = true
 			bolRaid = true
 		elif strArg == "all":
@@ -268,8 +277,10 @@ func _run() -> void:
 	if bolCampaign:
 		Campaign.start_over(intSeed)
 		Campaign.bolOn = true
+		if bolGrowth:
+			CheckGrowth.prepare()
 	TowerMissionSettings.chosen().intSeed = intSeed
-	TowerMissionSettings.enmAsked = TowerMissionSettings.Way.LOUD
+	TowerMissionSettings.enmAsked = TowerMissionSettings.Way.QUIET if bolGrowth else TowerMissionSettings.Way.LOUD
 	nodMusicCheck = CheckMusic.new(self)
 	add_child(nodMusicCheck)
 	if bolMusicOnly:
@@ -339,7 +350,7 @@ func _run() -> void:
 		_finish()
 		return
 	if bolCampaign:
-		await CheckCampaign.new(self, nodWorld).run(bolAll)
+		await (CheckGrowth.new(self, nodWorld) if bolGrowth else CheckCampaign.new(self, nodWorld)).run(bolAll)
 		_finish()
 		return
 	if bolRaid:

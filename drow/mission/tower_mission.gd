@@ -68,6 +68,8 @@ var dicSwitches: Dictionary[int, UseScreen] = {}
 var nodVault: UseScreen
 ## For the end: what comes of it, if anything, and what firing does then.
 var strAfter: String = ""
+## And what you bring home from it (Growth).
+var strGains: String = ""
 var strAgain: String = "Fire to go again"
 ## Something to tell you, for a moment.
 var strNote: String = ""

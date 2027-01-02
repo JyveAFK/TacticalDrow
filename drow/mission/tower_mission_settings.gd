@@ -76,12 +76,14 @@ const STR_RAID: String = "res://drow/mission/raid.tres"
 
 ## The campaign's job these are the settings for, or null: a mission by itself.
 var resJob: CampaignJob
+## Or the side mission (Growth), or null.
+var resSide: SideMission
 
 
-## While you play a campaign: its next job's.
+## While you play a campaign: its next job's, or the side mission's you chose.
 static func chosen() -> TowerMissionSettings:
 	if Campaign.bolOn:
-		return Campaign.settings()
+		return Growth.settings() if Growth.resSide != null else Campaign.settings()
 	var strFile: String = ([STR_RAID, STR_WIDE, STR_TOWER] as Array[String])[enmBuilding]
 	if not dicHeld.has(strFile):
 		dicHeld[strFile] = load(strFile) as TowerMissionSettings
@@ -92,6 +94,8 @@ static func chosen() -> TowerMissionSettings:
 func plan() -> TowerPlan:
 	if resJob != null:
 		return Campaign.plan(self)
+	if resSide != null:
+		return Growth.plan(self)
 	if bolRaid:
 		return DungeonPlan.raid(raid_seed(), intTopFloors, intFloors, is_quiet())
 	var intOne: int = intSeed if intSeed != 0 else randi()
@@ -119,6 +123,13 @@ func raid_seed() -> int:
 
 static func another_raid() -> void:
 	intAskedSeed = randi_range(1, 999999)
+
+
+## How strong a team it is meant for; 0: a mission by itself, where nobody has gained anything.
+func level() -> int:
+	if resJob != null:
+		return resJob.intLevel
+	return resSide.intLevel if resSide != null else 0
 
 
 func is_quiet() -> bool:
@@ -151,11 +162,11 @@ func armoured_of(intMany: int) -> Array[bool]:
 
 
 func _veterans() -> float:
-	return 0.5 if GameSettings.bolDebug and GameSettings.intTryGuards in [1, 3] else fltVeterans
+	return 0.5 if GameSettings.bolDebug and GameSettings.intTryGuards in [1, 3] else Growth.tougher(self, fltVeterans)
 
 
 func _armoured() -> float:
-	return 0.5 if GameSettings.bolDebug and GameSettings.intTryGuards in [2, 3] else fltArmoured
+	return 0.5 if GameSettings.bolDebug and GameSettings.intTryGuards in [2, 3] else Growth.tougher(self, fltArmoured)
 
 
 static func _some(fltMany: float) -> int:

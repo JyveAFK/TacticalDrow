@@ -342,7 +342,7 @@ func spread() -> float:
 	if bolMounted:
 		return fltMountedSpread
 	var fltMoves: float = clampf(nodWalker.fltSpeed / nodWalker.fltRunSpeed, 0.0, 1.0) if nodWalker != null else 0.0
-	return lerpf(resSettings.fltHip, resSettings.fltAimed, fltAim) + (fltMoves * resSettings.fltMoving + fltBloom) * lerpf(1.0, 0.35, fltAim)
+	return (lerpf(resSettings.fltHip, resSettings.fltAimed, fltAim) + (fltMoves * resSettings.fltMoving + fltBloom) * lerpf(1.0, 0.35, fltAim)) * (nodBody.objBoosts.less(&"steady") if nodBody != null else 1.0)
 
 
 func reload() -> void:
@@ -412,7 +412,7 @@ func _physics_process(fltDelta: float) -> void:
 	var fltHands: float = fltDelta * (nodBody.objHinders.wits() if nodBody != null else 1.0) # Slowed, you load and fire slower.
 	fltWait = maxf(fltWait - fltHands, -fltHands) # Below 0: what is left of this tick counts towards the next shot.
 	if is_reloading():
-		fltReload -= fltHands
+		fltReload -= fltHands * (nodBody.objBoosts.more(&"hands") if nodBody != null else 1.0)
 		if fltReload <= 0.0:
 			_loaded()
 	# One by one: a pull on the trigger is enough of it.

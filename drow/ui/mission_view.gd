@@ -365,7 +365,7 @@ func _draw_team() -> void:
 		if nodDream.resSettings.bolOn:
 			draw_rect(Rect2(FLT_MARGIN + 90.0, fltRow + 4.0, FLT_MATE * nodDream.arrRest[intI], 2.0), DreamWalk.COL_DREAM)
 		if nodSquad.nodSpells.is_caster(intI + 1):
-			draw_rect(Rect2(FLT_MARGIN + 90.0, fltRow + 7.0, FLT_MATE * nodSquad.nodSpells.arrMana[intI + 1] / nodSquad.nodSpells.pool(), 2.0), Spells.COL_MANA)
+			draw_rect(Rect2(FLT_MARGIN + 90.0, fltRow + 7.0, FLT_MATE * nodSquad.nodSpells.arrMana[intI + 1] / nodSquad.nodSpells.pool(intI + 1), 2.0), Spells.COL_MANA)
 	if nodDream.resSettings.bolOn:
 		_draw_jump(nodDream, Vector2(FLT_MARGIN + 14.0, fltY - 121.0))
 	var strOrder: String = ARR_ORDERS[nodSquad.enmOrder]
@@ -433,6 +433,9 @@ func _draw_end() -> void:
 	if nodMission.strAfter != "":
 		_words(nodMission.strAfter, size * 0.5 + Vector2(0.0, fltBelow), 20, COL_GOOD, false)
 		fltBelow += 40.0
+	if nodMission.strGains != "":
+		_words(nodMission.strGains, size * 0.5 + Vector2(0.0, fltBelow - 8.0), 20, Ui.COL_ACCENT, false)
+		fltBelow += 34.0
 	_words(nodMission.strAgain, size * 0.5 + Vector2(0.0, fltBelow), 20, Ui.COL_SOFT, false)
 
 
