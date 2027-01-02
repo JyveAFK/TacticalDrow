@@ -22,6 +22,7 @@ extends Node
 
 ## The team must be behind you this long after "fall back", seconds.
 const FLT_FALL_BACK: float = 15.0
+const FLT_ROOM_BEHIND: float = 5.0
 const STR_WORLD: String = "res://drow/world/drow_world.tscn"
 const ARR_STILL: Array[String] = ["AirTraffic", "AirportTraffic", "Blimps", "Trains", "Sound", "SoundSpots", "SignLights", "Rain", "Traffic", "StreetThings"]
 const ARR_KEYS: Array[String] = ["move_forward", "move_back", "move_left", "move_right", "move_use", "move_fast", "drow_fire", "drow_aim"]
@@ -559,6 +560,8 @@ func _check_orders() -> void:
 		_expect(nodSquad.arrMates.any(func(nodMate: TeamMate) -> bool: return nodMate.nodPerson != null and nodMate.nodPerson.enmSign == Squad.DIC_SIGNS[enmWant]),
 			"One of them gives the hand signal for it")
 		_expect(nodWorld.nodPlayer.nodRifle.nodArms.enmSign == Squad.DIC_SIGNS[enmWant], "So does your own hand")
+		if enmWant == Squad.Order.FALL_BACK:
+			_find_room_behind()
 		await _seconds(6.0 if enmWant in [Squad.Order.CLOSE, Squad.Order.FALL_BACK] else 1.0)
 		vc3You = nodWorld.nodPlayer.nodWalker.global_position
 		var fltFar: float = 0.0
@@ -813,6 +816,19 @@ func _check_dream() -> void:
 
 
 ## How far behind you the one furthest forward is, metres.
+## With your back to a wall they gather round you, for want of room behind you: then to another spot on the roof.
+func _find_room_behind() -> void:
+	var nodSquad: Squad = nodWorld.nodSquad
+	for intI: int in range(40):
+		var vc3You: Vector3 = nodWorld.nodPlayer.nodWalker.global_position
+		if nodSquad.vc3Back.distance_to(vc3You) > FLT_ROOM_BEHIND:
+			return
+		var vc3At: Vector3 = nodWorld.nodTower.random_spot(0)
+		if vc3At != Vector3.INF:
+			nodWorld.nodPlayer.nodWalker.teleport(Transform3D(Basis.IDENTITY, vc3At))
+			nodSquad._pick_back(vc3At)
+
+
 func _least_behind() -> float:
 	var vc3You: Vector3 = nodWorld.nodPlayer.nodWalker.global_position
 	var vc3Back: Vector3 = Vector3.BACK.rotated(Vector3.UP, nodWorld.nodSquad.objPairs.front(vc3You))
