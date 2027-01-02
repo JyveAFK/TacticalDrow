@@ -6,17 +6,33 @@ extends Node3D
 ##
 ## Each who casts has a pool of their own, which goes on filling while you are elsewhere. Casters of the team use the bolt and the pulse by themselves too. What it all
 ## costs and does: MagicSettings. Another spell: a name in Kind, a line in _choices(), its cost in MagicSettings, and what it does in _let_go().
+##
+## The two Suppressors hold guards up from here too, only with you in them. Magic: a snare (SnareField), a slow and a disease cloud (Grenades), for mana. Tech: sticky foam, which does
+## as the snare, from a few cans, and the brain jammer, which does as the slow all round whoever switched it on, and then has to charge. Which of it a class has: TeamClass.arrTricks.
 
 signal cast_done(enmKind: Kind)
 
-enum Kind { BOLT, PULSE, BLINK, LIFE }
+enum Kind { BOLT, PULSE, BLINK, LIFE, SNARE, SLOW, DISEASE, FOAM, JAMMER }
 
 ## On a caster's dial: what their class can do.
 const INT_SKILL: int = -1
-const ARR_NAMES: Array[String] = ["Fire bolt", "Healing pulse", "Blink", "Sense life"]
-const ARR_COLOURS: Array[Color] = [Color(1.0, 0.5, 0.15), Color(0.2, 1.0, 0.45), Color(0.62, 0.35, 1.0), Color(1.0, 0.3, 0.5)]
+const ARR_NAMES: Array[String] = ["Fire bolt", "Healing pulse", "Blink", "Sense life", "Snare", "Slow", "Disease cloud", "Sticky foam", "Brain jammer"]
+const ARR_COLOURS: Array[Color] = [Color(1.0, 0.5, 0.15), Color(0.2, 1.0, 0.45), Color(0.62, 0.35, 1.0), Color(1.0, 0.3, 0.5), Color(0.7, 0.3, 1.0), Color(0.5, 0.6, 1.0), Color(0.55, 0.85, 0.2), Color(1.0, 0.8, 0.4), Color(0.3, 0.7, 1.0)]
 const COL_MANA: Color = Color(0.35, 0.55, 1.0)
 const INT_BOLTS: int = 8
+## Put down on the floor at a spot you look at.
+const ARR_PUT_DOWN: Array[Kind] = [Kind.SNARE, Kind.SLOW, Kind.DISEASE, Kind.FOAM]
+const INT_FIELDS: int = 6
+const INT_LOBS: int = 4
+## How far under what you look at the floor may be, and how far before a wall the spot is, metres.
+const FLT_UNDER: float = 6.0
+const FLT_OFF_WALL: float = 0.3
+## The jammer's ring goes out this often, seconds.
+const FLT_JAM_RING: float = 1.0
+## Over the heads of those who are slowed: a ring, this far over their eyes, metres, turning this fast, radians a second.
+const FLT_MARK_UP: float = 0.36
+const FLT_MARK_TURNS: float = 2.5
+const INT_MARKS: int = 24
 ## Fire that would burst this far before what you look at has met something else, metres.
 const FLT_SHORT: float = 0.5
 ## The hand comes up, and it goes off after this long; then it is held out until this long after, seconds.
@@ -63,12 +79,27 @@ var vc3BlinksTo: Vector3 = Vector3.INF
 ## While you point: where you would get to, or INF.
 var vc3Spot: Vector3 = Vector3.INF
 var bolPoints: bool = false
+var enmPointed: Kind = Kind.BLINK
 var fltLookWait: float = 0.0
 ## Sensing life goes on for this much longer, seconds, for whoever cast it.
 var fltLife: float = 0.0
 var intLifeSlot: int = 0
 var vc3FlownFrom: Vector3 = Vector3.ZERO
 var fltFlight: float = 0.0
+## Where what you are casting is put down.
+var vc3PutsTo: Vector3 = Vector3.INF
+## The tech Suppressor's, by pool as arrMana: cans left; how much longer the jammer goes on, and until it can again, seconds.
+var arrCans: Array[int] = []
+var arrJams: Array[float] = []
+var arrJamWait: Array[float] = []
+var arrJamRings: Array[PulseRing] = []
+var arrFields: Array[SnareField] = []
+var arrLobs: Array[Lob] = []
+var nodReach: MeshInstance3D
+var nodMarks: MultiMeshInstance3D
+var fltClock: float = 0.0
+var nodPutSound: AudioStreamPlayer3D
+var nodJamSound: AudioStreamPlayer3D
 var strNote: String = ""
 var fltNote: float = 0.0
 var arrBolts: Array[FireBolt] = []
@@ -100,9 +131,12 @@ func setup(nodNewCamera: Camera3D, nodNewRifle: Rifle, nodNewSquad: Squad, cbNew
 	if nodSquad != null:
 		nodSquad.nodSpells = self
 		nodCasterDial.name = "CasterDial"
-		nodCasterDial.setup(caster_list(), func() -> bool: return is_ready() and is_out() and is_caster(_slot()))
+		for strKey: String in TeamClass.DIC_ALL: # All there are, for the setup screen.
+			if not TeamClass.of(strKey).arrTricks.is_empty():
+				caster_list(TeamClass.of(strKey))
+		nodCasterDial.setup(caster_list(TeamClass.of("healer")), func() -> bool: return is_ready() and is_out())
 		nodCasterDial.chosen.connect(_on_chosen)
-		nodSquad.nodDream.walked.connect(func(_intTo: int, _bolPushed: bool) -> void: _break_off())
+		nodSquad.nodDream.walked.connect(_on_walked)
 	add_child(nodCasterDial)
 	for intI: int in range(INT_BOLTS):
 		var nodBolt: FireBolt = FireBolt.new()
@@ -116,13 +150,31 @@ func setup(nodNewCamera: Camera3D, nodNewRifle: Rifle, nodNewSquad: Squad, cbNew
 	nodSound.bus = &"Effects"
 	nodSound.max_polyphony = 3
 	add_child(nodSound)
-	nodPulseSound = AudioStreamPlayer3D.new()
-	nodPulseSound.stream = load("res://drow/sound/pulse.wav") as AudioStream
-	nodPulseSound.bus = &"Effects"
-	nodPulseSound.unit_size = 8.0
-	nodPulseSound.max_distance = 60.0
-	add_child(nodPulseSound)
+	nodPulseSound = _make_sound("pulse", 8.0)
+	nodPutSound = _make_sound("snare", 7.0)
+	nodPutSound.max_polyphony = 3
+	nodJamSound = _make_sound("jammer", 5.0)
 	refill()
+
+
+func _make_sound(strSound: String, fltLoud: float) -> AudioStreamPlayer3D:
+	var nodOut: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
+	nodOut.stream = load("res://drow/sound/%s.wav" % strSound) as AudioStream
+	nodOut.bus = &"Effects"
+	nodOut.unit_size = fltLoud
+	nodOut.max_distance = 60.0
+	nodOut.top_level = true
+	add_child(nodOut)
+	return nodOut
+
+
+## Into another body: what is on the key there.
+func _on_walked(_intTo: int, _bolPushed: bool) -> void:
+	_break_off()
+	if KeyDial.nodHeld == nodCasterDial:
+		nodCasterDial.call_off()
+	if is_out() and has_key():
+		nodCasterDial.objList = caster_list(_class_in(_slot()))
 
 
 static func _choices() -> Array[DialList.Choice]:
@@ -139,12 +191,23 @@ static func spells_list() -> DialList:
 	return DialList.shared("spells", "Your spells", "drow_ability", _choices())
 
 
-## And in a mate who casts: their skill, the pulse, the bolt, the blink.
-static func caster_list() -> DialList:
-	var arrAll: Array[DialList.Choice] = _choices()
-	arrAll.push_front(arrAll.pop_at(2) as DialList.Choice) # The pulse comes first there.
-	arrAll.push_front(DialList.Choice.new(INT_SKILL, "skill", "Healing wave", "Their own skill: takes no mana, but time to come back. It gets everybody up."))
-	return DialList.shared("caster_spells", "In the healer", "drow_ability", arrAll)
+## And in a mate with more than their skill: that first, and then what their class has (TeamClass.arrTricks).
+static func caster_list(resClass: TeamClass) -> DialList:
+	var arrAll: Array[DialList.Choice] = [DialList.Choice.new(INT_SKILL, "skill", resClass.strAbility, "Their own skill: takes time to come back. %s" % resClass.strAbilityHint)]
+	for strKey: String in resClass.arrTricks:
+		arrAll.append_array((_choices() + _holding_up()).filter(func(objChoice: DialList.Choice) -> bool: return objChoice.strKey == strKey))
+	return DialList.shared(resClass.strDial, "In the %s" % resClass.strName.to_lower(), "drow_ability", arrAll)
+
+
+## What only the Suppressors have.
+static func _holding_up() -> Array[DialList.Choice]:
+	return [
+		DialList.Choice.new(Kind.SNARE, "snare", ARR_NAMES[Kind.SNARE], "Thorns out of the floor where you look: guards move much slower in them. Your team doesn't.", true),
+		DialList.Choice.new(Kind.SLOW, "slow", ARR_NAMES[Kind.SLOW], "Guards round where you look react, turn and shoot slower for a while. They don't know where it came from.", true),
+		DialList.Choice.new(Kind.DISEASE, "disease", ARR_NAMES[Kind.DISEASE], "A cloud where you look. Guards in it lose health, and go on losing it for a while after.", true),
+		DialList.Choice.new(Kind.FOAM, "foam", ARR_NAMES[Kind.FOAM], "On the floor where you look: guards move much slower in it. Your team doesn't. A few cans for a mission.", true),
+		DialList.Choice.new(Kind.JAMMER, "jammer", ARR_NAMES[Kind.JAMMER], "For a while guards all round you, behind walls too, react, turn and shoot slower. Then it has to charge."),
+	]
 
 
 # ---------------------------------------------------------------- asking
@@ -164,14 +227,20 @@ func is_caster(intSlot: int) -> bool:
 	return resMagic.bolOn and (intSlot == 0 or (intSlot <= nodSquad.arrMates.size() and nodSquad.arrMates[intSlot - 1].resClass.bolCasts))
 
 
-## On your feet, in somebody who casts or not.
+## The class of whoever has this pool, or null: you.
+func _class_in(intSlot: int) -> TeamClass:
+	return nodSquad.arrMates[intSlot - 1].resClass if intSlot > 0 and intSlot <= nodSquad.arrMates.size() else null
+
+
+## On your feet, in somebody who has more on the key than a skill.
 func is_ready() -> bool:
-	return resMagic.bolOn and nodRifle.bolReady and (nodSquad == null or nodSquad.is_ready())
+	return has_key() and nodRifle.bolReady and (nodSquad == null or nodSquad.is_ready())
 
 
-## The key is ours now, not ClassAbilities' alone.
+## The key is ours now, not ClassAbilities' alone. The tech Suppressor's things are no magic: they work with that switched off too.
 func has_key() -> bool:
-	return is_caster(_slot())
+	var resClass: TeamClass = _class_in(_slot())
+	return is_caster(_slot()) or (resClass != null and not resClass.bolCasts and not resClass.arrTricks.is_empty())
 
 
 ## The dial on the key now, or null: only a skill is.
@@ -204,7 +273,34 @@ func wear_trinket(fltMore: float) -> void:
 
 
 func can_pay(enmKind: Kind) -> bool:
+	match enmKind:
+		Kind.FOAM:
+			return arrCans[_slot()] > 0
+		Kind.JAMMER:
+			return arrJamWait[_slot()] <= 0.0
 	return mana() >= resMagic.cost(enmKind)
+
+
+## What it takes, in a word: mana, how many are left, or how long until it is ready.
+func price(enmKind: Kind) -> String:
+	match enmKind:
+		Kind.FOAM:
+			return "%d left" % arrCans[_slot()]
+		Kind.JAMMER:
+			if arrJams[_slot()] > 0.0:
+				return "on"
+			return "%d s" % ceili(arrJamWait[_slot()]) if arrJamWait[_slot()] > 0.0 else ""
+	return str(roundi(resMagic.cost(enmKind)))
+
+
+## Why it can't be paid for.
+func _lacks(enmKind: Kind) -> String:
+	match enmKind:
+		Kind.FOAM:
+			return "No foam left"
+		Kind.JAMMER:
+			return "%s: %d s more" % [ARR_NAMES[enmKind], ceili(arrJamWait[_slot()])]
+	return "Not enough mana for a %s: %d of %d" % [ARR_NAMES[enmKind].to_lower(), floori(mana()), ceili(resMagic.cost(enmKind))]
 
 
 func _note(strNew: String) -> void:
@@ -226,6 +322,18 @@ func refill() -> void:
 	arrCasting.fill(-1)
 	arrCastIn.resize(Squad.INT_MATES)
 	arrCastIn.fill(0.0)
+	arrCans.resize(1 + Squad.INT_MATES)
+	arrCans.fill(resMagic.intCans)
+	arrJams.resize(1 + Squad.INT_MATES)
+	arrJams.fill(0.0)
+	arrJamWait.resize(1 + Squad.INT_MATES)
+	arrJamWait.fill(0.0)
+	for nodField: SnareField in arrFields:
+		nodField.clear()
+	for nodLob: Lob in arrLobs:
+		nodLob.clear()
+	for nodOut: PulseRing in arrJamRings:
+		nodOut.hide()
 	bolRush = false
 	fltLife = 0.0
 	fltNote = 0.0
@@ -241,8 +349,15 @@ func refill() -> void:
 
 ## The floating origin moved everything by -vc3Offset.
 func shift(vc3Offset: Vector3) -> void:
-	for nodThing: Node3D in [nodRing, nodSpot, nodPulseSound] as Array[Node3D]:
+	for nodThing: Node3D in [nodRing, nodSpot, nodPulseSound, nodPutSound, nodJamSound, nodReach] as Array[Node3D]:
 		nodThing.global_position -= vc3Offset
+	for nodField: SnareField in arrFields:
+		nodField.global_position -= vc3Offset
+	for nodOut: PulseRing in arrJamRings:
+		nodOut.global_position -= vc3Offset
+	for nodLob: Lob in arrLobs:
+		nodLob.shift(vc3Offset)
+	vc3PutsTo -= vc3Offset
 	for nodBolt: FireBolt in arrBolts:
 		nodBolt.global_position -= vc3Offset
 	for nodPuff: GPUParticles3D in arrPuffs:
@@ -262,16 +377,22 @@ func _on_chosen(objChoice: DialList.Choice) -> void:
 
 ## You cast it, if a hand is free and there is the mana; or it says why not.
 func cast(enmKind: Kind) -> void:
-	if not is_ready() or not has_key() or intCasts >= 0 or nodRifle.bolThrowing:
+	if not is_ready() or intCasts >= 0 or nodRifle.bolThrowing:
 		return
 	if not can_pay(enmKind):
-		_note("Not enough mana for a %s: %d of %d" % [ARR_NAMES[enmKind].to_lower(), floori(mana()), ceili(resMagic.cost(enmKind))])
+		_note(_lacks(enmKind))
 		_play("fizzle")
 		return
 	if enmKind == Kind.BLINK:
 		vc3BlinksTo = find_spot()
 		if vc3BlinksTo == Vector3.INF:
 			_note("Nowhere to blink to there")
+			_play("fizzle")
+			return
+	if enmKind in ARR_PUT_DOWN:
+		vc3PutsTo = find_floor()
+		if vc3PutsTo == Vector3.INF:
+			_note("No floor there")
 			_play("fizzle")
 			return
 	intCasts = enmKind
@@ -298,6 +419,8 @@ func _physics_process(fltDelta: float) -> void:
 	fltLife = maxf(fltLife - fltDelta, 0.0)
 	if nodSquad != null and resMagic.bolOn:
 		_mind_team(fltDelta)
+	if nodSquad != null:
+		_mind_jammers(fltDelta)
 	if intCasts < 0:
 		return
 	if not is_ready(): # You went down, or left.
@@ -328,6 +451,19 @@ func _let_go(enmKind: Kind) -> void:
 			intLifeSlot = _slot()
 			nodRing.send(nodRifle.nodWalker.global_position, resMagic.fltLifeReach, ARR_COLOURS[Kind.LIFE])
 			_play("sense_life")
+		Kind.SNARE, Kind.FOAM:
+			_throw_lob(enmKind, func(vc3At: Vector3) -> bool: return _lay(vc3At, enmKind == Kind.FOAM))
+		Kind.DISEASE:
+			var nodGrenades: Grenades = nodSquad.nodFight.nodGrenades
+			var nodCloud: GasCloud = nodGrenades.brew(vc3PutsTo)
+			_throw_lob(enmKind, func(vc3At: Vector3) -> bool: return _let_disease_out(nodGrenades, nodCloud, vc3At))
+		Kind.SLOW:
+			_slow_round(vc3PutsTo)
+		Kind.JAMMER:
+			arrJams[_slot()] = resMagic.fltJamLasts
+			arrJamWait[_slot()] = resMagic.fltJamCools
+	if enmKind == Kind.FOAM:
+		arrCans[_slot()] -= 1
 	cast_done.emit(enmKind)
 
 
@@ -383,6 +519,99 @@ func _heal_round(vc3At: Vector3) -> void:
 func _near(vc3At: Vector3) -> Array[HitBody]:
 	return nodSquad.nodAbilities.bodies().filter(func(nodBody: HitBody) -> bool:
 		return not nodBody.bolDown and nodBody.global_position.distance_to(vc3At) <= resMagic.fltPulseReach and absf(nodBody.global_position.y - vc3At.y) < ClassAbilities.FLT_FLOOR)
+
+
+# ---------------------------------------------------------------- holding guards up
+
+## The floor at what you look at: at somebody's feet, or before a wall; no further than you can put something down. INF: there is none.
+func find_floor() -> Vector3:
+	var vc3Eye: Vector3 = nodCamera.global_position
+	var vc3At: Vector3 = vc3Eye - nodCamera.global_basis.z.normalized() * resMagic.fltPutsFar
+	var phyHere: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var dicHit: Dictionary = phyHere.intersect_ray(PhysicsRayQueryParameters3D.create(vc3Eye, vc3At, Combat.INT_SHOT_MASK | Tower.INT_GLASS_LAYER))
+	if not dicHit.is_empty():
+		var nodWho: HitBody = dicHit["collider"] as HitBody
+		vc3At = nodWho.chest() if nodWho != null else (dicHit["position"] as Vector3) + (dicHit["normal"] as Vector3) * FLT_OFF_WALL
+	var dicFloor: Dictionary = phyHere.intersect_ray(PhysicsRayQueryParameters3D.create(vc3At, vc3At + Vector3.DOWN * FLT_UNDER, SnareField.INT_MASK))
+	return dicFloor["position"] as Vector3 if not dicFloor.is_empty() and (dicFloor["normal"] as Vector3).y > 0.7 else Vector3.INF
+
+
+## How far it goes from the spot it is put down at, metres; a cloud goes where there is room.
+func reach_of(enmKind: Kind) -> float:
+	match enmKind:
+		Kind.SNARE, Kind.FOAM:
+			return resMagic.fltSnareReach
+		Kind.SLOW:
+			return resMagic.fltSlowReach
+	return 1.0
+
+
+## cbLands: func(vc3At: Vector3) -> bool, as Lob's.
+func _throw_lob(enmKind: Kind, cbLands: Callable) -> void:
+	var nodOut: Lob = arrLobs[0]
+	for nodLob: Lob in arrLobs:
+		if nodLob.is_idle():
+			nodOut = nodLob
+	nodOut.go(_hand(), vc3PutsTo, ARR_COLOURS[enmKind], func() -> bool: return bool(cbLands.call(nodOut.vc3To))) # The floating origin may have moved it.
+	_play("lob")
+
+
+func _sound_at(nodSoundHere: AudioStreamPlayer3D, strSound: String, vc3At: Vector3) -> void:
+	nodSoundHere.global_position = vc3At + Vector3.UP
+	nodSoundHere.stream = load("res://drow/sound/%s.wav" % strSound) as AudioStream
+	nodSoundHere.pitch_scale = randf_range(0.95, 1.05)
+	nodSoundHere.play()
+
+
+func _lay(vc3At: Vector3, bolFoam: bool) -> bool:
+	var nodField: SnareField = arrFields[0]
+	for nodOther: SnareField in arrFields: # One that is free, or else the oldest.
+		if (nodOther.is_idle() and not nodField.is_idle()) or (nodOther.is_idle() == nodField.is_idle() and nodOther.fltAge > nodField.fltAge):
+			nodField = nodOther
+	nodField.lay(vc3At, resMagic.fltSnareReach, resMagic.fltSnareLasts, resMagic.fltSnareBy * 0.01, HitBody.Party.TEAM, bolFoam)
+	_sound_at(nodPutSound, "foam" if bolFoam else "snare", vc3At)
+	nodSquad.nodFight.noise(nodRifle.nodBody, vc3At, resMagic.fltSnareHeard)
+	return true
+
+
+func _let_disease_out(nodGrenades: Grenades, nodCloud: GasCloud, vc3At: Vector3) -> bool:
+	if not nodGrenades.let_disease_out(nodCloud, vc3At):
+		return false
+	_sound_at(nodPutSound, "disease", vc3At)
+	return true
+
+
+## At once, and it stays on them wherever they go.
+func _slow_round(vc3At: Vector3) -> void:
+	nodRing.send(vc3At, resMagic.fltSlowReach, ARR_COLOURS[Kind.SLOW])
+	_sound_at(nodPutSound, "slow", vc3At)
+	for nodBody: HitBody in nodSquad.nodFight.foes_of(HitBody.Party.TEAM):
+		if _is_round(nodBody, vc3At, resMagic.fltSlowReach) and nodSquad.nodFight.is_clear(vc3At + Vector3.UP * 1.3, nodBody.chest()):
+			nodBody.objHinders.put(Hindrance.Kind.SLOW, resMagic.fltSlowBy * 0.01, resMagic.fltSlowLasts)
+
+
+## On the same floor, and that near.
+static func _is_round(nodBody: HitBody, vc3At: Vector3, fltReach: float) -> bool:
+	return nodBody.global_position.distance_to(vc3At) < fltReach and absf(nodBody.global_position.y - vc3At.y) < ClassAbilities.FLT_FLOOR
+
+
+## They go along with whoever switched them on, whether you are still in them or not.
+func _mind_jammers(fltDelta: float) -> void:
+	for intSlot: int in range(1, mini(arrJams.size(), nodSquad.arrMates.size() + 1)):
+		arrJamWait[intSlot] = maxf(arrJamWait[intSlot] - fltDelta, 0.0)
+		if arrJams[intSlot] <= 0.0:
+			continue
+		var nodBy: HitBody = nodSquad.nodDream.body_of(intSlot - 1)
+		var fltWas: float = arrJams[intSlot]
+		arrJams[intSlot] = maxf(fltWas - fltDelta, 0.0) if not nodBy.bolDown else 0.0
+		if arrJams[intSlot] <= 0.0:
+			continue
+		if ceili(fltWas / FLT_JAM_RING) != ceili(arrJams[intSlot] / FLT_JAM_RING) or fltWas >= resMagic.fltJamLasts:
+			arrJamRings[intSlot - 1].send(nodBy.global_position, resMagic.fltJamReach, ARR_COLOURS[Kind.JAMMER] * 0.6)
+			_sound_at(nodJamSound, "jammer", nodBy.global_position)
+		for nodBody: HitBody in nodSquad.nodFight.foes_of(HitBody.Party.TEAM):
+			if _is_round(nodBody, nodBy.global_position, resMagic.fltJamReach):
+				nodBody.objHinders.jam(resMagic.fltSlowBy * 0.01, 0.5)
 
 
 # ---------------------------------------------------------------- blinking
@@ -480,7 +709,7 @@ func _mind_team(fltDelta: float) -> void:
 
 func _can_cast(intI: int) -> bool:
 	var nodMate: TeamMate = nodSquad.arrMates[intI]
-	return is_caster(intI + 1) and intI != nodSquad.nodDream.intIn and not nodMate.nodBody.bolDown and not nodMate.bolLeftBehind and nodMate.nodHelps == null
+	return is_caster(intI + 1) and nodMate.resClass.arrTricks.has("pulse") and intI != nodSquad.nodDream.intIn and not nodMate.nodBody.bolDown and not nodMate.bolLeftBehind and nodMate.nodHelps == null
 
 
 ## A pulse if somebody near needs it, or else fire at whoever they fight, if that leaves enough for a pulse.
@@ -529,6 +758,7 @@ func _let_go_by(intI: int, enmKind: Kind) -> void:
 func _process(fltDelta: float) -> void:
 	fltNote = maxf(fltNote - fltDelta, 0.0)
 	_point(fltDelta)
+	_mark_slowed(fltDelta)
 	if fltFlight > 0.0:
 		fltFlight = maxf(fltFlight - fltDelta / FLT_FLIGHT, 0.0)
 		cbEyeOff.call(vc3FlownFrom * smoothstep(0.0, 1.0, fltFlight))
@@ -547,28 +777,51 @@ func _process(fltDelta: float) -> void:
 func _price(objList: DialList) -> void:
 	for objChoice: DialList.Choice in objList.arrUsual:
 		if objChoice.intWhich != INT_SKILL:
-			objChoice.strNote = str(roundi(resMagic.cost(objChoice.intWhich as Kind)))
+			objChoice.strNote = price(objChoice.intWhich as Kind)
 			continue
 		var fltLeft: float = nodSquad.nodAbilities.arrWait[nodSquad.nodDream.intIn]
 		objChoice.strNote = "%d s" % ceili(fltLeft) if fltLeft > 0.0 else ""
 
 
-## While you hold the key with the blink on it: a ring where you would get to.
+## Who is slowed has a ring turning over their head.
+func _mark_slowed(fltDelta: float) -> void:
+	if nodSquad == null:
+		return
+	fltClock = fmod(fltClock + fltDelta * FLT_MARK_TURNS, TAU)
+	var basTilt: Basis = Basis(Vector3.UP, fltClock) * Basis(Vector3.RIGHT, 0.35)
+	var intMany: int = 0
+	for nodBody: HitBody in nodSquad.nodFight.arrBodies:
+		if intMany < INT_MARKS and nodBody != nodRifle.nodBody and not nodBody.bolDown and nodBody.objHinders.is_on(Hindrance.Kind.SLOW):
+			nodMarks.multimesh.set_instance_transform(intMany, Transform3D(basTilt, nodBody.eye() + Vector3.UP * FLT_MARK_UP))
+			intMany += 1
+	nodMarks.multimesh.visible_instance_count = intMany
+	nodMarks.visible = intMany > 0
+
+
+## While you hold the key with something on it that goes to a spot: a ring where you would blink to, or round what you would put down.
 func _point(fltDelta: float) -> void:
 	var nodNow: KeyDial = dial()
 	bolPoints = nodNow != null and nodNow.is_pointing()
 	if not bolPoints:
 		nodSpot.hide()
+		nodReach.hide()
 		fltLookWait = 0.0
 		return
+	var enmPicked: Kind = nodNow.picked().intWhich as Kind
+	if enmPicked != enmPointed: # Another one: its spot at once.
+		enmPointed = enmPicked
+		fltLookWait = 0.0
 	fltLookWait -= fltDelta / maxf(Engine.time_scale, 0.01)
 	if fltLookWait <= 0.0:
 		fltLookWait = FLT_LOOK_EVERY
-		vc3Spot = find_spot()
-	nodSpot.visible = vc3Spot != Vector3.INF
-	if nodSpot.visible:
+		vc3Spot = find_spot() if enmPicked == Kind.BLINK else find_floor()
+	nodSpot.visible = vc3Spot != Vector3.INF and enmPicked == Kind.BLINK
+	nodReach.visible = vc3Spot != Vector3.INF and enmPicked != Kind.BLINK
+	if vc3Spot != Vector3.INF:
 		nodSpot.global_position = vc3Spot + Vector3.UP * 0.05
-		matSpot.albedo_color = ARR_COLOURS[Kind.BLINK] * 2.2 if can_pay(Kind.BLINK) else Squad.COL_RING_BAD
+		nodReach.global_position = nodSpot.global_position
+		nodReach.scale = Vector3(reach_of(enmPicked), 1.0, reach_of(enmPicked))
+		matSpot.albedo_color = ARR_COLOURS[enmPicked] * 2.2 if can_pay(enmPicked) else Squad.COL_RING_BAD
 
 
 func _make_looks() -> void:
@@ -583,6 +836,20 @@ func _make_looks() -> void:
 	nodSpot.visible = false
 	nodSpot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(nodSpot)
+	var mshReach: TorusMesh = TorusMesh.new()
+	mshReach.inner_radius = 0.985
+	mshReach.outer_radius = 1.0
+	mshReach.rings = 48
+	mshReach.ring_segments = 6
+	mshReach.material = matSpot
+	nodReach = MeshInstance3D.new()
+	nodReach.mesh = mshReach
+	nodReach.top_level = true
+	nodReach.visible = false
+	nodReach.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(nodReach)
+	if nodSquad != null:
+		_make_holding_up()
 	for intI: int in range(2):
 		var nodPuff: GPUParticles3D = Blast._bits(18, 0.55, Vector2(0.4, 2.2), Vector2(0.5, 1.1), [Color(0.16, 0.05, 0.3, 0.8), Color(0.3, 0.1, 0.55, 0.0)], false, 0.3)
 		nodPuff.top_level = true
@@ -603,6 +870,39 @@ func _make_looks() -> void:
 	nodGlow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	nodGlow.visible = false
 	nodCamera.add_child(nodGlow)
+
+
+func _make_holding_up() -> void:
+	for intI: int in range(INT_FIELDS):
+		var nodField: SnareField = SnareField.new()
+		nodField.nodFight = nodSquad.nodFight
+		add_child(nodField)
+		arrFields.append(nodField)
+	for intI: int in range(INT_LOBS):
+		arrLobs.append(Lob.new())
+		add_child(arrLobs[-1])
+	for intI: int in range(Squad.INT_MATES):
+		arrJamRings.append(PulseRing.new())
+		add_child(arrJamRings[-1])
+	var matMark: StandardMaterial3D = StandardMaterial3D.new()
+	matMark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	matMark.albedo_color = ARR_COLOURS[Kind.SLOW] * 2.0
+	var mshMark: TorusMesh = TorusMesh.new()
+	mshMark.inner_radius = 0.15
+	mshMark.outer_radius = 0.175
+	mshMark.rings = 20
+	mshMark.ring_segments = 5
+	mshMark.material = matMark
+	nodMarks = MultiMeshInstance3D.new()
+	nodMarks.multimesh = MultiMesh.new()
+	nodMarks.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	nodMarks.multimesh.mesh = mshMark
+	nodMarks.multimesh.instance_count = INT_MARKS
+	nodMarks.top_level = true
+	nodMarks.custom_aabb = AABB(Vector3.ONE * -1e4, Vector3.ONE * 2e4)
+	nodMarks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	nodMarks.visible = false
+	add_child(nodMarks)
 
 
 static func _round_glow() -> GradientTexture2D:

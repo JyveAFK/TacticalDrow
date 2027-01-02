@@ -78,10 +78,12 @@ func _draw_spells(fltY: float) -> void:
 	for intI: int in range(arrAll.size()):
 		var strKey: String = _key("drow_ability") + "  " if intI == 0 else ("hold  " if intI == 1 else "")
 		var bolSpell: bool = arrAll[intI].intWhich != Spells.INT_SKILL
-		arrWords.append(strKey + arrAll[intI].strName + ("  %d" % roundi(nodSpells.resMagic.cost(arrAll[intI].intWhich as Spells.Kind)) if bolSpell else ""))
+		arrWords.append(strKey + arrAll[intI].strName + ("  " + nodSpells.price(arrAll[intI].intWhich as Spells.Kind) if bolSpell else ""))
 		var bolCan: bool = nodSpells.can_pay(arrAll[intI].intWhich as Spells.Kind) if bolSpell else nodSpells.nodSquad.nodAbilities.arrWait[nodSpells.nodSquad.nodDream.intIn] <= 0.0
 		arrColours.append(COL_NONE if not bolCan else Ui.COL_TEXT if intI == 0 else Ui.COL_SOFT)
 	_row(arrWords, arrColours, fltY)
+	if not nodSpells.is_caster(nodSpells._slot()): # Cans and a battery, no mana.
+		return
 	var fltShare: float = nodSpells.mana() / nodSpells.pool()
 	var rctBar: Rect2 = Rect2(size.x - FLT_MARGIN - VC2_MANA.x, fltY - 31.0, VC2_MANA.x, VC2_MANA.y)
 	draw_rect(rctBar.grow(3.0), COL_BACK)
@@ -112,13 +114,17 @@ func _draw_aim() -> void:
 	elif nodSpells.fltNote > 0.0:
 		strText = nodSpells.strNote
 	elif nodSpells.bolPoints:
-		if not nodSpells.can_pay(Spells.Kind.BLINK):
-			strText = "Not enough mana"
+		var enmKind: Spells.Kind = nodSpells.enmPointed
+		if not nodSpells.can_pay(enmKind):
+			strText = "No foam left" if enmKind == Spells.Kind.FOAM else "Not enough mana"
 		elif nodSpells.vc3Spot == Vector3.INF:
-			strText = "Nowhere to blink to there"
+			strText = "Nowhere to blink to there" if enmKind == Spells.Kind.BLINK else "No floor there"
 		else:
-			strText = "Blink   %d m" % roundi(nodSpells.vc3Spot.distance_to(nodRifle.nodWalker.global_position))
-			colText = Spells.ARR_COLOURS[Spells.Kind.BLINK].lightened(0.35)
+			strText = "%s   %d m" % [Spells.ARR_NAMES[enmKind], roundi(nodSpells.vc3Spot.distance_to(nodRifle.nodWalker.global_position))]
+			var strWind: String = nodGrenades.wind_text(nodSpells.vc3Spot) if enmKind == Spells.Kind.DISEASE else ""
+			if strWind != "":
+				strText += "   ·   " + strWind
+			colText = Spells.ARR_COLOURS[enmKind].lightened(0.35)
 	elif nodGrenades.nodDial.is_pointing():
 		var objPicked: DialList.Choice = nodGrenades.nodDial.picked()
 		if nodGrenades.bolShows:

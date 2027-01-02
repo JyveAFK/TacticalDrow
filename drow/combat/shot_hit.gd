@@ -19,6 +19,8 @@ var fltStuns: float = 0.0
 var fltBreaks: float = 1.0
 var bolInside: bool = false
 var bolOnPlates: bool = false
+## A sickness, no blow: nobody ducks from it, and it says nothing of where it came from.
+var bolSickness: bool = false
 ## Which of the body's shapes it hit.
 var intShape: int = 0
 ## What it hit.

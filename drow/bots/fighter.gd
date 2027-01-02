@@ -24,6 +24,8 @@ const FLT_STUN_AGAIN: float = 0.35
 const FLT_STUN_WEARS_OFF: float = 6.0
 ## It twitches this often, seconds.
 const FLT_TWITCHES: float = 0.22
+## With a disease it loses health this often, seconds.
+const FLT_SICKENS: float = 1.0
 const COL_FLASH: Color = Color(1.0, 0.8, 0.6)
 
 var resFighter: FighterSettings
@@ -50,6 +52,9 @@ var fltPressed: float = 0.0
 ## Blinded by a flashbang for this much longer, seconds. Tear gas: how bad it is, 0 to 1, whether it is in it now, and whether it is on its way out of it.
 var fltBlind: float = 0.0
 var fltChoke: float = 0.0
+## Caught a disease: it goes on hurting for this much longer, seconds, and hurts again after so long.
+var fltSick: float = 0.0
+var fltSickWait: float = 0.0
 ## Struck by the arc gun or a shockwave: it can't do anything for this much longer, seconds; and how long ago that last ended.
 var fltStun: float = 0.0
 var fltSinceStun: float = 100.0
@@ -98,6 +103,8 @@ func setup_fighter(nodNewFight: Fight, nodNewNav: NavTiles, resNewFighter: Fight
 	nodBody.setup(enmSide, resFighter.fltHealth, resFighter.fltRestores)
 	nodBody.cbGetsThrough = gets_through
 	nodBody.plates_cracked.connect(_on_plates_cracked)
+	nodBody.objHinders.arrResists = [resFighter.fltResistsSnare, resFighter.fltResistsSlow]
+	nodBody.objHinders.fltResistsJammer = resFighter.fltResistsJammer
 	add_child(nodBody)
 	nodBody.hurt.connect(_on_hurt)
 	nodBody.downed.connect(_on_downed)
@@ -204,6 +211,9 @@ func _on_hurt(objHit: ShotHit) -> void:
 		nodPerson.hurt(objHit.vc3Way)
 	if objHit.bolOnPlates:
 		nodCombat.clank(objHit.vc3At)
+	if objHit.bolSickness:
+		alarm()
+		return
 	keep_down(0.35)
 	if objHit.fltStuns > 0.0 and not nodBody.bolDown:
 		stun(objHit.fltStuns)
@@ -216,6 +226,7 @@ func _on_downed(objHit: ShotHit) -> void:
 		nodPerson.fall(objHit.vc3Way)
 	bolHasGoal = false
 	fltStun = 0.0
+	fltSick = 0.0
 	drop_cover()
 	nodFoe = null
 	bolSees = false
@@ -252,12 +263,18 @@ func _tick(fltDelta: float) -> void:
 		return
 	fltPressed = maxf(fltPressed - fltDelta * 0.3, 0.0)
 	fltFooled = maxf(fltFooled - fltDelta, 0.0)
+	fltLegs = nodBody.objHinders.legs()
+	var fltWits: float = nodBody.objHinders.wits()
+	fltTurnsMost = deg_to_rad(resFighter.fltTurns) * fltWits if resFighter.fltTurns > 0.0 else INF
+	_sicken(fltDelta)
+	if nodBody.bolDown:
+		return
 	if _is_stunned(fltDelta) or _suffers(fltDelta):
 		super._physics_process(fltDelta)
 		return
 	fltLookWait -= fltDelta
 	if fltLookWait <= 0.0:
-		_look(FLT_LOOK_EVERY - fltLookWait)
+		_look((FLT_LOOK_EVERY - fltLookWait) * fltWits) # Slowed, it takes longer to be sure of anything.
 		fltLookWait = FLT_LOOK_EVERY
 	if bolAlert and nodFoe != null:
 		_fight(fltDelta)
@@ -266,7 +283,7 @@ func _tick(fltDelta: float) -> void:
 		bolAims = false
 		bolCrouch = false
 		_idle(fltDelta)
-	_shoot(fltDelta)
+	_shoot(fltDelta * fltWits)
 	super._physics_process(fltDelta)
 
 
@@ -282,6 +299,7 @@ func stun(fltFor: float) -> void:
 	if nodBody.enmSide == HitBody.Party.TEAM:
 		return
 	alarm()
+	fltFor *= 1.0 - resFighter.fltResistsStun
 	if fltStun <= 0.0 and fltSinceStun < FLT_STUN_WEARS_OFF:
 		fltFor *= FLT_STUN_AGAIN
 	fltStun = maxf(fltStun, fltFor)
@@ -314,6 +332,27 @@ func _is_stunned(fltDelta: float) -> bool:
 
 static func _near() -> Vector3:
 	return Vector3(randf_range(-0.3, 0.3), randf_range(-0.6, 0.5), randf_range(-0.3, 0.3))
+
+
+## In a disease cloud, and for a while after: it loses health, and fights on. Only guards catch it.
+func _sicken(fltDelta: float) -> void:
+	if nodFight.nodGrenades == null or nodBody.enmSide == HitBody.Party.TEAM:
+		return
+	if Engine.get_physics_frames() % 8 == get_index() % 8 and nodFight.nodGrenades.is_in_disease(nodBody.eye()):
+		fltSick = MagicSettings.shared().fltClings
+	if fltSick <= 0.0:
+		return
+	fltSick -= fltDelta
+	fltSickWait -= fltDelta
+	if fltSickWait > 0.0:
+		return
+	fltSickWait = FLT_SICKENS
+	nodCombat.cough(nodBody.eye())
+	var objAche: ShotHit = ShotHit.new() # Nobody's, as with tear gas.
+	objAche.fltDamage = MagicSettings.shared().fltSickens * FLT_SICKENS
+	objAche.bolSickness = true
+	objAche.bolInside = true
+	nodBody.take_hit(objAche)
 
 
 ## Blind, or in tear gas: it can't fight then. Only guards are; the team throws them, and is ready for it.

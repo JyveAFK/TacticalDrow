@@ -6,10 +6,11 @@ extends RefCounted
 const COL_STEEL: Color = Color(0.13, 0.12, 0.16)
 const COL_DARK: Color = Color(0.05, 0.045, 0.065)
 const COL_LINE: Color = Color(0.55, 0.15, 1.0)
-## The healer's, the arc gun's and the gas launcher's own.
+## The healer's, the arc gun's, the gas launcher's and the wand's own.
 const COL_HEAL: Color = Color(0.2, 1.0, 0.45)
 const COL_ARC: Color = Color(0.3, 0.7, 1.0)
 const COL_GAS: Color = Color(0.95, 0.6, 0.2)
+const COL_WAND: Color = Color(0.8, 0.45, 1.0)
 ## The render layer it is on, for the muzzle flash to leave it out.
 const INT_RENDER_LAYER: int = 1 << 2
 ## The boxes that move, by name.
@@ -158,6 +159,16 @@ static func hold_of(enmLook: RifleSettings.Look) -> Hold:
 			objOut.fltBarrel = 0.03
 			objOut.fltSight = 0.13
 			objOut.vc3Hip = Vector3(0.18, -0.19, -0.4)
+		RifleSettings.Look.WAND: # In one hand, the crystal before you.
+			objOut.bolOneHand = true
+			objOut.enmLoads = Loads.OUT_OF_SIGHT
+			objOut.magazine(Vector3(0.0, 0.0, -0.1))
+			objOut.objFore = objOut.objMagazine
+			objOut.fltMuzzle = 0.5
+			objOut.fltBarrel = 0.03
+			objOut.fltSight = 0.1
+			objOut.vc3Hip = Vector3(0.17, -0.17, -0.42)
+			objOut.fltAimed = 0.44
 	return objOut
 
 
@@ -237,6 +248,8 @@ static func make_boxes(intLayers: int = INT_RENDER_LAYER, enmLook: RifleSettings
 			_arc(nodOut, matSteel, matDark, _glowing(COL_ARC))
 		RifleSettings.Look.GAS:
 			_gas(nodOut, matSteel, matDark, _glowing(COL_GAS))
+		RifleSettings.Look.WAND:
+			_wand(nodOut, matSteel, matDark, _glowing(COL_WAND))
 		_:
 			_rifle(nodOut, matSteel, matDark, matLine)
 	for nodBox: Node in nodOut.find_children("*", "MeshInstance3D", true, false):
@@ -427,6 +440,22 @@ static func _gas(nodOut: Node3D, matSteel: Material, matDark: Material, matLine:
 		_box(nodOut, matSteel, Vector3(0.006, 0.01, 0.17), Vector3(fltSide * 0.016, 0.03, 0.15))
 	_box(nodOut, matDark, Vector3(0.04, 0.085, 0.012), Vector3(0.0, 0.01, 0.235))
 	_sights(nodOut, matDark, matLine, 0.13, 0.05, 0.0, -0.42, 0.065)
+
+
+## A rod with a bent handle, and a crystal between four claws. What would be its magazine is the ring at the handle, which never comes out.
+static func _wand(nodOut: Node3D, matSteel: Material, matDark: Material, matLine: Material) -> void:
+	_box(nodOut, matDark, Vector3(0.028, 0.11, 0.04), Vector3(0.0, -0.05, 0.03), -0.3) # Handle.
+	_box(nodOut, matSteel, Vector3(0.034, 0.016, 0.046), Vector3(0.0, -0.108, 0.048), -0.3)
+	_box(nodOut, matSteel, Vector3(0.032, 0.036, 0.07), Vector3(0.0, 0.016, 0.0), 0.2)
+	_box(nodOut, matDark, Vector3(0.022, 0.022, 0.32), Vector3(0.0, 0.028, -0.18)) # Rod.
+	_box(nodOut, matLine, Vector3(0.03, 0.03, 0.012), Vector3(0.0, 0.028, -0.06), 0.0, "Magazine")
+	for fltZ: float in [-0.16, -0.26]:
+		_box(nodOut, matSteel, Vector3(0.03, 0.03, 0.014), Vector3(0.0, 0.028, fltZ))
+	_box(nodOut, matLine, Vector3(0.026, 0.026, 0.09), Vector3(0.0, 0.03, -0.42)).rotation.z = PI * 0.25 # The crystal.
+	_box(nodOut, matLine, Vector3(0.014, 0.014, 0.14), Vector3(0.0, 0.03, -0.42))
+	for intI: int in range(4):
+		var vc2At: Vector2 = Vector2.from_angle(PI * (0.25 + 0.5 * float(intI))) * 0.03
+		_box(nodOut, matSteel, Vector3(0.008, 0.008, 0.1), Vector3(vc2At.x, 0.03 + vc2At.y, -0.39))
 
 
 ## The string of a crossbow, from lying straight between the ends of the bow (0) to back at the catch (1).
