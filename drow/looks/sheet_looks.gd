@@ -1,6 +1,6 @@
 class_name SheetLooks
 extends Resource
-## Which area of your texture sheet the Tower, its lift and the gunship get, by the areas' names in game/world/materials/sheet_layout.tres.
+## Which area of your texture sheet the Tower, its lift and the gunship get, by the areas' names in bubble_city/world/materials/sheet_layout.tres.
 ## The values in use are in drow/looks/sheet_looks.tres: open it in the inspector. A name that isn't on the sheet, or none, leaves that part plain.
 
 @export_group("Tower")

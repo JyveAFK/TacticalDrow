@@ -14,16 +14,15 @@ extends RefCounted
 static func ensure() -> void:
 	CityControls.ensure()
 	HelicopterController.ensure_actions()
-	# The triggers drive the courier's vehicles; here they shoot. Each time: "Reset controls" in the options brings them back.
+	# The triggers drive vehicles in the city's own keys; here they shoot. Each time: "Reset controls" in the options brings them back.
 	for strAction: String in ["move_forward", "move_back"]:
 		for evOld: InputEvent in InputMap.action_get_events(strAction):
 			if evOld is InputEventJoypadMotion and (evOld as InputEventJoypadMotion).axis >= JOY_AXIS_TRIGGER_LEFT:
 				InputMap.action_erase_event(strAction, evOld)
-	# These would fly you off, bring out the courier's things or run while you turn a dial.
-	for strAction: String in ["city_play", "city_phone", "city_gadget"]:
-		for evOld: InputEvent in InputMap.action_get_events(strAction):
-			if evOld is InputEventJoypadButton:
-				InputMap.action_erase_event(strAction, evOld)
+	# The pad's button for it is grenades here: it would fly you off.
+	for evOld: InputEvent in InputMap.action_get_events("city_play"):
+		if evOld is InputEventJoypadButton:
+			InputMap.action_erase_event("city_play", evOld)
 	if InputMap.has_action("drow_fire"):
 		return
 	_add("drow_fire", MOUSE_BUTTON_LEFT, JOY_AXIS_TRIGGER_RIGHT)

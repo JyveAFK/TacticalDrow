@@ -8,7 +8,7 @@ config/description="A dark elf tactical team, dropped into trouble spots in an e
 run/main_scene="res://drow/title/drow_title.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 boot_splash/bg_color=Color(0, 0, 0, 1)
-boot_splash/image="res://LuvDGodot.png"
+boot_splash/image="res://neon_shared/LuvDGodot.png"
 
 [display]
 
@@ -21,6 +21,10 @@ window/handheld/orientation=4
 [editor_plugins]
 
 enabled=PackedStringArray("res://addons/land_surveys/plugin.cfg", "res://addons/model_override/plugin.cfg")
+
+[game]
+
+start_up="res://drow/settings/game_settings.gd"
 
 [physics]
 

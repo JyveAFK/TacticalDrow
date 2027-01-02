@@ -152,6 +152,10 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   Blender. Not tested: the frame rate on a real machine with such a model for everybody.
 - **The city's texture sheet** (2026-12-31): BubbleCity's update with one sheet for all buildings, and the same sheet on the Tower's floors, the lift and the gunship.
   Run in Godot 4.8 in the cloud with a made-up sheet: pictures with and without it, a whole mission both ways. Not tested: your real sheet, the real frame rate, how much longer loading takes.
+- **The shared city** (2027-01-02): the full copy of BubbleCity, pizza game included, is out. The city, the vehicles and what both use are fixed copies now (see "City updates"). New here: `player/street_walker.gd`, `fleet/`, `settings/`,
+  and the options and pause menus. The game plays as before. What changed: Options has no Driving and Testing tabs, screen shake or touch buttons (they did nothing here), "Building textures" can also show the sheet that comes with the city, and the
+  city has what was added to BubbleCity since 31 December (deserts far out, marks on the streets, landing pads on blimps). Run in Godot 4.8 in the cloud, the old version beside the new one: whole missions in all three buildings,
+  walking, flying off and back, falling through the world, manholes, swimming, the subway, options saved by the old version, pictures. Not tested: a real machine, your own models and sheet.
 
 Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run (while your stamina lasts), Space jump, C crouch (Ctrl while held), E (held) a lift's button, the computer, the cameras' switch; E a guard from behind, or a manhole,
 Q dreamwalk (into who you look at, or who is best; and home; hold and scroll for one of them),
@@ -163,9 +167,9 @@ Puddles and reflections: Esc, Options.
 
 ## Your texture sheet
 
-The city's one texture sheet (docs/OWN_MODELS.md, "One sheet for everything") also paints the Tower's floors, its lift and the gunship. Copy `user_models/shared_sheet/`
-from your BubbleCity folder to the same place here: git ignores it, so it never goes to GitHub. The plain look is the default: pick the sheet in
-Options, Picture, "Building textures" (off, or on again, counts from the next time the city loads). Without the files that choice isn't there. Which part gets which area of the sheet is in `looks/sheet_looks.tres`, with how much of each part's own colour and
+The city's one texture sheet (neon_shared/docs/OWN_MODELS.md, "One sheet for everything") also paints the Tower's floors, its lift and the gunship. Copy `user_models/shared_sheet/`
+from your BubbleCity or NeonPizza folder to the same place here: git ignores it, so it never goes to GitHub. The plain look is the default: pick the sheet in
+Options, Picture, "Building textures" (off, or on again, counts from the next time the city loads). Without the files only the city's own sheet is offered there. Which part gets which area of the sheet is in `looks/sheet_looks.tres`, with how much of each part's own colour and
 of the sheet's metal is kept. The people, the rifles, glass, plants and whatever glows keep their own looks.
 
 ## Checking a change
@@ -174,7 +178,7 @@ of the sheet's metal is kept. The people, the rifles, glass, plants and whatever
 godot --headless --path . --fixed-fps 60 res://drow/test/check_mission.tscn
 ```
 
-It takes about two minutes and must end in "ALL GOOD". Run it before every pull request, with `tools/check_warnings.gd`, with `-- wide quick` (the wide building, two minutes; also takes `seed=`), with `-- raid` (the raid, two minutes; also takes `quick` and `seed=`), and with `drow/tools/check_overlaps.gd`
+It takes about two minutes and must end in "ALL GOOD". Run it before every pull request, with `neon_shared/tools/check_warnings.gd`, `check_layers.gd` and `parts.gd` beside it, with `-- wide quick` (the wide building, two minutes; also takes `seed=`), with `-- raid` (the raid, two minutes; also takes `quick` and `seed=`), and with `drow/tools/check_overlaps.gd`
 and `drow/tools/check_rooms.gd` (`godot --headless --path . -s drow/tools/check_rooms.gd`) after changing the Tower, the wide building or a room. `-- seed=5` plays another tower, `-- dream quick` a mission jumping from body to body all the way, `-- quiet` only the quiet way in, `-- weapons` only the guns and grenades (and the gunship's wind), `-- classes` only the team's classes and their guns, `-- fans` only the big fans, `-- pace` only how you move, `-- guards` only how gung-ho the guards are, `-- music` only the sound of the music (40 seconds, and without `--fixed-fps`, with nothing else running), `-- measure` how easily you are noticed on each floor (two minutes); the start of `drow/test/check_mission.gd` says what is checked. To watch it play, open the scene and
 press F6. A milestone that adds something to the mission adds its part to this check.
 
@@ -200,12 +204,9 @@ others: a whole character too, of whom only the arms are shown. Without a model,
 
 ## What is where
 
-- `title/drow_title.tscn` (+ `drow_title.gd`): the main scene. Quiet way in, Storm the roof, which building, the raid's briefing, Options (BubbleCity's card, courier options included), Quit.
-- `world/drow_world.tscn` (+ `drow_world.gd`, `DrowWorld`): starts the city and puts you on a street. Follows `game/world/world.gd` with the courier's
-  steps left out, finds the building, and puts up the Tower and the mission. While the cover is up it also makes the models of what flies and stands about the streets, which BubbleCity does as you play.
+- `title/drow_title.tscn` (+ `drow_title.gd`): the main scene. Quiet way in, Storm the roof, which building, the raid's briefing, Options, Quit.
+- `world/drow_world.tscn` (+ `drow_world.gd`, `DrowWorld`): starts the city and puts you on a street. Follows `bubble_city/world/city_world.gd`, finds the building, and puts up the Tower and the mission.
   The time of night is `enmTime`; how far out the city is built, and the fog with it, is `intCellsCloser`; the building is looked for from `vc3Start` outwards.
-- `world/drow_streamer.gd` (`DrowStreamer`): BubbleCity's streamer, which also picks a skyscraper with a fitting roof and makes it lower by as much as the
-  The time of night is `enmTime`; the building is looked for from `vc3Start` outwards.
 - `world/drow_streamer.gd` (`DrowStreamer`): BubbleCity's streamer, which also picks a skyscraper with a fitting roof (or makes one the right height) and makes it lower by as much as the
   Tower stands on it. Also how many districts are made at once: many behind the cover, one while you play.
 - `mission/mission.tres` (`TowerMissionSettings`; `mission/wide.tres` for the wide building, `mission/raid.tres` for the raid): **how hard the mission is**: floors, guards on each, how long you may be down.
@@ -232,9 +233,14 @@ others: a whole character too, of whom only the arms are shown. Without a model,
 - `raid/raid_explore.gd` (`RaidExplore`, `TowerMission.nodExplore`): key cards, bars, what lies about, what to look for next. `raid/raid_known.gd` (`RaidKnown`): what you know of the building, and
   the briefing's words; what the team's hackers or seers find out goes in with `tell()`. `raid/raid_map.gd` (`RaidMap`): draws it, a floor or the building from the side.
   `raid/briefing.gd` (`Briefing`): the briefing on the title. `raid/raid_overlay.gd` (`RaidOverlay`): the map in the mission.
-- `player/drow_player.gd` (`DrowPlayer`): you. A `CityPlayer` on foot with the view at the eyes; walking itself is `game/player/walk_controller.gd`.
+- `player/drow_player.gd` (`DrowPlayer`): you: a `StreetWalker` with the view at the eyes, and armed. `player/street_walker.gd` (`StreetWalker`, a `Rider`): somebody on foot in the city: being put on a road or a floor, swimming, manholes,
+  the subway, being caught when they fall through the world. Walking itself is `neon_vehicles/player/walk_controller.gd`.
 - `player/pace.tres` (`PaceSettings`, `pace_settings.gd`): **how fast you move and how long you can run**, what there is a slider for, and keeping yours. `player/player_pace.gd` (`PlayerPace`, `DrowPlayer.objPace`):
   does it: speeds, stamina, the shaking aim. `fltBoost` is for magic that speeds you up, later: 1.5 is half as fast again, the team too. `ui/stamina_view.gd` (`StaminaView`): the bar. The team's pace: `Squad._keep_pace()`.
+- `settings/game_settings.gd` (`GameSettings`, a `CityOptions`): the options, saving them (`user://settings.cfg`), and the keys you can change. `ui/options_menu.gd` (`OptionsMenu`) on `ui/tabbed_card.gd` (`TabbedCard`): their card.
+  `ui/pause_menu.gd` (`PauseMenu`): Esc.
+- `fleet/drow_links.gd` (`DrowLinks`): **joins the city and the vehicles to this game**. `fleet/drow_traffic.gd` (`DrowTraffic`) with `fleet/fleet_settings.tres` (`FleetSettings`, `BandCars`): which cars drive and park.
+  `fleet/drow_sky.gd` (`DrowSky`) with `fleet/kit_sky_craft.gd` (`KitSkyCraft`): which craft fly.
 - `player/drow_controls.gd` (`DrowControls`): the shooter's keys and pad buttons. The triggers fire and aim here instead of driving.
 - `keys/key_dial.gd` (`KeyDial`): **a dial on a key**: tap, press and hold, scroll; slows time while you point. `keys/dial_list.gd` (`DialList`): what is on it, in your order, and saving that.
   `keys/dial_view.gd` (`DialView`): its menu beside the crosshair. `keys/keys_screen.gd` (`KeysScreen`): Tab: the keys, a page for how you move, and one for who has which class (also on the title). For another dial: a `DialList.shared()`, a `KeyDial` with it, and listen to `chosen`;
@@ -299,24 +305,21 @@ others: a whole character too, of whom only the arms are shown. Without a model,
 
 ## City updates
 
-BubbleCity's history is in this repo, so its updates merge:
+The city, the vehicles and what both use are fixed copies from their own repositories; `parts.cfg` says which version each is. To take the newest:
 
 ```
-git fetch https://github.com/JyveAFK/BubbleCity main
-git merge FETCH_HEAD
+godot --headless --path . -s neon_shared/tools/parts.gd -- --update=neon_shared
+godot --headless --path . -s neon_shared/tools/parts.gd -- --update=neon_vehicles
+godot --headless --path . -s neon_shared/tools/parts.gd -- --update=bubble_city
+godot --headless --path . -s neon_shared/tools/parts.gd -- --update=model_override
 ```
 
-Merge such pull requests with "Create a merge commit". Squashing drops the shared history, and the next update then conflicts everywhere.
-After an update, look whether `game/world/world.gd` starts something new that belongs in `DrowWorld` too.
+`model_override` comes straight from ModelOverride, as NeonShared's copy is an older one without the Characters tab. Never change any of them here: make the change in its own repository, then update. Without the part after `--` the
+same tool checks that nobody did. After an update, look whether `bubble_city/world/city_world.gd` starts something new that belongs in `DrowWorld` too, then do "Checking a change".
 
-### Changed outside drow/
+### Ours outside drow/
 
-- `project.godot`: name, description, main scene. The new name also gives this game its own settings folder.
-- `game/player/city_player.gd`: the handling files are loaded with `load`, not `preload`. With `preload`, opening any script that uses `DrowPlayer`
-  before the city's own scripts were loaded failed on a circle of scripts. Worth sending to BubbleCity.
-- `CLAUDE.md`, `README.md`: a part of ours at the top.
-- `game/settings/game_settings.gd`: "Building textures" is off by default (`intSheet`), and saved as `sheet_picked`, so what older versions saved by themselves doesn't count.
-- `addons/model_override/`: version 1.1 from JyveAFK/ModelOverride, with the Characters tab. BubbleCity has 1.0; once it has 1.1 too, this is no change of ours any more.
+- `project.godot`: the name gives this game its own settings folder; `game/start_up` runs `GameSettings.setup()` for the city's and the vehicles' own scenes too.
 - `addons/web_gas/`, `addons/web_shared/`: smoke and gas, copied from JyveAFK/WebSDFCloud (MIT; its licence is beside them). Only the paths in them differ: make fixes there.
 - `addons/noise_tunes/`: the music, copied as it is from JyveAFK/NoiseTunes (pull requests 17 and 18). Make changes there, and copy the folder again.
 - `model_characters.cfg`: ours, but it has to be in the project's top folder.

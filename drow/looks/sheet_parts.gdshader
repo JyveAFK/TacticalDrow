@@ -4,7 +4,7 @@ shader_type spatial;
 // this one gives any part any area of the sheet, and has no windows or lights to work out.
 //
 // COLOR: the part's own colour, as on a screen. UV: metres along the face. UV2.x: the area's number.
-#include "res://game/world/colour.gdshaderinc"
+#include "res://neon_shared/colour.gdshaderinc"
 
 uniform sampler2DArray area_colour : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2DArray area_finish : repeat_enable, filter_linear_mipmap_anisotropic;

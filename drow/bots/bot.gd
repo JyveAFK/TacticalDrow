@@ -61,7 +61,7 @@ func setup_bot(nodNewFight: Fight, nodNewNav: NavTiles, nodLook: Node3D) -> void
 	nodNav = nodNewNav
 	add_child(nodLook) # Before it is in the tree: WalkController looks for its model then.
 	collision_layer = INT_LAYER
-	collision_mask = 1 | TrafficDraw.INT_LAYER | Tower.INT_GLASS_LAYER
+	collision_mask = 1 | CarLook.INT_LAYER | Tower.INT_GLASS_LAYER
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 
 

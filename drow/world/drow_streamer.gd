@@ -106,6 +106,7 @@ func _pick_speed(fltDelta: float) -> void:
 	else:
 		bolSettled = true # From here on late frames slow it down (CityPacer), without waiting for the last district.
 		intMaxTasks = INT_PLAY_BUILDERS if _is_built(resSettings.fltFirstRing) else intUsualBuilders
+	intPlayTasks = intMaxTasks
 
 
 ## Until you play, simply the nearest first: which way the camera looks behind the cover says nothing.

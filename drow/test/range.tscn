@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://drow/test/range.gd" id="1_range"]
-[ext_resource type="Environment" path="res://game/world/night_environment.tres" id="2_env"]
+[ext_resource type="Environment" path="res://bubble_city/world/night_environment.tres" id="2_env"]
 
 [node name="Range" type="Node3D"]
 script = ExtResource("1_range")
