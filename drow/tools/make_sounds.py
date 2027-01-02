@@ -241,8 +241,8 @@ def class_guns():
     save("crossbow", np.sin(2 * np.pi * (170 * t + 1.2 * (1 - np.exp(-t * 60)))) * fade(n, 0.05) + noise(0.4, 400, 3000) * fade(n, 0.012) * 0.8, 0.3)
     n = int(1.6 * RATE)
     t = np.arange(n) / RATE
-    creak = noise(1.6, 300, 1500) * (np.sin(2 * np.pi * 34 * t) > 0.6) * np.exp(-((t - 0.75) / 0.3) ** 2) * 0.3
-    save("crossbow_draw", click(0.2, n, 500) * 0.5 + creak + click(1.15, n, 380) * 1.2 + click(1.4, n, 900) * 0.6, 0.35)
+    creak = noise(1.6, 300, 1500) * (np.sin(2 * np.pi * 34 * t) > 0.6) * np.exp(-((t - 0.52) / 0.2) ** 2) * 0.3
+    save("crossbow_draw", click(0.2, n, 500) * 0.5 + creak + click(0.76, n, 380) * 1.2 + click(1.41, n, 900) * 0.7, 0.35)
     n = int(0.6 * RATE)
     t = np.arange(n) / RATE
     crackle = noise(0.6, 1500, 12000) * (np.random.default_rng(5).random(n // 220 + 1).repeat(220)[:n] > 0.45) * fade(n, 0.12)

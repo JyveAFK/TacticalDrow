@@ -273,10 +273,10 @@ func launch(resGun: RifleSettings, vc3From: Vector3, vc3Way: Vector3) -> void:
 	nodNew.launch(vc3Speed)
 
 
-## Where it leaves from: your left hand, or your eyes if that is in a wall.
+## Where it leaves from: your free hand, or your eyes if that is in a wall.
 func _hand() -> Vector3:
 	var vc3Eye: Vector3 = nodCamera.global_position
-	var vc3Hand: Vector3 = vc3Eye + nodCamera.global_basis.orthonormalized() * Vector3(-0.12, 0.0, -0.45)
+	var vc3Hand: Vector3 = vc3Eye + nodCamera.global_basis.orthonormalized() * Vector3(0.12 if GameSettings.bolLeftHanded else -0.12, 0.0, -0.45)
 	var vc3Past: Vector3 = vc3Hand + vc3Eye.direction_to(vc3Hand) * 0.12
 	return vc3Hand if get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(vc3Eye, vc3Past, INT_MASK)).is_empty() else vc3Eye
 

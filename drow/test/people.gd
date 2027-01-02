@@ -16,6 +16,7 @@ const FLT_ROUND: float = 6.0
 const FLT_HAND_OFF: float = 0.035
 const FLT_SLIDE: float = 0.004
 const FLT_JUMP: float = 0.17
+const FLT_PALM_OFF: float = 0.008
 ## In these the left elbow is at least so far out from the shoulder, metres.
 const ARR_ELBOW_OUT: Array[String] = ["stand", "ready", "walk", "run", "turn", "crouch", "creep"]
 const FLT_ELBOW_OUT: float = 0.03
@@ -228,6 +229,7 @@ func _check() -> void:
 	print("left elbow at least %.3f m out from the shoulder: %s" % [fltLeastOut, dicOut])
 	_check_skin()
 	_check_own()
+	_check_guns()
 	var intStart: int = Time.get_ticks_usec()
 	for intI: int in range(60):
 		step(1.0 / 60.0)
@@ -266,7 +268,7 @@ func _check_own() -> void:
 	nodArms.setup(nodRifle)
 	if nodArms.find_children("*", "MeshInstance3D", true, false).all(func(nodPart: Node) -> bool: return not (nodPart as MeshInstance3D).visible):
 		_wrong("own arms", "cannot be seen")
-	var trnRifle: Transform3D = Transform3D(Basis.IDENTITY, Rifle.VC3_HIP)
+	var trnRifle: Transform3D = Transform3D(Basis.IDENTITY, nodArms.objHold.vc3Hip)
 	var arrLast: Array[Vector3] = []
 	for intI: int in range(60 * 19):
 		var fltAt: float = float(intI) / 60.0
@@ -277,9 +279,9 @@ func _check_own() -> void:
 			nodArms.signal_with((1 + intI % (PersonAnimator.Sign.size() - 1)) as PersonAnimator.Sign)
 		nodArms.hold(trnRifle, fltReload if fltReload >= 0.0 and fltReload < 1.0 else -1.0, 1.0 / 60.0)
 		var arrNow: Array[Vector3] = [nodArms.objBones.at(HumanBones.Bone.L_HAND), nodArms.objBones.at(HumanBones.Bone.R_HAND), nodArms.objBones.at(HumanBones.Bone.L_FOREARM), nodArms.objBones.at(HumanBones.Bone.R_FOREARM)]
-		_worst("hand of your own, right", "own arms", arrNow[1].distance_to(trnRifle * PersonAnimator.VC3_GRIP), FLT_HAND_OFF)
+		_worst("hand of your own, right", "own arms", arrNow[1].distance_to(trnRifle * nodArms.objBones.wrist(nodArms.objHold.objGrip)), FLT_HAND_OFF)
 		if (fltReload < 0.0 or fltReload >= 1.0) and nodArms.fltSigning < 0.01:
-			_worst("hand of your own, left", "own arms", arrNow[0].distance_to(trnRifle * PersonAnimator.VC3_FORE), FLT_HAND_OFF)
+			_worst("hand of your own, left", "own arms", arrNow[0].distance_to(trnRifle * nodArms.objBones.wrist(nodArms.objHold.objFore)), FLT_HAND_OFF)
 		for intJ: int in range(arrLast.size()):
 			_worst("jump of your own, %d" % intJ, "own arms", arrNow[intJ].distance_to(arrLast[intJ]), FLT_JUMP)
 		arrLast = arrNow
@@ -287,6 +289,65 @@ func _check_own() -> void:
 		_wrong("own arms", "the magazine is not back in the rifle")
 	nodArms.free()
 	nodRifle.free()
+
+
+## Every gun, in your hands and in a team mate's: each palm lies on a part of it, nothing jumps through a reload, and all is in its place after it.
+func _check_guns() -> void:
+	var nodWho: PersonAnimator = arrPeople[ARR_DOES.find("ready")]
+	for strKey: String in Rifle.DIC_GUNS.keys() + Rifle.DIC_CLASS_GUNS.keys():
+		var resGun: RifleSettings = Rifle.settings_of(strKey)
+		var nodGun: Node3D = RifleModel.make(RifleModel.INT_RENDER_LAYER, resGun.enmLook)
+		nodCamera.add_child(nodGun)
+		var objHold: RifleModel.Hold = RifleModel.hold_of(resGun.enmLook)
+		_worst("palm off the grip, " + strKey, strKey, _off(nodGun, objHold.objGrip.vc3Touch), FLT_PALM_OFF)
+		if not objHold.bolOneHand:
+			_worst("left palm off the gun, " + strKey, strKey, _off(nodGun, objHold.objFore.vc3Touch), 0.025 if strKey == "silenced_pistol" else FLT_PALM_OFF) # There it lies on the other hand's fingers.
+		if objHold.enmLoads != RifleModel.Loads.OUT_OF_SIGHT:
+			_worst("left palm off the magazine, " + strKey, strKey, _off(nodGun, objHold.objMagazine.vc3Touch), FLT_PALM_OFF * 2.0)
+		var nodArms: OwnArms = OwnArms.new()
+		nodCamera.add_child(nodArms)
+		nodArms.setup(nodGun)
+		nodArms.objHold = objHold
+		var nodMagazine: Node3D = nodGun.get_node("Magazine") as Node3D
+		var trnMagazine: Transform3D = nodMagazine.transform
+		var intLong: int = ceili(resGun.fltReloadSeconds * 60.0)
+		var vc3Last: Vector3 = Vector3.INF
+		for intI: int in range(intLong + 40):
+			var fltThrough: float = float(intI - 20) / float(intLong)
+			var bolLoads: bool = fltThrough >= 0.0 and fltThrough < 1.0
+			nodArms.bolSpent = fltThrough < 1.0
+			if resGun.bolSingly:
+				nodArms.load_one(fltThrough if bolLoads else -1.0, 1.0 / 60.0)
+			nodArms.hold(Transform3D(Basis.IDENTITY, objHold.vc3Hip), fltThrough if bolLoads and not resGun.bolSingly else -1.0, 1.0 / 60.0)
+			var vc3Hand: Vector3 = nodArms.objBones.at(HumanBones.Bone.L_HAND)
+			if vc3Last != Vector3.INF:
+				_worst("jump of your own with the " + strKey, strKey, vc3Hand.distance_to(vc3Last), FLT_JUMP)
+			vc3Last = vc3Hand
+		if not nodMagazine.visible or not nodMagazine.transform.is_equal_approx(trnMagazine):
+			_wrong(strKey, "the magazine is not back in it")
+		nodArms.free()
+		nodGun.free()
+		# The team's, from standing to ready and through a reload: the left elbow is not pressed into the body.
+		nodWho.take_gun(resGun.enmLook)
+		nodWho.vc3Speed = Vector3.ZERO
+		for intI: int in range(220):
+			nodWho.bolReady = intI > 30
+			nodWho.fltReload = float(intI - 90) / 90.0 if intI >= 90 and intI < 180 else -1.0
+			nodWho.animate(1.0 / 60.0)
+			if nodWho.fltReloading < 0.01 and strKey != "silenced_pistol": # None of them ever has that one in their hands.
+				_look_at_elbow(nodWho, strKey)
+	nodWho.take_gun(RifleSettings.Look.RIFLE)
+
+
+## How far a spot is from the surface of the nearest part of a gun, metres.
+static func _off(nodGun: Node3D, vc3Spot: Vector3) -> float:
+	var fltOut: float = INF
+	for nodPart: Node in nodGun.find_children("*", "MeshInstance3D", false, false):
+		var nodBox: MeshInstance3D = nodPart as MeshInstance3D
+		var vc3Half: Vector3 = (nodBox.mesh as BoxMesh).size * 0.5
+		var vc3Past: Vector3 = (nodBox.transform.affine_inverse() * vc3Spot).abs() - vc3Half
+		fltOut = minf(fltOut, absf(vc3Past.max(Vector3.ZERO).length() + minf(vc3Past[vc3Past.max_axis_index()], 0.0)))
+	return fltOut
 
 
 func _most(strWhat: String) -> float:
@@ -308,7 +369,7 @@ func _look_at_one(intWho: int, strDoes: String) -> void:
 		_wrong(strDoes, "is nowhere")
 	if fltTime > 0.5 and nodWho.fltFell < 0.0 and nodWho.fltReloading < 0.05 and nodWho.fltSigning < 0.05 and nodWho.fltHelping < 0.05:
 		_worst("hand of " + strDoes, strDoes, pckNow[2].distance_to(nodWho.nodRifle.global_transform * nodWho.vc3ForeNow), FLT_HAND_OFF)
-		_worst("hand of " + strDoes, strDoes, pckNow[3].distance_to(nodWho.nodRifle.global_transform * PersonAnimator.VC3_GRIP), FLT_HAND_OFF)
+		_worst("hand of " + strDoes, strDoes, pckNow[3].distance_to(nodWho.nodRifle.global_transform * nodWho.objBones.wrist(nodWho.objHold.objGrip)), FLT_HAND_OFF)
 	if fltTime > 0.5 and strDoes in ARR_ELBOW_OUT and nodWho.fltAiming < 0.01:
 		_look_at_elbow(nodWho, strDoes)
 	var pckHere: PackedVector3Array = nodWho.global_transform.affine_inverse() * pckNow

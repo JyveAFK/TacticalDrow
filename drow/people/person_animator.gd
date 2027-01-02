@@ -17,11 +17,7 @@ const FLT_FALL_SECONDS: float = 1.0
 const FLT_RISE_SECONDS: float = 1.1
 ## Further off than these they are moved less often: metres, and every so many frames.
 const ARR_FAR: Array[Vector2i] = [Vector2i(60, 6), Vector2i(35, 3), Vector2i(20, 2)]
-## Where the hands go on the rifle, from its grip: the right wrist, the left one, and the left one at the magazine. On other guns: RifleModel.hold_of().
-const VC3_GRIP: Vector3 = Vector3(0.022, -0.045, 0.1)
-const VC3_FORE: Vector3 = Vector3(-0.03, -0.045, -0.24)
-const VC3_AT_MAGAZINE: Vector3 = Vector3(-0.045, -0.19, -0.07)
-## Carrying it, the left hand is this much further back than VC3_FORE, metres, and that elbow on this side.
+## Carrying it, the left hand is this much further back than where it shoots from, metres, and that elbow on this side. (Where the hands go: RifleModel.hold_of().)
 const FLT_FORE_BACK: float = 0.07
 const VC3_ELBOW_OUT: Vector3 = Vector3(-1.0, -0.6, 0.0)
 ## The same with fltArmsOut at 1; and how far the rifle is moved then, towards the left arm so that it bends more, metres.
@@ -67,7 +63,7 @@ var nodMask: Node3D
 ## 0 to 1: how much further out they keep their elbows, for a bulky vest. A model says so itself, with META_ARMS_OUT on its root (the Characters tab's slider).
 var fltArmsOut: float = 0.0
 ## Where on the rifle the left wrist is, when it holds it.
-var vc3ForeNow: Vector3 = VC3_FORE
+var vc3ForeNow: Vector3 = Vector3.ZERO
 ## What glows on their armour.
 var colLine: Color = Color.WHITE
 var nodOnScreen: VisibleOnScreenNotifier3D
@@ -469,7 +465,12 @@ func _carry(objPose: PersonPose, _trnNow: Transform3D) -> void:
 	# So near that the left arm stays well bent: nearly straight, its elbow could only lie against the body.
 	var vc3At: Vector3 = Vector3(0.1, -0.2, -0.24).lerp(Vector3(0.08, -0.17, -0.19), fltReadied).lerp(Vector3(0.13, -0.27, -0.23), fltRunning)
 	var qtnAt: Quaternion = PersonPose.turned(-0.3, 0.95, 0.15).slerp(PersonPose.turned(-0.34, 0.58), fltReadied).slerp(PersonPose.turned(0.4, 0.85, 0.1), fltRunning)
-	vc3At += VC3_OUT_BY * fltArmsOut
+	if objHold.bolOneHand: # On its own side, and the other arm free.
+		vc3At = Vector3(0.2, -0.38, -0.2).lerp(Vector3(0.17, -0.27, -0.29), fltReadied).lerp(Vector3(0.21, -0.3, -0.2), fltRunning)
+		qtnAt = PersonPose.turned(-0.75, 0.12).slerp(PersonPose.turned(-0.25, 0.1), fltReadied).slerp(PersonPose.turned(0.2, 0.2), fltRunning)
+		_free_arm(objPose)
+	else:
+		vc3At += VC3_OUT_BY * fltArmsOut
 	objPose.fltForeBack = lerpf(FLT_FORE_BACK, 0.0, fltRunning)
 	objPose.pckElbow = PackedVector3Array([VC3_ELBOW_OUT.lerp(VC3_ELBOW_WIDE, fltArmsOut), objPose.pckElbow[1].lerp(Vector3(1.0, -0.4, 0.2), fltArmsOut)])
 	vc3At += Vector3(fltSway * lerpf(0.008, 0.03, fltRunning), fltBob * lerpf(0.008, 0.022, fltRunning), 0.0)
@@ -487,7 +488,26 @@ func _carry(objPose: PersonPose, _trnNow: Transform3D) -> void:
 	objAim.vc3Rifle = objAim.qtnRifle * Vector3(0.085, 0.045 + fltBob * 0.005, -0.3 + 0.035 * _fltKick)
 	objAim.qtnHead = PersonPose.turned(fltUp * 0.95, fltYaw, -0.16) * PersonPose.turned(-0.12)
 	objAim.pckElbow = PackedVector3Array([Vector3(-0.35, -1.0, 0.1), Vector3(0.75, -0.8, 0.2)])
+	if objHold.bolOneHand: # Held out, that shoulder in front, and the free hand before the chest.
+		objAim.qtnChest = PersonPose.turned(fltUp * 0.55 - 0.08 - 0.1 * fltLow, fltYaw * 0.9 + 0.3 * (1.0 - 0.5 * fltMoving))
+		objAim.vc3Rifle = objAim.qtnRifle * Vector3(0.08, 0.05 + fltBob * 0.005, -0.47 + 0.035 * _fltKick)
+		objAim.pckHolds[0] = 0.0
+		objAim.pckHand[0] = objAim.qtnChest * Vector3(0.0, -0.5, -0.42)
+		objAim.pckPoint[0] = objAim.qtnChest * Vector3(0.55, 0.6, -0.55).normalized()
+		objAim.pckPalm[0] = objAim.qtnChest * Vector3(0.5, -0.7, -0.3).normalized()
+		objAim.pckElbow[0] = VC3_ELBOW_OUT
 	objPose.mix_top(objAim, fltAiming)
+
+
+## The left arm with nothing to hold: it swings against the legs, and comes up half open when they expect a fight.
+func _free_arm(objPose: PersonPose) -> void:
+	var fltSwing: float = sin(objSteps.fltPhase * TAU + 0.4) * fltMoving * lerpf(0.13, 0.36, fltRunning)
+	var fltUp: float = maxf(fltReadied * 0.9, fltRunning)
+	objPose.pckHolds[0] = 0.0
+	objPose.pckHand[0] = objPose.qtnChest * (Vector3(-0.24, -0.88, -0.14).lerp(Vector3(-0.16, -0.62, -0.46), fltUp) + Vector3(0.0, 0.0, -fltSwing))
+	objPose.pckPoint[0] = objPose.qtnChest * Vector3(0.05, -1.0, -0.2).lerp(Vector3(0.3, 0.15, -0.95), fltUp).normalized()
+	objPose.pckPalm[0] = objPose.qtnChest * Vector3(1.0, 0.0, 0.1).lerp(Vector3(0.85, -0.5, 0.1), fltUp).normalized()
+	objPose.pckCurl[0] = Vector2(0.3, 0.4)
 
 
 ## The left hand takes the magazine out, a new one from the belt, and puts it in.
@@ -495,6 +515,11 @@ func _reload(objFrom: PersonPose) -> PersonPose:
 	var objOut: PersonPose = PersonPose.new()
 	var qtnChest: Quaternion = objFrom.qtnChest
 	objOut.pckElbow = objFrom.pckElbow.duplicate()
+	objOut.pckHolds = objFrom.pckHolds.duplicate()
+	objOut.pckHand = objFrom.pckHand.duplicate()
+	objOut.pckPoint = objFrom.pckPoint.duplicate()
+	objOut.pckPalm = objFrom.pckPalm.duplicate()
+	objOut.pckCurl = objFrom.pckCurl.duplicate()
 	objOut.vc3Rifle = qtnChest * Vector3(0.14, -0.17, -0.25)
 	objOut.qtnRifle = qtnChest * PersonPose.turned(0.32, 0.3, -0.45) * PersonPose.turned(sin(clampf((fltReload - 0.66) / 0.1, 0.0, 1.0) * PI) * 0.12)
 	return objOut
@@ -750,9 +775,9 @@ func _apply(objPose: PersonPose) -> void:
 	var trnRifle: Transform3D = Transform3D(Basis(objPose.qtnRifle), vc3Middle + objPose.vc3Rifle)
 	if nodRifle != null:
 		nodRifle.transform = trnRifle
-	_apply_arm(objPose, 1, trnRifle, VC3_GRIP, Vector3(-0.1, -0.35, -0.9), Vector3(-1.0, 0.0, 0.0), Vector2(0.55, 0.85), Vector2.ZERO)
-	vc3ForeNow = objHold.vc3Fore + Vector3(0.0, 0.0, objPose.fltForeBack)
-	_apply_arm(objPose, 0, trnRifle, vc3ForeNow, objHold.vc3ForeAlong, objHold.vc3ForeFaces, Vector2(0.55, 0.6), _reload_hand())
+	_apply_arm(objPose, 1, trnRifle, objBones.wrist(objHold.objGrip), objHold.objGrip, Vector2.ZERO)
+	vc3ForeNow = objBones.wrist(objHold.objFore) + Vector3(0.0, 0.0, objPose.fltForeBack if objHold.bolSlides else 0.0)
+	_apply_arm(objPose, 0, trnRifle, vc3ForeNow, objHold.objFore, _reload_hand())
 
 
 func _apply_leg(objPose: PersonPose, intI: int) -> void:
@@ -768,28 +793,28 @@ func _apply_leg(objPose: PersonPose, intI: int) -> void:
 	objBones.turn(HumanBones.Bone.L_TOES + intSide, basFlat * Basis(Vector3.RIGHT, -minf(fltPitch, 0.0) - maxf(fltPitch - 1.1, 0.0) * 2.0))
 
 
-## vc3On: the wrist on the rifle; the way the fingers and the palm go there; how far they close. vc2Reload: _reload_hand().
-func _apply_arm(objPose: PersonPose, intI: int, trnRifle: Transform3D, vc3On: Vector3, vc3Along: Vector3, vc3Palm: Vector3, vc2Close: Vector2, vc2Reload: Vector2) -> void:
+## vc3On: the wrist on the rifle; objGrasp: how it holds on there. vc2Reload: _reload_hand().
+func _apply_arm(objPose: PersonPose, intI: int, trnRifle: Transform3D, vc3On: Vector3, objGrasp: HumanBones.Grasp, vc2Reload: Vector2) -> void:
 	var intSide: int = intI * HumanBones.INT_RIGHT
-	var fltHolds: float = objPose.pckHolds[intI]
+	var fltHolds: float = maxf(objPose.pckHolds[intI], vc2Reload.x)
 	var vc3Shoulder: Vector3 = objBones.at(HumanBones.Bone.L_ARM + intSide)
 	var vc3Free: Vector3 = vc3Shoulder + objPose.pckHand[intI] * objBones.fltArm
 	var vc3Held: Vector3 = trnRifle * vc3On
-	var vc3Fingers: Vector3 = trnRifle.basis * vc3Along.normalized()
-	var vc3Faces: Vector3 = trnRifle.basis * vc3Palm.normalized()
+	var vc3Fingers: Vector3 = trnRifle.basis * objGrasp.vc3Along
+	var vc3Faces: Vector3 = trnRifle.basis * objGrasp.vc3Faces
 	if vc2Reload.x > 0.0:
 		var vc3Belt: Vector3 = vc3Shoulder + objPose.qtnChest * Vector3(0.0, -0.44, -0.1)
-		vc3Held = vc3Held.lerp((trnRifle * objHold.vc3AtMagazine).lerp(vc3Belt, vc2Reload.y), vc2Reload.x)
-		vc3Fingers = PersonPose.between(vc3Fingers, PersonPose.between(trnRifle.basis * Vector3(0.7, 0.4, -0.6).normalized(), Vector3(0.2, -0.9, 0.2).normalized(), vc2Reload.y), vc2Reload.x)
-		vc3Faces = PersonPose.between(vc3Faces, PersonPose.between(trnRifle.basis * Vector3(0.6, 0.6, 0.5).normalized(), Vector3(1.0, 0.0, 0.1).normalized(), vc2Reload.y), vc2Reload.x)
+		vc3Held = vc3Held.lerp((trnRifle * objBones.wrist(objHold.objMagazine)).lerp(vc3Belt, vc2Reload.y), vc2Reload.x)
+		vc3Fingers = PersonPose.between(vc3Fingers, PersonPose.between(trnRifle.basis * objHold.objMagazine.vc3Along, Vector3(0.2, -0.9, 0.2).normalized(), vc2Reload.y), vc2Reload.x)
+		vc3Faces = PersonPose.between(vc3Faces, PersonPose.between(trnRifle.basis * objHold.objMagazine.vc3Faces, Vector3(1.0, 0.0, 0.1).normalized(), vc2Reload.y), vc2Reload.x)
 	var vc3To: Vector3 = vc3Free.lerp(vc3Held, fltHolds)
 	objBones.reach(HumanBones.Bone.L_ARM + intSide, vc3To, objPose.qtnChest * objPose.pckElbow[intI], false)
 	objBones.point_hand(intI, PersonPose.between(objPose.pckPoint[intI], vc3Fingers, fltHolds), PersonPose.between(objPose.pckPalm[intI], vc3Faces, fltHolds))
-	objBones.close_hand(intI, objPose.pckCurl[intI].lerp(vc2Close, fltHolds))
+	objBones.close_hand(intI, objPose.pckCurl[intI].lerp(objGrasp.vc2Curl, fltHolds))
 	if intI == 0 and nodMagazine != null:
 		# Out of the rifle it goes with the hand, down to the belt, where another one comes from.
 		var bolOut: bool = vc2Reload.y > 0.02
-		var vc3Mag: Vector3 = objBones.at(HumanBones.Bone.L_HAND) + trnRifle.basis * (_trnMagazine.origin - objHold.vc3AtMagazine)
+		var vc3Mag: Vector3 = objBones.at(HumanBones.Bone.L_HAND) + trnRifle.basis * (_trnMagazine.origin - objBones.wrist(objHold.objMagazine))
 		nodMagazine.transform = Transform3D(_trnMagazine.basis, trnRifle.affine_inverse() * vc3Mag) if bolOut else _trnMagazine
 		nodMagazine.visible = vc2Reload.y < 0.85
 
