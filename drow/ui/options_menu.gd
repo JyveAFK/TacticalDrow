@@ -1,6 +1,6 @@
 class_name OptionsMenu
 extends TabbedCard
-## The options card, in three tabs: Sound, Picture and Controls, one function each. Every change is applied and saved at once
+## The options card, in three tabs: Sound, Picture and Controls, one function each, and Debug while testing (GameSettings.bolDebug). Every change is applied and saved at once
 ## (GameSettings, user://settings.cfg). The card itself is TabbedCard: for another tab, add_tab() and a function that fills it.
 
 const FLT_LABEL: float = 220.0
@@ -14,6 +14,8 @@ func _ready() -> void:
 	_make_sound(add_tab("Sound"))
 	_make_picture(add_tab("Picture"))
 	_make_controls(add_tab("Controls", 0.0))
+	if GameSettings.bolDebug:
+		_make_debug(add_tab("Debug"))
 	_refresh_bindings()
 
 
@@ -116,6 +118,8 @@ func _make_controls(nodColumn: VBoxContainer) -> void:
 	nodList.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nodScroll.add_child(nodList)
 	for strAction: String in GameSettings.DIC_ACTIONS:
+		if not GameSettings.bolDebug and GameSettings.ARR_FLYING.has(strAction):
+			continue
 		var nodBind: Button = Button.new()
 		nodBind.clip_text = true
 		nodBind.custom_minimum_size = Vector2(200, 0)
@@ -145,6 +149,14 @@ func _make_controls(nodColumn: VBoxContainer) -> void:
 			GameSettings.bolLeftHanded = intIndex == 1
 			_changed()), 130.0))
 	nodRest.add_child(Ui.soft("How fast you walk, and what is on 1, 2 and 4: Tab, in the game."))
+
+
+func _make_debug(nodColumn: VBoxContainer) -> void:
+	nodColumn.add_child(Ui.check("Lag recorder", GameSettings.bolLagRecorder, func(bolOn: bool) -> void:
+		GameSettings.bolLagRecorder = bolOn
+		_changed()))
+	nodColumn.add_child(Ui.soft("Remembers the last 30 seconds and saves them when the game gets slow, or when you press F2. Off: nothing is remembered or saved, and F3 has no fuller page."))
+	nodColumn.add_child(Ui.soft("This tab is only here while Bol Debug is ticked on the title scene."))
 
 
 func _changed() -> void:

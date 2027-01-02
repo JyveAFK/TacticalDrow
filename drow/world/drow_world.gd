@@ -9,7 +9,7 @@ extends Node3D
 ## The city is built round a skyscraper near vc3Start (DrowStreamer finds it) with the Tower on top (and for the raid also inside it), and you come in on the gunship, in the middle
 ## of a night that never ends; what happens there is TowerMission's. Keys: W A S D, mouse, Shift to run while your stamina lasts, Space to jump, C or Ctrl to crouch,
 ## left mouse to fire, right to aim, R to reload, E for the computer or a manhole, 1 for weapons, 2 for the team, 4 for grenades, Tab for what is on the keys and how you move, Esc for the menu, F3 for the
-## frame rate, again for a fuller page, F2 to save the last half minute for finding lag, F4 for where bots can walk, F to fly over the city and back.
+## frame rate, again for a fuller page, F2 to save the last half minute for finding lag, F4 for where bots can walk, F to fly over the city and back (F4 and F only while testing, GameSettings.bolDebug).
 
 const STR_TITLE_SCENE: String = "res://drow/title/drow_title.tscn"
 ## In a mission high up (TowerMissionSettings.bolStreets off) buildings are solid this far from you, metres.
@@ -474,9 +474,9 @@ func _unhandled_input(evInput: InputEvent) -> void:
 		nodKeys.open()
 	elif evInput.is_action_pressed("city_hud"):
 		nodFrames.next_page()
-	elif evInput.is_action_pressed("drow_nav"):
+	elif evInput.is_action_pressed("drow_nav") and GameSettings.bolDebug:
 		nodNav.set_debug(not nodNav.bolDebug)
-	elif evInput.is_action_pressed("city_play") and not nodPlayer.bolSeated:
+	elif evInput.is_action_pressed("city_play") and GameSettings.bolDebug and not nodPlayer.bolSeated:
 		nodPlayer.toggle_play()
 	elif evInput.is_action_pressed("drow_ride") and nodPlayer.bolPlaying:
 		nodPlayer.toggle_ride()
