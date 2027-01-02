@@ -26,10 +26,10 @@ const INT_MAX_SEED: int = 99999999
 
 static var dicVolume: Dictionary[String, float] = {"Master": 0.9, "Music": 0.6, "Effects": 0.8}
 static var bolFullscreen: bool = false
-## Your gun and arms the other way round (Rifle). The team stays right-handed.
-static var bolLeftHanded: bool = false
 static var dicDefaultEvents: Dictionary[String, Array] = {}
 static var bolSetUp: bool = false
+## Your gun and arms the other way round (Rifle). The team stays right-handed.
+static var bolLeftHanded: bool = false
 
 
 ## Loads what was saved and sets up input actions and audio buses, the first time only.
