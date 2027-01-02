@@ -63,6 +63,10 @@ const FLT_MUZZLE_ROOM: float = 3.0
 const INT_LOOKS_EVERY: int = 6
 const VC2_LOOKS_AGAIN: Vector2 = Vector2(0.4, 3.0)
 
+## Having lost you it looks about: to one side, the other, behind, and back again; so far to the side, radians, and for so long each, seconds.
+const FLT_GLANCE: float = 1.3
+const VC2_GLANCES: Vector2 = Vector2(0.8, 1.3)
+
 ## Seconds from knowing to telling.
 const FLT_SHOUT: float = 0.8
 ## Quiet: how near counts as right in front, metres; how long it looks before it goes to see, and how long it looks about there, seconds.
@@ -94,6 +98,12 @@ var vc3Back: Vector3 = Vector3.INF
 ## It has called others over; it has been called.
 var bolCalled: bool = false
 var bolComes: bool = false
+## Looking about: which way off where it last saw you, radians, how much longer, and how many it has done.
+var bolGlances: bool = false
+var fltGlance: float = 0.0
+var fltGlanceLeft: float = 0.0
+var intGlances: int = 0
+var fltGlanceSide: float = 1.0
 var nodTower: Tower
 var fltIdle: float = 0.0
 var fltShout: float = 0.0
@@ -198,7 +208,7 @@ func _idle(fltDelta: float) -> void:
 	bolHurry = bolAlert
 	bolStrolls = bolAlert and not bolHunts and fltGungHo < FLT_ALONE
 	fltIdle -= fltDelta
-	if fltIdle > 0.0:
+	if fltIdle > 0.0 or not nodTower.is_inside_tree(): # Its building goes first when a mission ends.
 		return
 	if bolAlert:
 		# They are about somewhere: watch the way in, and look round.
@@ -236,6 +246,7 @@ func _fight(fltDelta: float) -> void:
 	_mind_push(fltDelta)
 	_mind_friend()
 	super(fltDelta)
+	_look_about(fltDelta)
 	if bolComes and (bolInCover or global_position.distance_to(vc3Post) < FLT_CALLED_NEAR):
 		bolComes = false
 	if bolFallsBack and bolInCover:
@@ -244,6 +255,32 @@ func _fight(fltDelta: float) -> void:
 		_stop_push()
 	var fltFar: float = global_position.distance_to(nodFight.last_seen(HitBody.Party.GUARDS, nodFoe))
 	bolStrolls = not bolPush and not bolFallsBack and fltPressed < 0.3 and fltFar < _by_nerve(VC2_WARY)
+
+
+## It has lost you: after a while, or once it is over a blink, it looks for you round about it.
+func _look_about(fltDelta: float) -> void:
+	bolGlances = not bolSees and fltFooled <= 0.0 and _seen_ago() > (resFighter.fltFooledFor if bolWasFooled and nodFooledBy == nodFoe else resFighter.fltWatches)
+	if not bolGlances:
+		fltGlanceLeft = 0.0
+		intGlances = 0
+		return
+	fltGlanceLeft -= fltDelta
+	if fltGlanceLeft <= 0.0:
+		if intGlances == 0:
+			fltGlanceSide = 1.0 if randf() < 0.5 else -1.0
+		var arrWays: Array[float] = [fltGlanceSide * FLT_GLANCE, -fltGlanceSide * FLT_GLANCE, PI, 0.0]
+		if resFighter.bolBehindFirst:
+			arrWays = [PI, fltGlanceSide * FLT_GLANCE, -fltGlanceSide * FLT_GLANCE, 0.0]
+		fltGlance = arrWays[intGlances % arrWays.size()]
+		fltGlanceLeft = randf_range(VC2_GLANCES.x, VC2_GLANCES.y)
+		intGlances += 1
+	fltFace = wrapf(fltFace + fltGlance, -PI, PI)
+
+
+func _show() -> void:
+	super()
+	if nodFoe != null and bolGlances and not bolSees: # The rifle goes where it looks.
+		nodPerson.vc3Aim = nodBody.eye() - global_basis.z * 8.0
 
 
 ## Badly hurt: out of it, once, to cover further off.
@@ -436,7 +473,7 @@ func _lost(vc3Foe: Vector3) -> void:
 
 
 func _pins() -> bool:
-	if nodFoe == null or not (bolInCover and bolOut) or fltGungHo >= FLT_ALONE or _seen_ago() > FLT_PINS or intRounds < 6:
+	if nodFoe == null or bolGlances or not (bolInCover and bolOut) or fltGungHo >= FLT_ALONE or _seen_ago() > FLT_PINS or intRounds < 6:
 		return false
 	var vc3Way: Vector3 = nodBody.eye().direction_to(nodFight.last_seen(HitBody.Party.GUARDS, nodFoe) + Vector3.UP * 1.25)
 	return nodFight.is_clear(nodBody.eye(), nodBody.eye() + vc3Way * FLT_MUZZLE_ROOM)
@@ -517,7 +554,7 @@ func _look(fltSince: float) -> void:
 ## How much of it a second sight of you gives away now; 0: it doesn't see you.
 func _sight() -> float:
 	var nodYou: HitBody = nodPlayer.nodBody
-	if nodYou.bolDown or nodYou.bolAbsent:
+	if nodYou.bolDown or nodYou.bolAbsent or is_fooled_by(nodYou):
 		return 0.0
 	var vc3Off: Vector3 = nodYou.chest() - nodBody.eye()
 	var bolLow: bool = nodPlayer.fltLow > 0.5

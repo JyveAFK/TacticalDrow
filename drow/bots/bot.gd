@@ -37,6 +37,8 @@ var bolGoing: bool = false
 ## Which way it looks while it stands, radians; while it walks too if bolAims.
 var fltFace: float = 0.0
 var bolAims: bool = false
+## It turns no faster than this, radians a second.
+var fltTurnsMost: float = INF
 ## Down, or getting up: it makes room for nobody, minds no cars and doesn't turn.
 var bolLies: bool = false
 var pckWay: PackedVector3Array = PackedVector3Array()
@@ -128,6 +130,10 @@ func _physics_process(fltDelta: float) -> void:
 	super(fltDelta)
 	if bolAims or vc3Move.length() < 0.1:
 		fltHeading = lerp_angle(fltWas, fltFace, 1.0 - exp((-9.0 if bolAims else -5.0) * fltDelta))
+		rotation = Vector3(0.0, fltHeading, 0.0)
+	var fltTurned: float = angle_difference(fltWas, fltHeading)
+	if absf(fltTurned) > fltTurnsMost * fltDelta:
+		fltHeading = wrapf(fltWas + signf(fltTurned) * fltTurnsMost * fltDelta, -PI, PI)
 		rotation = Vector3(0.0, fltHeading, 0.0)
 
 

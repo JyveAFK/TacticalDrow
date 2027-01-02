@@ -121,7 +121,7 @@ func setup(nodNewCamera: Camera3D, nodNewRifle: Rifle, nodNewSquad: Squad, cbNew
 static func _choices() -> Array[DialList.Choice]:
 	return [
 		DialList.Choice.new(Kind.BOLT, "fire_bolt", ARR_NAMES[Kind.BOLT], "Flies where you look, and burns whoever it hits and those beside them. Your team is safe from it."),
-		DialList.Choice.new(Kind.BLINK, "blink", ARR_NAMES[Kind.BLINK], "At once to the spot you look at. Guards lose sight of you for a moment.", true),
+		DialList.Choice.new(Kind.BLINK, "blink", ARR_NAMES[Kind.BLINK], "At once to the spot you look at. Guards go on staring at where you were, unless they hear you.", true),
 		DialList.Choice.new(Kind.PULSE, "pulse", ARR_NAMES[Kind.PULSE], "Some health for all of you who are near. It gets nobody up."),
 	]
 
@@ -402,12 +402,10 @@ func _blink(vc3To: Vector3) -> void:
 	_play("blink")
 	if nodSquad == null:
 		return
-	# Whoever was shooting at you has to find you again.
+	# Whoever knew of you, or had begun to notice you, stares at where you were and has to find you again.
 	for nodBot: Fighter in nodSquad.nodFight.arrBots:
-		if nodBot.nodFoe == nodRifle.nodBody:
-			nodBot.bolSees = false
-			nodBot.fltSeen = 0.0
-			nodBot.fltLookWait = maxf(nodBot.fltLookWait, 0.35)
+		if nodBot.bolAlert or nodBot.fltNotice > 0.0:
+			nodBot.fool(nodRifle.nodBody)
 
 
 func _end_flight() -> void:
