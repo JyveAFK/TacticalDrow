@@ -13,10 +13,14 @@ enum Way { STAIRS, LONG_STAIRS, LIFT }
 enum Lock { NONE, CARD, BAR }
 ## SEALED: nobody gets in there. CORE: the block with the lift out.
 enum AreaKind { ROOM, HALL, WAY, CORE, SEALED }
-## A key card for the locked door on its floor; armour for the whole team; what security knows about this floor and the next.
-enum FindKind { CARD, ARMOUR, INTEL }
-## What a screen you use is for (UseScreen): switching a floor's cameras off, or the data you came for.
-enum DisplayKind { CAMERAS, DATA }
+## What lies in the raid's side rooms. A key card for the locked door on its floor; armour for the whole team; what security knows about this floor and the next; a guard's
+## radio; a panel for the lights of the floor below; a locked armoury; an executive's files; a trinket with mana in it; what the building's clan writes or sees
+## (a terminal or a scrying shrine); somebody's diary. RaidExplore says what each does.
+enum FindKind { CARD, ARMOUR, INTEL, RADIO, PANEL, ARMOURY, FILES, TRINKET, LORE, DIARY }
+## These stand there and have a button to hold; the others lie there, and you take them by walking over them.
+const ARR_STANDING: Array[FindKind] = [FindKind.PANEL, FindKind.ARMOURY, FindKind.FILES, FindKind.LORE]
+## What a screen you use is for (UseScreen): switching a floor's cameras off, the data you came for, and those on what stands in the side rooms.
+enum DisplayKind { CAMERAS, DATA, POWER, LOCKER, FILES, ARCHIVE, SHRINE }
 
 ## Solid but not drawn: as a wall, and as glass (people stop at it, bullets don't).
 const INT_UNSEEN: int = -1
@@ -107,11 +111,17 @@ class Zone:
 	var intPick: int = 0
 
 
-## Something to find: where it stands and what it is.
+## Something to find: where you take it and what it is. Of those that stand there (ARR_STANDING), vc3At is where you stand, and vc3Front the middle of its front, on the
+## floor, facing fltYaw (0: +z).
 class Find:
 	extends RefCounted
 	var vc3At: Vector3 = Vector3.ZERO
 	var enmWhat: FindKind = FindKind.CARD
+	var vc3Front: Vector3 = Vector3.ZERO
+	var fltYaw: float = 0.0
+
+	func is_standing() -> bool:
+		return ARR_STANDING.has(enmWhat)
 
 
 ## A screen on something you use: the middle of it, which way it faces (0: +z), and how big it is. vc3Lamp: a strip of light that goes with it, from there; ZERO: none.

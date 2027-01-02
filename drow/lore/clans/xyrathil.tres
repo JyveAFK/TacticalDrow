@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="ClanLore" format=3]
+
+[ext_resource type="Script" path="res://drow/lore/clan_lore.gd" id="1_clan"]
+[ext_resource type="Script" path="res://drow/lore/lore_text.gd" id="2_text"]
+
+[sub_resource type="Resource" id="no_kind"]
+script = ExtResource("2_text")
+strKey = "no_kind"
+strTitle = "No safe kind"
+strText = "Six houses will tell you which magic is the dangerous one. We have saved you the trouble and tried them all. They are all the dangerous one. Shall we go on?"
+
+[sub_resource type="Resource" id="the_choir"]
+script = ExtResource("2_text")
+strKey = "the_choir"
+strTitle = "The choir"
+strText = "Forty voices in a white hall, and a machine that sings the forty-first. Over the years the forty have learnt to sound like it. Nobody can say when it stopped being the other way round."
+
+[sub_resource type="Resource" id="way_back"]
+script = ExtResource("2_text")
+strKey = "way_back"
+strTitle = "The way back"
+strText = "Everybody wants to go home. They light candles for it. We have a date, a budget and a list of what it will cost. It is a long list. Your house is on it."
+
+[sub_resource type="Resource" id="first_word"]
+script = ExtResource("2_text")
+strKey = "first_word"
+strTitle = "Initiation, first night"
+strText = "You will be told one word of the name, and you will think that you knew it already: Xyrathil."
+arrWords = Array[int]([0])
+
+[sub_resource type="Resource" id="board_ascended"]
+script = ExtResource("2_text")
+strKey = "board_ascended"
+strTitle = "The Ascended Members"
+strText = "Three members of the board have gone up. We don't say where. They still vote, by a light on the table, and the light has begun to vote on things that we have not brought up."
+
+[sub_resource type="Resource" id="same_word"]
+script = ExtResource("2_text")
+strKey = "same_word"
+strTitle = "Initiation, last night"
+strText = "You will be told the rest and think that it is a mistake. Xyrathil el Xyrathil: the same word at both ends, and both of them embraced. Every other clan chose a side to stand on. We are on both sides of the door."
+arrWords = Array[int]([1, 2])
+
+[resource]
+script = ExtResource("1_clan")
+strKey = "xyrathil"
+strName = "Xyrathil Ascendant"
+strHint = "All the magic, all the machines, and no word for enough."
+bolShrine = true
+arrTrueName = Array[String](["Xyrathil", "el", "Xyrathil"])
+arrFound = Array[ExtResource("2_text")]([SubResource("no_kind"), SubResource("the_choir"), SubResource("way_back")])
+arrFiles = Array[ExtResource("2_text")]([SubResource("first_word"), SubResource("board_ascended"), SubResource("same_word")])

@@ -12,7 +12,7 @@ extends Node
 ## wide plays the wide building instead (WidePlan): storming it and then the quiet way in, with its lift, long stairs, sliding doors and cameras (check_wide.gd).
 ## To watch it play, open the scene in the editor and press F6 (in real time then).
 ##
-## raid plays the raid (DungeonPlan): with its floors coming and going, key cards, finds and map (check_raid.gd).
+## raid plays the raid (DungeonPlan): with its floors coming and going, key cards, finds and map (check_raid.gd, check_finds.gd).
 ##
 ## The parts: the city is made gently once you play; the door gun's zoom and heat; the gunship turns softly all the way; the gunship lands; roof, every floor, the data, the lift, the gunship home; another go, with the floating origin
 ## moved in the air; the team's orders, from their dial, and the setup screen; whoever is down stays where they fell when you run over them; dreamwalking: into each mate and home, pushed out, whoever you are in going down, your own body going down; everybody down is lost; starting over in the air; nobody is put in the lift shaft; the quiet way in; the guns and grenades; the team's classes; magic; how you move; how gung-ho the guards are; the music of each moment; nothing of the streets is made high up (check_streets.gd). Any error Godot reports on the way counts too.
@@ -55,7 +55,7 @@ class Ears:
 		var strHeard: String = "%s (%s:%d)" % [strWhy if strWhy != "" else strCode, strFile, intLine]
 		mtxHeard.lock()
 		dicHeard[strHeard] = int(dicHeard.get(strHeard, 0)) + 1
-		bolBroken = bolBroken or strFile.ends_with("check_mission.gd") or strFile.ends_with("check_quiet.gd") or strFile.ends_with("check_wide.gd") or strFile.ends_with("check_raid.gd") or strFile.ends_with("check_lift.gd") or strFile.ends_with("check_weapons.gd") or strFile.ends_with("check_fans.gd") or strFile.ends_with("check_pace.gd") or strFile.ends_with("check_music.gd") or strFile.ends_with("check_streets.gd") or strFile.ends_with("check_guards.gd") or strFile.ends_with("check_classes.gd") or strFile.ends_with("check_spells.gd")
+		bolBroken = bolBroken or strFile.ends_with("check_mission.gd") or strFile.ends_with("check_quiet.gd") or strFile.ends_with("check_wide.gd") or strFile.ends_with("check_raid.gd") or strFile.ends_with("check_lift.gd") or strFile.ends_with("check_weapons.gd") or strFile.ends_with("check_fans.gd") or strFile.ends_with("check_pace.gd") or strFile.ends_with("check_music.gd") or strFile.ends_with("check_streets.gd") or strFile.ends_with("check_guards.gd") or strFile.ends_with("check_classes.gd") or strFile.ends_with("check_spells.gd") or strFile.ends_with("check_finds.gd")
 		mtxHeard.unlock()
 
 
@@ -118,6 +118,8 @@ func _ready() -> void:
 	MagicSettings.strPath = "user://drow_magic_check.cfg"
 	MagicSettings.resShared = null
 	DirAccess.remove_absolute(MagicSettings.strPath)
+	Journal.strPath = "user://drow_journal_check.cfg"
+	DirAccess.remove_absolute(Journal.strPath)
 	DirAccess.remove_absolute(PaceSettings.strPath)
 	for strArg: String in OS.get_cmdline_user_args():
 		if strArg.begins_with("seed="):

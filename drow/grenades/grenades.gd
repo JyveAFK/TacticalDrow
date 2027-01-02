@@ -165,6 +165,13 @@ func refill() -> void:
 	_count()
 
 
+## So many more of each.
+func find(intMore: int) -> void:
+	for intI: int in range(arrLeft.size()):
+		arrLeft[intI] += intMore
+	_count()
+
+
 func _count() -> void:
 	for objChoice: DialList.Choice in nodDial.objList.arrUsual:
 		objChoice.strNote = "" if bolEndless else str(arrLeft[objChoice.intWhich])

@@ -2,7 +2,8 @@ class_name KeysScreen
 extends Control
 ## Tab: what is on your action keys. Each dial (DialList) is a block: which choice is the tap, which the press and hold, and in which order scrolling
 ## brings the rest. The second page, "Movement", has the sliders for how fast you go and how long you can run (PaceSettings); it opens on the page you left.
-## The third, "Team", is which class each mate has (TeamClass); it counts once you close this. The fourth, "Magic", is what spells cost and do (MagicSettings). The title shows that page alone (bolTeamOnly).
+## The third, "Team", is which class each mate has (TeamClass); it counts once you close this. The fourth, "Magic", is what spells cost and do (MagicSettings). The fifth is the journal (JournalView). The title shows
+## the team's and the journal's each alone (intOnly).
 ## The game is paused behind it. An inventory can become another page here later.
 
 signal closed
@@ -14,19 +15,21 @@ const STR_PACE: String = "Try it: change something, close this, walk about, and 
 
 const STR_TEAM: String = "Each has the guns of their class, which are yours while you are in them, and one skill that only you can set off, from inside."
 const STR_MAGIC: String = "What spells cost and do, yours and the healer's. Each of you has 100 mana. It is kept."
+const STR_JOURNAL: String = "What you found in side rooms, over all your raids: diaries, archives and private files. Not all of it is true."
 
-enum Page { KEYS, MOVEMENT, TEAM, MAGIC }
+enum Page { KEYS, MOVEMENT, TEAM, MAGIC, JOURNAL }
 
 ## Also the next time the world is made.
 static var enmPage: Page = Page.KEYS
 
-## Only who is in the team. Set it before this enters the tree.
-var bolTeamOnly: bool = false
+## Only this page, or -1: all of them. Set it before this enters the tree.
+var intOnly: int = -1
 ## The page that shows.
 var enmNow: Page = Page.KEYS
 var nodLists: VBoxContainer
 var nodSlow: CheckBox
 var nodClose: Button
+var nodReset: Button
 var nodScroll: ScrollContainer
 var nodIntro: Label
 var nodPages: GridContainer
@@ -43,8 +46,8 @@ func _ready() -> void:
 	var nodCard: PanelContainer = Ui.card(self, 0.92)
 	nodCard.custom_minimum_size = Vector2(980, 0)
 	var nodColumn: VBoxContainer = nodCard.get_child(0) as VBoxContainer
-	nodPages = Ui.picks(["Action keys", "Movement", "Team", "Magic"], enmPage, _turn_to)
-	nodPages.visible = not bolTeamOnly
+	nodPages = Ui.picks(["Action keys", "Movement", "Team", "Magic", "Journal"], enmPage, _turn_to)
+	nodPages.visible = intOnly < 0
 	nodColumn.add_child(nodPages)
 	nodIntro = Ui.soft(STR_KEYS)
 	nodColumn.add_child(nodIntro)
@@ -63,7 +66,8 @@ func _ready() -> void:
 	var nodButtons: HBoxContainer = HBoxContainer.new()
 	nodButtons.add_theme_constant_override("separation", 12)
 	nodColumn.add_child(nodButtons)
-	nodButtons.add_child(Ui.side_button("As it came", _reset))
+	nodReset = Ui.side_button("As it came", _reset)
+	nodButtons.add_child(nodReset)
 	nodClose = Ui.side_button("Done", func() -> void: closed.emit())
 	nodButtons.add_child(nodClose)
 	hide()
@@ -71,7 +75,7 @@ func _ready() -> void:
 
 func open() -> void:
 	nodSlow.set_pressed_no_signal(DialList.bolSlow)
-	_turn_to(Page.TEAM if bolTeamOnly else enmPage)
+	_turn_to(intOnly if intOnly >= 0 else enmPage as int)
 	show()
 	nodScroll.scroll_vertical = 0
 	nodClose.grab_focus()
@@ -79,12 +83,13 @@ func open() -> void:
 
 func _turn_to(intPage: int) -> void:
 	enmNow = intPage as Page
-	if not bolTeamOnly:
+	if intOnly < 0:
 		enmPage = enmNow
 	for nodPage: Node in nodPages.get_children(): # Without a signal the one before stays lit by itself.
 		(nodPage as Button).set_pressed_no_signal(nodPage.get_index() == enmNow)
-	nodIntro.text = ([STR_KEYS, STR_PACE, STR_TEAM, STR_MAGIC] as Array[String])[enmNow]
+	nodIntro.text = ([STR_KEYS, STR_PACE, STR_TEAM, STR_MAGIC, STR_JOURNAL] as Array[String])[enmNow]
 	nodSlow.visible = enmNow == Page.KEYS
+	nodReset.visible = enmNow != Page.JOURNAL
 	nodScroll.scroll_vertical = 0
 	_fill()
 
@@ -133,6 +138,9 @@ func _fill() -> void:
 	if enmNow == Page.TEAM:
 		for intI: int in range(Squad.INT_MATES):
 			nodLists.add_child(_mate(intI))
+		return
+	if enmNow == Page.JOURNAL:
+		nodLists.add_child(JournalView.new())
 		return
 	var arrAll: Array[DialList] = DialList.dicAll.values()
 	arrAll.sort_custom(func(objA: DialList, objB: DialList) -> bool: return GameSettings.prompt_text(objA.strAction) < GameSettings.prompt_text(objB.strAction)) # By key.

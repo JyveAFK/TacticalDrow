@@ -26,6 +26,8 @@ var intHere: int = -1
 var vc3You: Vector3 = Vector3.INF
 var fltYaw: float = 0.0
 var pckTeam: PackedVector3Array = PackedVector3Array()
+## With a guard's radio: by twos, where somebody is and where they are going.
+var pckMoves: PackedVector3Array = PackedVector3Array()
 var resFont: Font
 var trnMap: Transform2D = Transform2D.IDENTITY
 
@@ -85,6 +87,10 @@ func _draw_floor() -> void:
 	for intI: int in range(objLevel.arrFinds.size()):
 		if objKnown.arrFinds[intLevel][intI] != RaidKnown.State.UNKNOWN:
 			_draw_find(objLevel.arrFinds[intI])
+	for intI: int in range(0, pckMoves.size(), 2):
+		draw_dashed_line(_to_map(pckMoves[intI]), _to_map(pckMoves[intI + 1]), COL_LOCK, 2.0, 6.0)
+		draw_circle(_to_map(pckMoves[intI]), 4.0, COL_LOCK)
+		draw_arc(_to_map(pckMoves[intI + 1]), 5.0, 0.0, TAU, 16, COL_LOCK, 2.0)
 	for vc3Mate: Vector3 in pckTeam:
 		draw_circle(_to_map(vc3Mate), 4.0, COL_TEAM)
 	if vc3You != Vector3.INF:
@@ -168,15 +174,8 @@ func _name(strWhat: String, vc2At: Vector2, fltBig: float, colText: Color) -> vo
 
 func _draw_find(objFind: TowerPlan.Find) -> void:
 	var vc2At: Vector2 = _to_map(objFind.vc3At)
-	var strOne: String = "card"
-	var colOne: Color = COL_WAY
-	match objFind.enmWhat:
-		TowerPlan.FindKind.ARMOUR:
-			strOne = "armour"
-			colOne = COL_GOAL
-		TowerPlan.FindKind.INTEL:
-			strOne = "plans"
-			colOne = Ui.COL_ACCENT
+	var strOne: String = FindLook.DIC_NAMES[objFind.enmWhat]
+	var colOne: Color = FindLook.DIC_COLOURS[objFind.enmWhat]
 	draw_rect(Rect2(vc2At - Vector2(5.0, 4.0), Vector2(10.0, 8.0)), colOne)
 	_words(strOne, vc2At + Vector2(0.0, -8.0), 12, colOne, true)
 

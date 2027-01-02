@@ -28,6 +28,9 @@ const STR_RAID: String = "res://drow/mission/raid.tres"
 @export_range(0.0, 1.0, 0.05) var fltIntel: float = 0.5
 ## The raid: health that armour found on the way adds to everybody in the team, until the mission is over.
 @export var fltArmour: float = 25.0
+## The raid: how much more mana a trinket gives everybody who casts, and how many more of each grenade the armoury holds, for that mission.
+@export var fltTrinket: float = 25.0
+@export var intMoreGrenades: int = 1
 
 ## The quiet way in: nobody on the roof, guards who don't know you are there, cameras and an alarm (drow/quiet). Off: you storm the roof.
 @export var bolQuiet: bool = false

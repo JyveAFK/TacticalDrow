@@ -176,6 +176,7 @@ func setup(nodNewCamera: Camera3D, nodNewCombat: Combat) -> void:
 	nodTheirDial.objList.strAction = "drow_weapons"
 	nodTheirDial.chosen.connect(func(objChoice: DialList.Choice) -> void: take(objChoice.strKey))
 	add_child(nodTheirDial)
+	nodDial.objList.arrFound.clear() # The list outlives the world.
 	nodDial.chosen.connect(func(objChoice: DialList.Choice) -> void: take(objChoice.strKey))
 	nodDial.objList.changed.connect(_pack)
 	add_child(nodDial)
@@ -226,8 +227,15 @@ func _pack() -> void:
 		_hold(arrGuns[0])
 
 
+## One you found, on your key after the two you carry until the mission is over (refill). In a mate's body it waits for you with yours.
+func find_gun(strKey: String) -> void:
+	nodDial.objList.arrFound.append(choices([strKey])[0])
+	_pack()
+
+
 ## Everything loaded again, and the first in your hands: for another go.
 func refill() -> void:
+	nodDial.objList.arrFound.clear()
 	bolBorrowed = false
 	arrGuns.clear()
 	objGun = null

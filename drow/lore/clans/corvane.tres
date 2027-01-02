@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="ClanLore" format=3]
+
+[ext_resource type="Script" path="res://drow/lore/clan_lore.gd" id="1_clan"]
+[ext_resource type="Script" path="res://drow/lore/lore_text.gd" id="2_text"]
+
+[sub_resource type="Resource" id="nine_million"]
+script = ExtResource("2_text")
+strKey = "nine_million"
+strTitle = "Nine million eyes"
+strText = "We don't read minds. That would be magic, and filthy. We look at where you stop walking, what you nearly buy and who you don't call back. By the end of a week we could finish your sentences. We find that much cleaner."
+
+[sub_resource type="Resource" id="smart_gun"]
+script = ExtResource("2_text")
+strKey = "smart_gun"
+strTitle = "Test notes, sidearm 12"
+strText = "It now picks the target before the tester does. The tester says it is as if the gun were disappointed in them. Marketing likes this. Keep."
+
+[sub_resource type="Resource" id="old_archive"]
+script = ExtResource("2_text")
+strKey = "old_archive"
+strTitle = "Search result: 1"
+strText = "Query: cause of the departure. Sources: all. Time taken: eleven years. Result: one line, entered by hand, older than the archive that holds it. It reads: STOP LOOKING. The query has been started again."
+
+[sub_resource type="Resource" id="grave_word"]
+script = ExtResource("2_text")
+strKey = "grave_word"
+strTitle = "Strictly verbal"
+strText = "The third word of our name is a thing we swore against: Nhalzeryn. If you wonder why we sign with the name of what we hate, ask what the little word in front of it does."
+arrWords = Array[int]([1, 2])
+
+[sub_resource type="Resource" id="board_outlook"]
+script = ExtResource("2_text")
+strKey = "board_outlook"
+strTitle = "Seat two"
+strText = "The Director of Outlook has had every part replaced that could be improved. We asked what was left of the original. They said: the grudge."
+
+[sub_resource type="Resource" id="raven_word"]
+script = ExtResource("2_text")
+strKey = "raven_word"
+strTitle = "Letterhead, first draft"
+strText = "The founders wanted a made-up word for the company. Then somebody pointed out that nobody would ever believe a clan had put its own name on the door. So it is on the door: Corvane."
+arrWords = Array[int]([0])
+
+[resource]
+script = ExtResource("1_clan")
+strKey = "corvane"
+strName = "Corvane Dynamics"
+strHint = "Their cameras are on every corner, and some of them think."
+bolShrine = false
+arrTrueName = Array[String](["Corvane", "li", "Nhalzeryn"])
+arrFound = Array[ExtResource("2_text")]([SubResource("nine_million"), SubResource("smart_gun"), SubResource("old_archive")])
+arrFiles = Array[ExtResource("2_text")]([SubResource("grave_word"), SubResource("board_outlook"), SubResource("raven_word")])

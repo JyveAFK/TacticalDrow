@@ -207,6 +207,15 @@ def power_down():
     save("power_down", crackle + np.sin(2 * np.pi * (520 * t - 260 * t ** 2)) * np.exp(-t / 0.3) * np.minimum(1, t * 60), 0.4)
 
 
+def radio():
+    """A guard's radio: a click, a voice nobody could make out, a click."""
+    n = int(0.9 * RATE)
+    t = np.arange(n) / RATE
+    words = np.sign(np.sin(2 * np.pi * (135 * t + 1.5 * np.sin(2 * np.pi * 2.3 * t)))) * (np.sin(2 * np.pi * 4.7 * t) > -0.35)
+    talk = (t > 0.1) & (t < 0.75)
+    save("radio", np.convolve(words, np.ones(18) / 18, "same") * talk * 0.5 + np.random.default_rng(11).normal(0, 0.16, n) * (t > 0.05) * (t < 0.8) + click(0.02, n, 1400) * 0.7 + click(0.8, n, 1100) * 0.7, 0.3)
+
+
 def rotor():
     """The gunship: 12 beats of its blades and the engine's whine, as long as the whole turns, so that it loops."""
     beats, every = 12, 0.0875
@@ -312,3 +321,4 @@ power_down()
 class_guns()
 abilities()
 magic()
+radio()
