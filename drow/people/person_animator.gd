@@ -8,11 +8,11 @@ extends Node3D
 ## happens; call fire(), hurt() and signal_with(). The feet stay on their spots (PersonSteps), whatever way the parent goes.
 
 ## The hand signals.
-enum Sign { NONE, FOLLOW, COVER, CLOSE, HOLD, ATTACK, FALL_BACK, MOVE }
+enum Sign { NONE, FOLLOW, COVER, CLOSE, HOLD, ATTACK, FALL_BACK, MOVE, CAST }
 
 const META_ARMS_OUT: StringName = &"arms_out"
 ## How long each takes, seconds.
-const ARR_SIGN_SECONDS: Array[float] = [0.0, 1.7, 2.0, 1.7, 1.8, 1.4, 1.8, 1.7]
+const ARR_SIGN_SECONDS: Array[float] = [0.0, 1.7, 2.0, 1.7, 1.8, 1.4, 1.8, 1.7, 0.75]
 const FLT_FALL_SECONDS: float = 1.0
 const FLT_RISE_SECONDS: float = 1.1
 ## Further off than these they are moved less often: metres, and every so many frames.
@@ -635,6 +635,11 @@ func _sign(objPose: PersonPose, _trnNow: Transform3D) -> void:
 			vc3Point = Vector3(0.0, 0.25, -1.0).lerp(Vector3(0.0, -0.05, -1.0), fltPush)
 			vc3Palm = Vector3(0.0, -1.0, 0.0)
 			vc2Curl = Vector2(0.0, 0.75)
+		Sign.CAST: # No signal: a spell. The open palm pushed out in front.
+			vc3Hand = Vector3(-0.2, 0.05, -0.5).lerp(Vector3(-0.1, 0.1, -0.9), smoothstep(0.1, 0.3, fltT))
+			vc3Point = Vector3(0.0, 0.9, -0.35)
+			vc3Palm = Vector3(0.05, -0.3, -1.0)
+			vc2Curl = Vector2(0.1, 0.15)
 	var qtnYaw: Quaternion = Quaternion(Vector3.UP, qtnChest.get_euler().y)
 	objOut.pckHand[0] = qtnYaw * vc3Hand
 	objOut.pckPoint[0] = qtnYaw * vc3Point.normalized()

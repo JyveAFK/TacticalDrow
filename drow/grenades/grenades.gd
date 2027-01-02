@@ -114,7 +114,7 @@ static func grenades_list() -> DialList:
 # ---------------------------------------------------------------- asking
 
 func is_free() -> bool:
-	return intThrow < 0 and nodRifle.bolReady and not nodRifle.bolBorrowed
+	return intThrow < 0 and not nodRifle.bolCasts and nodRifle.bolReady and not nodRifle.bolBorrowed
 
 
 ## How much of somebody at vc3To is seen from vc3From through smoke and gas: 1 all, 0 nothing.

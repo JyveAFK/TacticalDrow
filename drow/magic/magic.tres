@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="MagicSettings" format=3]
+
+[ext_resource type="Script" path="res://drow/magic/magic_settings.gd" id="1_set"]
+
+[resource]
+script = ExtResource("1_set")
+bolOn = true
+bolTeamCasts = true
+fltRefill = 30.0
+fltBoltCost = 25.0
+fltBoltDamage = 100.0
+fltPulseCost = 35.0
+fltPulseHeals = 35.0
+fltPulseReach = 10.0
+fltBlinkCost = 25.0
+fltBlinkFar = 10.0
+fltRush = 15.0
+fltBoltSpeed = 30.0
+fltBoltThick = 0.3
+fltBurst = 2.2
+fltBurstShare = 0.6
+fltBoltLoud = 0.5
+fltBurstHeard = 18.0
+fltPulseUnder = 0.55
+vc2BoltEvery = Vector2(5, 9)

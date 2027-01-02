@@ -48,6 +48,7 @@ var nodView: MissionView
 var nodUi: CanvasLayer
 var nodNav: NavTiles
 var nodSquad: Squad
+var nodSpells: Spells
 var nodTraffic: CityTraffic
 var nodAir: AirTraffic
 var nodAirports: AirportTraffic
@@ -232,6 +233,10 @@ func _make_life() -> void:
 	nodGrenades.setup(nodCamera, nodPlayer.nodRifle, nodFight, nodSun)
 	nodOrigin.origin_shifted.connect(nodGrenades.shift)
 	nodGrenades.went_off.connect(nodSquad.on_grenade)
+	nodSpells = Spells.new()
+	_add(nodSpells, "Spells")
+	nodSpells.setup(nodCamera, nodPlayer.nodRifle, nodSquad, func(vc3Off: Vector3) -> void: nodPlayer.vc3EyeOff = vc3Off)
+	nodOrigin.origin_shifted.connect(nodSpells.shift)
 	nodAir = AirTraffic.new()
 	_add(nodAir, "AirTraffic")
 	nodAir.setup(AirSettings.load_shared(), nodOrigin, nodCamera, nodStreamer, nodPlayer, nodTraffic, resCitySettings.intMasterSeed)
@@ -280,7 +285,7 @@ func _make_ui() -> void:
 	var nodGear: GearView = GearView.new()
 	nodGear.name = "Gear"
 	nodLayer.add_child(nodGear)
-	nodGear.setup(nodPlayer.nodRifle, nodGrenades)
+	nodGear.setup(nodPlayer.nodRifle, nodGrenades, nodSpells)
 	var nodStamina: StaminaView = StaminaView.new()
 	nodStamina.name = "Stamina"
 	nodLayer.add_child(nodStamina)
@@ -366,6 +371,7 @@ func _make_tower() -> bool:
 	_add(nodMission, "Mission")
 	nodMission.setup(resMission, nodTower, nodPlayer, nodSquad, nodFight, nodNav)
 	nodOrigin.origin_shifted.connect(nodMission.shift)
+	nodMission.ended.connect(func(_bolWon: bool) -> void: nodSpells.bolRush = true)
 	DrowMusic.shared(self).follow(nodMission)
 	nodView = MissionView.new()
 	nodView.name = "Mission"
@@ -500,6 +506,7 @@ func _to_start() -> void:
 	nodPlayer.nodBody.get_up(1.0)
 	nodPlayer.nodRifle.refill()
 	nodGrenades.refill()
+	nodSpells.refill()
 	nodCombat.clear()
 	nodPlayer.bolRooted = true
 	var bolFar: bool = nodCamera.global_position.distance_to(nodTower.global_position) > 400.0

@@ -169,12 +169,18 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   stop. "Grace" on Tab, "Movement", says how much: 0 is as before, 0.7 to begin with, 1 like a cat. The scout has the most of it and the heavy the least (`fltGrace` in their `.tres`). The guards are people and move as they did. Nobody is faster or slower,
   quieter or harder to hit for it. Run in Godot 4.8 in the cloud: the people check measures it (walking, the head goes up and down 0.7 cm instead of 3.8; running 4.0 instead of 6.4), whole missions, and looked at in pictures. Not tested: how it
   looks to a person in play, your own models.
+- **Milestone 8, first magic** (2027-01-02): you and the healer have mana, 100 each, back in 30 seconds, and much faster once the mission is over. Three spells on 3, thrown with the free hand: a **fire bolt** (25 mana) that
+  downs an ordinary guard and burns whoever is beside them, never your own; a **healing pulse** (35 mana) with 35 health for everybody of yours within 10 m; a **blink** (25 mana) of up to 10 m to where a ring shows, never through a wall or
+  glass. In the healer 3 is still their healing wave first (no mana, 40 s, and the only one that gets people up); hold for the pulse, scroll for the others. By themselves the healer throws fire now and then and sends out a pulse when somebody
+  needs it. The other classes have no spells. Tab, "Magic", has sliders for costs, damage, healing and reach, and switches for the healer's own casting and for all of it; which spell is the tap and which the hold is on Tab too.
+  Run in Godot 4.8 in the cloud: a part of its own in the check, on the test range, whole missions in all three buildings, and looked at in pictures. Not tested: how it feels or sounds, how strong it is for a person, the frame
+  rate on a real machine, a real gamepad. The sounds are placeholders.
 
 Keys: W A S D and mouse, left mouse fire, right mouse aim, R reload, Shift run (while your stamina lasts), Space jump, C crouch (Ctrl while held), E (held) a lift's button, the computer, the cameras' switch; E a guard from behind, or a manhole,
 Q dreamwalk (into who you look at, or who is best; and home; hold and scroll for one of them),
-1 your main gun; hold 1 the other one (in a team mate: theirs). 3 in a team mate: what their class can do (pad: D-pad right). 4 throw an explosive grenade; hold 4 smoke; hold 4 and scroll: flashbang, tear gas. Right mouse calls a throw off.
+1 your main gun; hold 1 the other one (in a team mate: theirs). 3 fire bolt; hold 3 blink; hold 3 and scroll: healing pulse. 3 in a team mate: what their class can do (in the healer, hold it for their spells; pad: D-pad right). 4 throw an explosive grenade; hold 4 smoke; hold 4 and scroll: flashbang, tear gas. Right mouse calls a throw off.
 M the raid's map, H call the gunship or send it off, T subway train, Esc menu, F3 frame rate, F4 where bots can walk, F fly over the city and back.
-The team: 2 follow me; hold 2 move there; hold 2 and scroll: cover (by twos; how they start), stick close, hold where you look, attack where you look, fall back behind you. Tab: what is on the keys, which two guns you carry, and which class each mate has.
+The team: 2 follow me; hold 2 move there; hold 2 and scroll: cover (by twos; how they start), stick close, hold where you look, attack where you look, fall back behind you. Tab: what is on the keys, which two guns you carry, which class each mate has, and how strong magic is.
 In the gunship: right mouse zooms at the gun, P the gun or the pilot's seat, G the other door, L land on the roof. Flying: W S A D, Q E sideways, Space up, C down, mouse to look, V view.
 Puddles, reflections and how much rooms shine: Esc, Options.
 
@@ -192,7 +198,7 @@ godot --headless --path . --fixed-fps 60 res://drow/test/check_mission.tscn
 ```
 
 It takes about two minutes and must end in "ALL GOOD". Run it before every pull request, with `neon_shared/tools/check_warnings.gd`, `check_layers.gd` and `parts.gd` beside it, with `-- wide quick` (the wide building, two minutes; also takes `seed=`), with `-- raid` (the raid, two minutes; also takes `quick` and `seed=`), and with `drow/tools/check_overlaps.gd`
-and `drow/tools/check_rooms.gd` (`godot --headless --path . -s drow/tools/check_rooms.gd`) after changing the Tower, the wide building or a room. `-- seed=5` plays another tower, `-- dream quick` a mission jumping from body to body all the way, `-- quiet` only the quiet way in, `-- weapons` only the guns and grenades (and the gunship's wind), `-- classes` only the team's classes and their guns, `-- fans` only the big fans, `-- pace` only how you move, `-- guards` only how gung-ho the guards are, `-- music` only the sound of the music (40 seconds, and without `--fixed-fps`, with nothing else running), `-- measure` how easily you are noticed on each floor (two minutes); the start of `drow/test/check_mission.gd` says what is checked. To watch it play, open the scene and
+and `drow/tools/check_rooms.gd` (`godot --headless --path . -s drow/tools/check_rooms.gd`) after changing the Tower, the wide building or a room. `-- seed=5` plays another tower, `-- dream quick` a mission jumping from body to body all the way, `-- quiet` only the quiet way in, `-- weapons` only the guns and grenades (and the gunship's wind), `-- classes` only the team's classes and their guns, `-- magic` only the spells, `-- fans` only the big fans, `-- pace` only how you move, `-- guards` only how gung-ho the guards are, `-- music` only the sound of the music (40 seconds, and without `--fixed-fps`, with nothing else running), `-- measure` how easily you are noticed on each floor (two minutes); the start of `drow/test/check_mission.gd` says what is checked. To watch it play, open the scene and
 press F6. A milestone that adds something to the mission adds its part to this check.
 
 The people's movements have a check of their own, half a minute: `godot --headless --path . --fixed-fps 60 res://drow/test/people.tscn -- --check`.
@@ -256,13 +262,17 @@ others: a whole character too, of whom only the arms are shown. Without a model,
   `fleet/drow_sky.gd` (`DrowSky`) with `fleet/kit_sky_craft.gd` (`KitSkyCraft`): which craft fly.
 - `player/drow_controls.gd` (`DrowControls`): the shooter's keys and pad buttons. The triggers fire and aim here instead of driving.
 - `keys/key_dial.gd` (`KeyDial`): **a dial on a key**: tap, press and hold, scroll; slows time while you point. `keys/dial_list.gd` (`DialList`): what is on it, in your order, and saving that.
-  `keys/dial_view.gd` (`DialView`): its menu beside the crosshair. `keys/keys_screen.gd` (`KeysScreen`): Tab: the keys, a page for how you move, and one for who has which class (also on the title). For another dial: a `DialList.shared()`, a `KeyDial` with it, and listen to `chosen`;
+  `keys/dial_view.gd` (`DialView`): its menu beside the crosshair. `keys/keys_screen.gd` (`KeysScreen`): Tab: the keys, a page for how you move, one for magic, and one for who has which class (also on the title). For another dial: a `DialList.shared()`, a `KeyDial` with it, and listen to `chosen`;
   the menu and the screen show it by themselves. The orders' is `Squad.orders_list()`.
 - `combat/rifle.tres` and `combat/weapons/*.tres` (`RifleSettings`, `rifle_settings.gd`): **every number of each gun's feel**, for the Inspector.
 - `combat/rifle.gd` (`Rifle`): your guns, on the camera: which two you carry and their dial, firing, spread, recoil, aiming, reloading, how they move in your hands. Another gun: a `.tres` and a line in `DIC_GUNS`, or `DIC_CLASS_GUNS` for a class's. In a mate's body: their two.
   `combat/rifle_model.gd` (`RifleModel`): their boxes, and where the hands go on each and how it is loaded (`hold_of()`; `Loads.BELOW` is the magazine from underneath, for an auto crossbow later).
 - `classes/heavy.tres`, `scout.tres`, `healer.tres`, `suppressor.tres` (`TeamClass`, `team_class.gd`): **each class's numbers**: health, guns, how they fight by themselves, their skill, how long it lasts and takes to come back. Also who has which class (`user://drow_team.cfg`).
-- `classes/class_abilities.gd` (`ClassAbilities`): what the four skills do, on 3, and the healing hand. A child of the Squad.
+- `classes/class_abilities.gd` (`ClassAbilities`): what the four skills do, on 3, and the healing hand. A child of the Squad. In whoever casts, 3 belongs to `Spells`, which has the skill on its dial.
+- `magic/magic.tres` (`MagicSettings`, `magic_settings.gd`): **what magic costs and does**, what there is a slider or a switch for, and keeping yours (`user://drow_magic.cfg`).
+  `magic/spells.gd` (`Spells`, `Squad.nodSpells`): everybody's mana, the dials on 3 (yours and the healer's), casting, where a blink may land, and what the healer casts by themselves. Who casts: `bolCasts` in a class's `.tres`, `Rifle` for the free hand.
+  Another spell: what to add is at the top of `spells.gd`. `magic/fire_bolt.gd` (`FireBolt`): the ball of fire and its burst.
+- `combat/pulse_ring.gd` (`PulseRing`): a ring that runs out over the floor: the healing wave's, the shockwave's and the healing pulse's.
 - `combat/arc_bolt.gd` (`ArcBolt`): a jagged line of light: the arc gun's, the shockwave's and the healing hand's.
 - `grenades/grenades.tres` (`GrenadeSettings`, `grenade_settings.gd`): **what the grenades do**: how many, fuses, damage, how long guards are blind, how long smoke stays.
   `grenades/grenades.gd` (`Grenades`): their dial, throwing, the dots, and what each does to whom. `grenades/grenade.gd` (`Grenade`): one in the air. `grenades/blast.gd` (`Blast`): fire, sparks, flash and bang.
@@ -304,7 +314,7 @@ others: a whole character too, of whom only the arms are shown. Without a model,
   The model is a placeholder. The script is the same file as in JyveAFK/VehicleControllers: make any fix in both.
 - `test/range.tscn` (+ `range.gd`, `range_player.gd`): the test range. Open it and press F6; it loads at once, without the city. Tab has the movement sliders here too.
 - `test/check_mission.tscn` (+ `check_mission.gd`): plays a whole mission by itself; see "Checking a change". `test/check_quiet.gd` (`CheckQuiet`): its part for the quiet way in.
-  `test/check_weapons.gd` (`CheckWeapons`): the guns and grenades. `test/check_fans.gd` (`CheckFans`): the big fans. `test/check_pace.gd` (`CheckPace`): how you move. `test/check_guards.gd` (`CheckGuards`): how gung-ho the guards are.
+  `test/check_weapons.gd` (`CheckWeapons`): the guns and grenades. `test/check_spells.gd` (`CheckSpells`): the spells. `test/check_fans.gd` (`CheckFans`): the big fans. `test/check_pace.gd` (`CheckPace`): how you move. `test/check_guards.gd` (`CheckGuards`): how gung-ho the guards are.
   `test/check_streets.gd` (`CheckStreets`): watches, in every run, that nothing of the streets is made high up.
   `test/check_wide.gd` (`CheckWide`): the wide building. `test/check_raid.gd` (`CheckRaid`): the raid. `test/check_lift.gd` (`CheckLift`): the lift and its button, for both.
 - `test/guns.tscn` (+ `guns.gd`): pictures of every gun in your hands and a team mate's, and of loading it: `godot --path . res://drow/test/guns.tscn -- --out=FOLDER` (also `--only=crossbow`, `--left`).

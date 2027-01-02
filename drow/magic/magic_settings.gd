@@ -1,0 +1,108 @@
+class_name MagicSettings
+extends Resource
+## What magic costs and does: the numbers behind the sliders on the setup screen (Tab, "Magic"). The game's own are in drow/magic/magic.tres; what you change is
+## kept in user://drow_magic.cfg, and only what differs, as with PaceSettings. Read each time they are needed, so the sliders work at once.
+
+const STR_USUAL: String = "res://drow/magic/magic.tres"
+const STR_GROUP: String = "magic"
+## What a full pool holds.
+const FLT_POOL: float = 100.0
+
+## Off: no mana and no spells, and 3 is the classes' skills alone, as before.
+@export var bolOn: bool = true
+## Whoever of the team casts does so by themselves too, not only with you in them.
+@export var bolTeamCasts: bool = true
+## Seconds from nothing left to full.
+@export var fltRefill: float = 30.0
+@export var fltBoltCost: float = 25.0
+@export var fltBoltDamage: float = 100.0
+@export var fltPulseCost: float = 35.0
+## Health for everybody of yours that near, metres. It gets nobody up.
+@export var fltPulseHeals: float = 35.0
+@export var fltPulseReach: float = 10.0
+@export var fltBlinkCost: float = 25.0
+@export var fltBlinkFar: float = 10.0
+
+@export_group("Not on the sliders")
+## Once the mission is over it comes back this many times as fast.
+@export var fltRush: float = 15.0
+## The fire bolt: metres a second; how near it has to pass somebody, metres; round where it hits, everybody this near gets this share of it, less further off.
+@export var fltBoltSpeed: float = 30.0
+@export var fltBoltThick: float = 0.3
+@export var fltBurst: float = 2.2
+@export var fltBurstShare: float = 0.6
+## How loud casting one is (as RifleSettings.fltLoud), and how far its burst is heard, metres.
+@export var fltBoltLoud: float = 0.5
+@export var fltBurstHeard: float = 18.0
+## By themselves: they send out a pulse once somebody has less than this share of their health, and a bolt at most this often, seconds, never with the
+## mana for a pulse.
+@export var fltPulseUnder: float = 0.55
+@export var vc2BoltEvery: Vector2 = Vector2(5.0, 9.0)
+
+## Where your own are kept. The checks use another file, not to touch yours.
+static var strPath: String = "user://drow_magic.cfg"
+static var resShared: MagicSettings
+
+
+## The ones in use, yours where you have changed them.
+static func shared() -> MagicSettings:
+	if resShared == null:
+		resShared = (load(STR_USUAL) as MagicSettings).duplicate() as MagicSettings
+		resShared.load_own()
+	return resShared
+
+
+## What there is a slider for.
+static func dials() -> Array[PaceSettings.Dial]:
+	return [
+		PaceSettings.Dial.new("fltRefill", "Mana comes back", "From nothing left to all 100 of it", 2.0, 120.0, "s"),
+		PaceSettings.Dial.new("fltBoltCost", "Fire bolt: cost", "", 0.0, 100.0, "mana"),
+		PaceSettings.Dial.new("fltBoltDamage", "Fire bolt: damage", "An ordinary guard has 100 health", 10.0, 300.0, ""),
+		PaceSettings.Dial.new("fltPulseCost", "Pulse: cost", "", 0.0, 100.0, "mana"),
+		PaceSettings.Dial.new("fltPulseHeals", "Pulse: healing", "For each of you that is near", 5.0, 150.0, "health"),
+		PaceSettings.Dial.new("fltPulseReach", "Pulse: reach", "", 3.0, 30.0, "m"),
+		PaceSettings.Dial.new("fltBlinkCost", "Blink: cost", "", 0.0, 100.0, "mana"),
+		PaceSettings.Dial.new("fltBlinkFar", "Blink: how far", "", 3.0, 25.0, "m"),
+	]
+
+
+## What there is a switch for: its name here, and on the screen.
+static func switches() -> Dictionary[String, String]:
+	return {"bolOn": "Magic", "bolTeamCasts": "The healer casts by themselves too"}
+
+
+func cost(enmKind: Spells.Kind) -> float:
+	match enmKind:
+		Spells.Kind.BOLT:
+			return fltBoltCost
+		Spells.Kind.PULSE:
+			return fltPulseCost
+		Spells.Kind.BLINK:
+			return fltBlinkCost
+	return 0.0
+
+
+## As the game comes.
+func reset() -> void:
+	var resUsual: MagicSettings = load(STR_USUAL) as MagicSettings
+	for objDial: PaceSettings.Dial in dials():
+		set(objDial.strKey, resUsual.get(objDial.strKey))
+	for strKey: String in switches():
+		set(strKey, resUsual.get(strKey))
+
+
+func load_own() -> void:
+	PaceSettings.read_own(self, dials(), strPath, STR_GROUP)
+	var objFile: ConfigFile = ConfigFile.new()
+	if objFile.load(strPath) == OK:
+		for strKey: String in switches():
+			set(strKey, bool(objFile.get_value(STR_GROUP, strKey, get(strKey))))
+
+
+func save_own() -> void:
+	var resUsual: MagicSettings = load(STR_USUAL) as MagicSettings
+	var objFile: ConfigFile = PaceSettings.changed_from(resUsual, self, dials(), STR_GROUP)
+	for strKey: String in switches():
+		if bool(get(strKey)) != bool(resUsual.get(strKey)):
+			objFile.set_value(STR_GROUP, strKey, get(strKey))
+	objFile.save(strPath)

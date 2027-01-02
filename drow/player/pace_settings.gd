@@ -85,22 +85,31 @@ func reset() -> void:
 
 
 func load_own() -> void:
-	var objFile: ConfigFile = ConfigFile.new()
-	if objFile.load(strPath) != OK:
-		return
-	for objDial: Dial in dials():
-		if not objFile.has_section_key(STR_GROUP, objDial.strKey):
-			continue
-		var varOwn: Variant = objFile.get_value(STR_GROUP, objDial.strKey)
-		if varOwn is float or varOwn is int:
-			set(objDial.strKey, clampf(float(varOwn), objDial.fltLeast, objDial.fltMost))
+	read_own(self, dials(), strPath, STR_GROUP)
 
 
 func save_own() -> void:
-	var resUsual: PaceSettings = load(STR_USUAL) as PaceSettings
+	changed_from(load(STR_USUAL) as PaceSettings, self, dials(), STR_GROUP).save(strPath)
+
+
+## Puts what was saved in a file into resInto, within what the sliders allow. For MagicSettings too.
+static func read_own(resInto: Resource, arrDials: Array[Dial], strFrom: String, strGroup: String) -> void:
 	var objFile: ConfigFile = ConfigFile.new()
-	for objDial: Dial in dials():
-		var fltOwn: float = get(objDial.strKey)
+	if objFile.load(strFrom) != OK:
+		return
+	for objDial: Dial in arrDials:
+		if not objFile.has_section_key(strGroup, objDial.strKey):
+			continue
+		var varOwn: Variant = objFile.get_value(strGroup, objDial.strKey)
+		if varOwn is float or varOwn is int:
+			resInto.set(objDial.strKey, clampf(float(varOwn), objDial.fltLeast, objDial.fltMost))
+
+
+## A file, still to be saved, with what is not as the game comes.
+static func changed_from(resUsual: Resource, resOwn: Resource, arrDials: Array[Dial], strGroup: String) -> ConfigFile:
+	var objFile: ConfigFile = ConfigFile.new()
+	for objDial: Dial in arrDials:
+		var fltOwn: float = resOwn.get(objDial.strKey)
 		if not is_equal_approx(fltOwn, float(resUsual.get(objDial.strKey))):
-			objFile.set_value(STR_GROUP, objDial.strKey, fltOwn)
-	objFile.save(strPath)
+			objFile.set_value(strGroup, objDial.strKey, fltOwn)
+	return objFile

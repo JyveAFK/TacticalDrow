@@ -340,7 +340,7 @@ func _draw_ship_health(fltShare: float) -> void:
 
 
 ## You, or your own body while you are out of it, at the bottom; over it the team, each with, under their health, how rested they are for you to jump into
-## them. Whoever you are in is lit.
+## them, and the mana of who casts. Whoever you are in is lit.
 func _draw_team() -> void:
 	var nodDream: DreamWalk = nodSquad.nodDream
 	var fltY: float = size.y - FLT_MARGIN - 14.0
@@ -362,6 +362,8 @@ func _draw_team() -> void:
 		_draw_class(intI, Vector2(FLT_MARGIN + 98.0 + FLT_MATE, fltRow + 5.0))
 		if nodDream.resSettings.bolOn:
 			draw_rect(Rect2(FLT_MARGIN + 90.0, fltRow + 4.0, FLT_MATE * nodDream.arrRest[intI], 2.0), DreamWalk.COL_DREAM)
+		if nodSquad.nodSpells.is_caster(intI + 1):
+			draw_rect(Rect2(FLT_MARGIN + 90.0, fltRow + 7.0, FLT_MATE * nodSquad.nodSpells.arrMana[intI + 1] / MagicSettings.FLT_POOL, 2.0), Spells.COL_MANA)
 	if nodDream.resSettings.bolOn:
 		_draw_jump(nodDream, Vector2(FLT_MARGIN + 14.0, fltY - 121.0))
 	var strOrder: String = ARR_ORDERS[nodSquad.enmOrder]

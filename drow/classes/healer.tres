@@ -37,12 +37,13 @@ fltLikes = 9.0
 [resource]
 script = ExtResource("1_class")
 strName = "Healer"
-strHint = "Gets anybody up in half the time."
+strHint = "Gets anybody up in half the time. Casts spells."
 strBody = "Healer"
 colLook = Color(0.2, 1, 0.45, 1)
 arrGuns = Array[String](["compact_smg", "silenced_pistol"])
 resFighter = SubResource("fighter")
 fltHelps = 2.0
+bolCasts = true
 enmAbility = 2
 strAbility = "Healing wave"
 strAbilityHint = "All of you within 14 m get 60 health, and whoever is down gets up."

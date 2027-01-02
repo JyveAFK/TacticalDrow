@@ -2,7 +2,7 @@ class_name ClassAbilities
 extends Node3D
 ## The one thing each class can do (TeamClass), on one key while you are in a team mate: standing fast, vanishing, healing all round, a shockwave. By
 ## themselves the mates don't use them: that is what you jump into them for. Afterwards it has to come back, for each mate by themselves, also while you are
-## elsewhere. What goes on goes on without you. Also here: healing somebody with the free hand (RifleSettings.fltHeals). A child of the Squad.
+## elsewhere. What goes on goes on without you. In your own body, and in who casts, the key is a dial with spells on it (Spells), the skill among them. Also here: healing somebody with the free hand (RifleSettings.fltHeals). A child of the Squad.
 
 signal used(intMate: int)
 
@@ -11,8 +11,6 @@ const FLT_NOTE: float = 2.5
 const COL_GHOST: Color = Color(0.5, 0.35, 1.0, 0.07)
 ## Where a part's own look waits meanwhile.
 const STR_LOOK: StringName = &"drow_look"
-## The ring that goes out from a heal or a shockwave, seconds.
-const FLT_RING_SECONDS: float = 0.5
 const FLT_FLOOR: float = 2.5
 ## Somebody who was down is up again with this share of their health.
 const FLT_UP_WITH: float = 0.5
@@ -30,10 +28,7 @@ var arrWait: Array[float] = []
 var strNote: String = ""
 var fltNote: float = 0.0
 var nodSound: AudioStreamPlayer
-var nodRing: MeshInstance3D
-var matRing: StandardMaterial3D = StandardMaterial3D.new()
-var fltRing: float = 1.0
-var fltRingReach: float = 1.0
+var nodRing: PulseRing = PulseRing.new()
 static var matGhost: StandardMaterial3D
 var nodBeam: ArcBolt = ArcBolt.new()
 ## By mate: whether their person is shown clear; and whether your own arms are.
@@ -50,20 +45,6 @@ func setup(nodNewSquad: Squad) -> void:
 	nodSound.bus = &"Effects"
 	add_child(nodSound)
 	add_child(nodBeam)
-	matRing.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	matRing.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	matRing.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	var mshRing: TorusMesh = TorusMesh.new()
-	mshRing.inner_radius = 0.93
-	mshRing.outer_radius = 1.0
-	mshRing.rings = 48
-	mshRing.ring_segments = 6
-	mshRing.material = matRing
-	nodRing = MeshInstance3D.new()
-	nodRing.mesh = mshRing
-	nodRing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	nodRing.top_level = true
-	nodRing.hide()
 	add_child(nodRing)
 	_ready_all()
 
@@ -111,6 +92,8 @@ func share(intI: int) -> float:
 # ---------------------------------------------------------------- the key
 
 func _unhandled_input(evInput: InputEvent) -> void:
+	if nodSquad.nodSpells != null and nodSquad.nodSpells.has_key(): # On its dial there, or only spells.
+		return
 	if evInput.is_action_pressed("drow_ability") and not evInput.is_echo() and nodSquad.is_ready():
 		get_viewport().set_input_as_handled()
 		use()
@@ -135,7 +118,7 @@ func use() -> void:
 			_heal_all(resClass)
 		TeamClass.Ability.SHOCKWAVE:
 			_shock(resClass)
-	_mind_bodies()
+	_mindbodies()
 	used.emit(intIn)
 
 
@@ -145,7 +128,7 @@ func _note(strNew: String) -> void:
 
 
 ## Yours first, whoever is in it, and then the others'.
-func _bodies() -> Array[HitBody]:
+func bodies() -> Array[HitBody]:
 	var arrOut: Array[HitBody] = [nodSquad.nodDream.home_body()]
 	for intI: int in range(nodSquad.arrMates.size()):
 		arrOut.append(nodSquad.nodDream.body_of(intI))
@@ -154,8 +137,8 @@ func _bodies() -> Array[HitBody]:
 
 func _heal_all(resClass: TeamClass) -> void:
 	var vc3Here: Vector3 = nodPlayer.nodBody.global_position
-	_send_ring(vc3Here, resClass)
-	for nodBody: HitBody in _bodies():
+	nodRing.send(vc3Here, resClass.fltReach, resClass.colLook)
+	for nodBody: HitBody in bodies():
 		if nodBody.global_position.distance_to(vc3Here) > resClass.fltReach or absf(nodBody.global_position.y - vc3Here.y) > FLT_FLOOR:
 			continue
 		if nodBody.bolDown:
@@ -167,7 +150,7 @@ func _heal_all(resClass: TeamClass) -> void:
 ## Every guard it reaches with no wall in between.
 func _shock(resClass: TeamClass) -> void:
 	var vc3Here: Vector3 = nodPlayer.nodBody.chest()
-	_send_ring(nodPlayer.nodBody.global_position, resClass)
+	nodRing.send(nodPlayer.nodBody.global_position, resClass.fltReach, resClass.colLook)
 	nodSquad.bolLoose = true
 	for nodBot: Fighter in nodSquad.nodFight.arrBots:
 		if nodBot.nodBody.enmSide == HitBody.Party.TEAM or nodBot.nodBody.bolDown or nodBot.nodBody.chest().distance_to(vc3Here) > resClass.fltReach:
@@ -197,12 +180,12 @@ func _physics_process(fltDelta: float) -> void:
 	for intI: int in range(nodSquad.arrMates.size()):
 		arrLeft[intI] = maxf(arrLeft[intI] - fltDelta, 0.0) if not nodSquad.nodDream.body_of(intI).bolDown else 0.0
 		arrWait[intI] = maxf(arrWait[intI] - fltDelta, 0.0)
-	_mind_bodies()
+	_mindbodies()
 	_mend(fltDelta)
 
 
 ## What each body is like now: its class's, or changed by what is going on.
-func _mind_bodies() -> void:
+func _mindbodies() -> void:
 	_make_plain(nodSquad.nodDream.home_body())
 	for intI: int in range(nodSquad.arrMates.size()):
 		var resClass: TeamClass = class_of(intI)
@@ -241,7 +224,7 @@ func _whom_to_mend(nodRifle: Rifle) -> HitBody:
 	var vc3Ahead: Vector3 = -nodPlayer.nodCamera.global_basis.z
 	var nodBest: HitBody = null
 	var fltBest: float = INF
-	for nodBody: HitBody in _bodies():
+	for nodBody: HitBody in bodies():
 		var vc3Off: Vector3 = _middle(nodBody) - vc3Eye
 		if nodBody == nodPlayer.nodBody or nodBody.share() >= 1.0 or vc3Off.length() > nodRifle.resSettings.fltHealsFar:
 			continue
@@ -258,21 +241,7 @@ static func _middle(nodBody: HitBody) -> Vector3:
 
 # ---------------------------------------------------------------- what you see of it
 
-func _send_ring(vc3At: Vector3, resClass: TeamClass) -> void:
-	fltRing = 0.0
-	fltRingReach = resClass.fltReach
-	matRing.albedo_color = resClass.colLook * 1.5
-	nodRing.global_position = vc3At + Vector3.UP * 0.25
-	nodRing.scale = Vector3.ONE * 0.1
-	nodRing.show()
-
-
-func _process(fltDelta: float) -> void:
-	if nodRing.visible:
-		fltRing += fltDelta / FLT_RING_SECONDS
-		nodRing.visible = fltRing < 1.0
-		nodRing.scale = Vector3(fltRing * fltRingReach, 1.0 + fltRing * 2.0, fltRing * fltRingReach) + Vector3(0.1, 0.0, 0.1)
-		matRing.albedo_color.a = 1.0 - clampf(fltRing, 0.0, 1.0)
+func _process(_fltDelta: float) -> void:
 	var nodRifle: Rifle = nodPlayer.nodRifle
 	if nodRifle != null and is_instance_valid(nodRifle.nodMends) and nodRifle.nodArms.fltMends > 0.6:
 		nodBeam.draw_to(nodPlayer.nodCamera.global_transform * nodRifle.nodArms.palm(), _middle(nodRifle.nodMends), RifleModel.COL_HEAL * 0.6, 0.03, 0.012)

@@ -4,7 +4,7 @@ extends RefCounted
 ##   Left mouse / right trigger  fire        Right mouse / left trigger  aim        R / X on the pad  reload
 ##   T                           board or leave a subway train (R in BubbleCity)
 ##   C / B on the pad            crouch, until pressed again or you run      Ctrl   crouch while held
-##   1, 2, 4 / D-pad left, up, down   weapons, the team's orders, grenades. Each is a dial (KeyDial): tap, press and hold, or hold and scroll (the pad's shoulders). 3, D-pad right: what the class of whoever you are in can do (ClassAbilities)
+##   1, 2, 4 / D-pad left, up, down   weapons, the team's orders, grenades. Each is a dial (KeyDial): tap, press and hold, or hold and scroll (the pad's shoulders). 3, D-pad right: a dial too, with your spells (Spells); in a team mate what their class can do (ClassAbilities)
 ##   Tab / right stick pressed   what is on those keys, and the sliders for how you move (KeysScreen)
 ##   Q / left shoulder           dreamwalk: a dial too: a tap goes into a team mate, or home again; hold and scroll for which
 ##   H / left stick pressed            call the gunship, or send it off again
