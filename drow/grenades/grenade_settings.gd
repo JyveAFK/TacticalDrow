@@ -14,6 +14,8 @@ extends Resource
 @export var fltFuse: float = 1.9
 ## All of the damage up to fltFull metres, none at fltReach. Walls stop it.
 @export var fltDamage: float = 190.0
+## How hard it hits body armour: the damage to plates is this many times more.
+@export var fltBreaks: float = 3.0
 @export var fltFull: float = 2.5
 @export var fltReach: float = 7.5
 ## What you, and your team, take of it: they don't know to run from yours.

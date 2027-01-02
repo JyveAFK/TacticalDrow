@@ -43,6 +43,8 @@ enum Fires { BULLET, GRENADE, GAS, ARC }
 @export var fltDamage: float = 34.0
 ## The damage to a head is this many times more.
 @export var fltHeadTimes: float = 3.0
+## How hard it hits body armour: the damage to plates is this many times more, until they crack.
+@export var fltBreaks: float = 1.0
 @export var fltRange: float = 400.0
 ## All of the damage up to here, metres; from there it goes down to this share of it, at the second.
 @export var fltFullTo: float = 400.0

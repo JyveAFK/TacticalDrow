@@ -64,6 +64,11 @@ func _ready() -> void:
 		for intI: int in range(ARR_DOES.size()):
 			var nodNew: PersonAnimator = PersonModel.animated(intRow == 1, Squad.ARR_LINES[intI % 3], Squad.ARR_NAMES[intI % 3] if intRow == 0 else "")
 			nodNew.bolAlways = true
+			if intRow == 1 and intI % 3 > 0: # Some guards in body armour, some veterans, some both.
+				if intI % 3 == 2 or intI % 2 == 1:
+					GuardKit.plates(nodNew, null)
+				if intI % 3 == 1:
+					GuardKit.veteran(nodNew, null)
 			var vc3At: Vector3 = Vector3((float(intI % 12) - 5.5) * FLT_APART, 0.0, -float(intRow * 2 + (1 if intI >= 12 else 0)) * 3.0)
 			add_child(nodNew)
 			nodNew.set_process(false) # step() moves them on. (Not before it is in the tree: that switches it on.)

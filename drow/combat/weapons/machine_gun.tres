@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_set")
 strName = "Machine gun"
-strHint = "A hundred rounds to keep a whole room down. Slow to carry, aim and load."
+strHint = "A hundred rounds to keep a whole room down. Cracks body armour. Slow to carry, aim and load."
 enmWeight = 2
 enmLook = 4
 strShot = "res://drow/sound/machine_gun.wav"
@@ -17,6 +17,7 @@ fltRoundsPerMinute = 720.0
 intMagazine = 100
 fltDamage = 32.0
 fltHeadTimes = 2.5
+fltBreaks = 2.5
 fltReloadSeconds = 4.4
 fltHip = 2.4
 fltAimed = 0.35

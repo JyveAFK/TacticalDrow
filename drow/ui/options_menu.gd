@@ -156,6 +156,11 @@ func _make_debug(nodColumn: VBoxContainer) -> void:
 		GameSettings.bolLagRecorder = bolOn
 		_changed()))
 	nodColumn.add_child(Ui.soft("Remembers the last 30 seconds and saves them when the game gets slow, or when you press F2. Off: nothing is remembered or saved, and F3 has no fuller page."))
+	nodColumn.add_child(Ui.row("Guards", Ui.options(GameSettings.STR_GUARDS_NAMES, GameSettings.intTryGuards,
+		func(intIndex: int) -> void:
+			GameSettings.intTryGuards = intIndex
+			_changed()), FLT_LABEL))
+	nodColumn.add_child(Ui.soft("To try the tougher guards in any mission. It counts for guards who are put there from then on: start the mission anew."))
 	nodColumn.add_child(Ui.soft("This tab is only here while Bol Debug is ticked on the title scene."))
 
 
