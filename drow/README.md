@@ -150,6 +150,7 @@ You are a dark elf in a tactical team, dropped from a dropship into trouble spot
   before and after; the mission checks. Not tested: your own sheet, the frame rate on a real machine.
 - **Finding lag** (2027-01-02): a recorder always remembers the last 30 seconds: each frame's time, the graphics card's and the processor's share, what guards, team and music cost, what is drawn, floor, guards, alarm and where you are.
   It saves them by itself when the game stays under 45 frames a second, when it is fast again after that, and when one frame takes over 100 ms; F2 saves them any time. The files hold nothing private; Esc, "Lag recordings" opens their folder.
+  All of it is for testing: **Bol Debug** on `title/drow_title.tscn`, in the Inspector, shows it, with a Debug tab in Options that turns the recorder on and off. Untick it for a release build.
   F3 pressed again is a fuller page with the same numbers, and whose the pieces in view are. Not tested: a real graphics card.
 - Next, after Jyve has tried the raid: a second building and a skybridge; then landing at the car park, and basements; then sites of up to four buildings that remember what you did.
 - Next: 5 more kinds of mission and the way in and out made richer, 6 a city that reacts, 7 breadth.
@@ -254,6 +255,7 @@ others: a whole character too, of whom only the arms are shown. Without a model,
 ## What is where
 
 - `title/drow_title.tscn` (+ `drow_title.gd`): the main scene. Quiet way in, Storm the roof, which building, the raid's briefing, Options, Quit.
+  **`bolDebug`, in its Inspector: what is only for testing** (Options, Debug; the lag recorder; F3's fuller page; F4). Ask `GameSettings.bolDebug` for anything else of that kind. Scenes opened by themselves in the editor have it on.
 - `world/drow_world.tscn` (+ `drow_world.gd`, `DrowWorld`): starts the city and puts you on a street. Follows `bubble_city/world/city_world.gd`, finds the building, and puts up the Tower and the mission.
   The time of night is `enmTime`; how far out the city is built, and the fog with it, is `intCellsCloser`; the building is looked for from `vc3Start` outwards.
 - `world/drow_streamer.gd` (`DrowStreamer`): BubbleCity's streamer, which also picks a skyscraper with a fitting roof (or makes one the right height) and makes it lower by as much as the

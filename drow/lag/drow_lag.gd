@@ -2,6 +2,7 @@ class_name DrowLag
 extends Node
 ## Tells the lag recorder (addons/lag_recorder, which knows nothing of this game) what goes on here: floor, guards, alarm, where you are and look, and who
 ## the pieces in view belong to. The clocks are started where the work is done: Fighter, Fight, PersonAnimator, DrowMusic. FrameLabel's fuller page shows the same numbers.
+## The recorder is only there while GameSettings.records_lag(): switched off, it is taken away, with its memory.
 
 ## How often the pieces in view are counted, seconds.
 const FLT_COUNTS: float = 1.0
@@ -14,7 +15,8 @@ static var intPeople: int = LagRecorder.clock("people")
 static var intMusic: int = LagRecorder.clock("music")
 
 var nodWorld: DrowWorld
-var nodRecorder: LagRecorder = LagRecorder.new()
+## Null: switched off.
+var nodRecorder: LagRecorder
 var objInView: LagInView = LagInView.new()
 var fltCount: float = 0.0
 # As it was in the last frame.
@@ -27,6 +29,19 @@ var bolAlarm: bool = false
 
 func setup(nodNewWorld: DrowWorld) -> void:
 	nodWorld = nodNewWorld
+	_follow()
+
+
+## Starts or ends the recorder, as the options say.
+func _follow() -> void:
+	if not GameSettings.records_lag():
+		if nodRecorder != null:
+			nodRecorder.bolAuto = false # What it was about to save isn't wanted.
+			nodRecorder.queue_free()
+			nodRecorder = null
+			objInView = LagInView.new()
+		return
+	nodRecorder = LagRecorder.new()
 	nodRecorder.name = "Recorder"
 	nodRecorder.cbGame = game_now
 	nodRecorder.cbFacts = facts
@@ -36,6 +51,10 @@ func setup(nodNewWorld: DrowWorld) -> void:
 
 
 func _process(fltDelta: float) -> void:
+	if GameSettings.records_lag() != (nodRecorder != null):
+		_follow()
+	if nodRecorder == null:
+		return
 	fltCount -= fltDelta / maxf(Engine.time_scale, 0.01)
 	if fltCount <= 0.0:
 		fltCount = FLT_COUNTS

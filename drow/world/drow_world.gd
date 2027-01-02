@@ -474,7 +474,7 @@ func _unhandled_input(evInput: InputEvent) -> void:
 		nodKeys.open()
 	elif evInput.is_action_pressed("city_hud"):
 		nodFrames.next_page()
-	elif evInput.is_action_pressed("drow_nav"):
+	elif evInput.is_action_pressed("drow_nav") and GameSettings.bolDebug:
 		nodNav.set_debug(not nodNav.bolDebug)
 	elif evInput.is_action_pressed("city_play") and not nodPlayer.bolSeated:
 		nodPlayer.toggle_play()

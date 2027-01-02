@@ -4,6 +4,9 @@ extends Control
 const STR_WORLD_SCENE: String = "res://drow/world/drow_world.tscn"
 const COL_BACK: Color = Color(0.025, 0.012, 0.045)
 
+## For testing: the Debug tab in Options, with the lag recorder, F3's fuller page, and F4 (where bots can walk). Untick it for a release build, and none of that is there.
+@export var bolDebug: bool = false
+
 var nodMenu: PanelContainer
 var nodOptions: OptionsMenu
 var nodDeploy: Button
@@ -15,6 +18,7 @@ var nodJournal: KeysScreen
 
 func _ready() -> void:
 	GameSettings.setup()
+	GameSettings.bolDebug = bolDebug
 	CityControls.ensure()
 	DrowMusic.shared(self).at_title()
 	theme = Ui.theme()

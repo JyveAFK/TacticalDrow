@@ -145,6 +145,7 @@ func _ready() -> void:
 	intRows = maxi(int(fltRemembers * INT_MOST_FPS), 1)
 	pckRows.resize(intRows * INT_COLS)
 	pckAt.resize(intRows)
+	pckClocks.fill(0) # They ran on without a recorder.
 	var nodLast: Last = Last.new()
 	nodLast.name = "Last"
 	nodLast.nodRecorder = self

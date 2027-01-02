@@ -32,6 +32,10 @@ static var dicDefaultEvents: Dictionary[String, Array] = {}
 static var bolSetUp: bool = false
 ## Your gun and arms the other way round (Rifle). The team stays right-handed.
 static var bolLeftHanded: bool = false
+## What is only for testing shows. The title says (bolDebug on drow_title.tscn, in the Inspector); not saved. A scene opened by itself in the editor (F6) has it on.
+static var bolDebug: bool = OS.has_feature("editor")
+## The lag recorder runs, if bolDebug is on too: records_lag().
+static var bolLagRecorder: bool = true
 
 
 ## Loads what was saved and sets up input actions and audio buses, the first time only.
@@ -65,6 +69,10 @@ static func apply() -> void:
 			DisplayServer.window_set_mode(enmWant)
 
 
+static func records_lag() -> bool:
+	return bolDebug and bolLagRecorder
+
+
 static func save_settings() -> void:
 	var objConfig: ConfigFile = ConfigFile.new()
 	objConfig.set_value("meta", "version", INT_SETTINGS_VERSION)
@@ -86,6 +94,7 @@ static func save_settings() -> void:
 	objConfig.set_value("fly", "invert_y", bolInvertY)
 	objConfig.set_value("fly", "speed", fltFlySpeed)
 	objConfig.set_value("play", "left_handed", bolLeftHanded)
+	objConfig.set_value("debug", "lag_recorder", bolLagRecorder)
 	objConfig.set_value("city", "seed", intCitySeed)
 	objConfig.set_value("city", "weather", intWeather)
 	objConfig.set_value("city", "region_preset", intRegionPreset)
@@ -120,6 +129,7 @@ static func load_settings() -> void:
 	fltMouseSensitivity = clampf(float(objConfig.get_value("fly", "mouse_sensitivity", fltMouseSensitivity)), 0.2, 3.0)
 	bolInvertY = bool(objConfig.get_value("fly", "invert_y", bolInvertY))
 	bolLeftHanded = bool(objConfig.get_value("play", "left_handed", bolLeftHanded))
+	bolLagRecorder = bool(objConfig.get_value("debug", "lag_recorder", bolLagRecorder))
 	fltFlySpeed = float(objConfig.get_value("fly", "speed", fltFlySpeed))
 	intCitySeed = clampi(int(objConfig.get_value("city", "seed", intCitySeed)), 0, INT_MAX_SEED)
 	intWeather = clampi(int(objConfig.get_value("city", "weather", intWeather)), 0, CityWeather.STR_CHOICE_NAMES.size() - 1)
