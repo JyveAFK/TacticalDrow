@@ -36,6 +36,12 @@ extends Resource
 @export_range(0.0, 1.0, 0.05) var fltResistsJammer: float = 0.0
 @export_range(0.0, 1.0, 0.05) var fltResistsStun: float = 0.0
 
+@export_group("Magic in them")
+## How much there is for a necromancer's magic tap to take: 1, as in an elf or a mage; 0, none, as in a machine.
+@export_range(0.0, 1.0, 0.05) var fltMagic: float = 0.5
+## There is life in them that a necromancer can tap: not in a machine.
+@export var bolLiving: bool = true
+
 @export_group("Noticing")
 ## How far they see, metres, and how far to either side of where they look, degrees, until they know you are there.
 @export var fltSees: float = 60.0

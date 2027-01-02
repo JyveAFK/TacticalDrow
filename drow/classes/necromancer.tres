@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="TeamClass" format=3]
+
+[ext_resource type="Script" path="res://drow/classes/team_class.gd" id="1_class"]
+[ext_resource type="Script" path="res://drow/bots/fighter_settings.gd" id="2_fighter"]
+[ext_resource type="Script" path="res://drow/combat/rifle_settings.gd" id="3_rifle"]
+
+[sub_resource type="Resource" id="rifle"]
+script = ExtResource("3_rifle")
+strName = "SMG"
+enmLook = 2
+strShot = "res://drow/sound/smg.wav"
+fltLoud = 0.9
+fltRoundsPerMinute = 900.0
+intMagazine = 32
+fltDamage = 14.0
+fltHeadTimes = 2.0
+fltRange = 200.0
+fltReloadSeconds = 1.9
+
+[sub_resource type="Resource" id="fighter"]
+script = ExtResource("2_fighter")
+resRifle = SubResource("rifle")
+fltRestores = 6.0
+fltGrace = 0.9
+fltSeesAside = 110.0
+fltFirst = 4.5
+fltBest = 1.8
+fltReacts = 0.45
+intBurstLeast = 4
+intBurstMost = 6
+fltPauseLeast = 0.7
+fltPauseMost = 1.4
+fltLikes = 10.0
+
+[resource]
+script = ExtResource("1_class")
+strName = "Necromancer"
+strHint = "Raises fallen guards to fight for you, and taps the living to keep them going. Has mana, and needs it."
+strBody = "Healer"
+colLook = Color(0.3, 1, 0.75, 1)
+arrGuns = Array[String](["smg", "silenced_pistol"])
+resFighter = SubResource("fighter")
+bolCasts = true
+arrTricks = Array[String](["raise", "life_tap", "magic_tap", "skill", "absorb"])
+strDial = "necromancer"
+enmAbility = 4
+strAbility = "Raise the room"
+strAbilityHint = "Every fallen guard within 15 m gets up for 30 seconds, as many as all your mana is enough for. They are weak, and taps do nothing for them."
+strSound = "res://drow/sound/raise_room.wav"
+fltLasts = 30.0
+fltCools = 45.0
+fltReach = 15.0

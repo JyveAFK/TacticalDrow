@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="FighterSettings" format=3]
+
+[ext_resource type="Script" path="res://drow/bots/fighter_settings.gd" id="1_set"]
+[ext_resource type="Resource" path="res://drow/combat/guard_pistol.tres" id="2_pistol"]
+
+[resource]
+script = ExtResource("1_set")
+resRifle = ExtResource("2_pistol")
+fltGungHo = 0.15
+fltMagic = 1.0
+fltOutLeast = 2.0
+fltOutMost = 3.4
+fltInLeast = 1.0
+fltInMost = 2.2
+fltSeesAsideAlert = 80.0
+fltTurns = 360.0
+fltHearsRun = 5.0
+fltHearsWalk = 2.0
+fltFooledFor = 1.5

@@ -1,11 +1,18 @@
 class_name GuardKit
 extends RefCounted
 ## What tells the tougher guards from ordinary security, from afar too: body armour, dark plates with a yellow line on chest and back, and a veteran's red
-## shoulder lights and visor. On the bones HumanBones knows, so on your own models too. Made to fit the mannequin.
+## shoulder lights and visor. And the Suppressors: a mage's violet and high collar, and the blue box with aerials of the tech one. On the bones HumanBones knows, so on your own models too. Made to fit the mannequin.
 
 const COL_PLATES: Color = Color(0.1, 0.11, 0.13)
 const COL_LINE: Color = Color(1.0, 0.75, 0.1)
 const COL_VETERAN: Color = Color(1.0, 0.07, 0.05)
+const COL_MAGE: Color = Color(0.62, 0.15, 1.0)
+const COL_TECH: Color = Color(0.1, 0.55, 1.0)
+const COL_CLOTH: Color = Color(0.09, 0.05, 0.14)
+const COL_OUT: Color = Color(0.06, 0.06, 0.07)
+## A mage's collar, high and wide, and the cloth in front and behind, rows as the plates'.
+const ARR_COWL: Array[Vector3] = [Vector3(0.2, 1.41, 0.17), Vector3(0.21, 1.47, 0.2), Vector3(0.17, 1.55, 0.19), Vector3(0.19, 1.7, 0.21)]
+const ARR_CLOTH: Array[Vector3] = [Vector3(0.1, 1.02, 0.16), Vector3(0.15, 1.1, 0.172), Vector3(0.19, 1.25, 0.188), Vector3(0.2, 1.42, 0.17)]
 ## The plates from under to over: how high, and how far off the middle of the body to the sides and to the front or back, metres.
 const ARR_FRONT: Array[Vector3] = [
 	Vector3(0.15, 1.05, 0.14), Vector3(0.185, 1.08, 0.165), Vector3(0.212, 1.2, 0.18), Vector3(0.225, 1.33, 0.185), Vector3(0.2, 1.43, 0.16), Vector3(0.15, 1.47, 0.12)]
@@ -30,6 +37,44 @@ static func veteran(nodPerson: PersonAnimator, nodPose: Node3D) -> Node3D:
 	if nodPerson != null:
 		Mannequin.set_line(nodPerson, COL_VETERAN)
 	return hang(_lights_mesh(), "Veteran", nodPerson, nodPose, false)
+
+
+static func mage(nodPerson: PersonAnimator, nodPose: Node3D) -> Node3D:
+	if nodPerson != null:
+		Mannequin.set_line(nodPerson, COL_MAGE)
+	return hang(_mage_mesh(), "Mage", nodPerson, nodPose, false)
+
+
+static func tech(nodPerson: PersonAnimator, nodPose: Node3D) -> Node3D:
+	if nodPerson != null:
+		Mannequin.set_line(nodPerson, COL_TECH)
+	return hang(_tech_mesh(), "Tech", nodPerson, nodPose, false)
+
+
+## The lights of a mage or a tech one go out: the second surface of what they wear.
+static func put_out(nodGear: Node3D, nodPerson: PersonAnimator) -> void:
+	if nodPerson != null:
+		Mannequin.set_line(nodPerson, COL_OUT)
+	var nodMesh: MeshInstance3D = nodGear as MeshInstance3D if nodGear is MeshInstance3D else nodGear.get_child(0) as MeshInstance3D
+	nodMesh.set_surface_override_material(1, Tower._look(COL_OUT, 0.5))
+
+
+## What glows in somebody's hand while they cast.
+static func hand_glow(colGlow: Color) -> MeshInstance3D:
+	var mshBall: SphereMesh = SphereMesh.new()
+	mshBall.radius = 0.11
+	mshBall.height = 0.22
+	mshBall.radial_segments = 12
+	mshBall.rings = 6
+	var matBall: StandardMaterial3D = StandardMaterial3D.new()
+	matBall.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	matBall.albedo_color = colGlow
+	var nodOut: MeshInstance3D = MeshInstance3D.new()
+	nodOut.mesh = mshBall
+	nodOut.material_override = matBall
+	nodOut.top_level = true
+	nodOut.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return nodOut
 
 
 ## The plates come off: the front one and the back one fall, each its own way.
@@ -93,6 +138,44 @@ static func _lights_mesh() -> ArrayMesh:
 		stlLight.set_material(Tower._glow(COL_VETERAN, 3.0))
 		_dicMeshes[&"veteran"] = stlLight.commit()
 	return _dicMeshes[&"veteran"]
+
+
+static func _mage_mesh() -> ArrayMesh:
+	if _dicMeshes.has(&"mage"):
+		return _dicMeshes[&"mage"]
+	var stlCloth: SurfaceTool = SurfaceTool.new()
+	var stlLight: SurfaceTool = SurfaceTool.new()
+	stlCloth.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_shell(stlCloth, ARR_COWL, 1.0, FLT_COLLAR_ROUND)
+	_shell(stlCloth, ARR_CLOTH, -1.0, 0.7)
+	stlCloth.generate_normals()
+	stlCloth.index()
+	stlCloth.set_material(Tower._look(COL_CLOTH, 0.85))
+	for fltSide: float in [-1.0, 1.0] as Array[float]:
+		_box(stlLight, Vector3(0.016, 0.3, 0.012), Vector3(fltSide * 0.07, 1.25, -0.196))
+		_box(stlLight, Vector3(0.022, 0.014, 0.13), Vector3(fltSide * 0.165, 1.5, 0.01))
+	_box(stlLight, Vector3(0.05, 0.05, 0.02), Vector3(0.0, 1.42, -0.185)) # A stone on the chest.
+	stlLight.set_material(Tower._glow(COL_MAGE, 3.0))
+	_dicMeshes[&"mage"] = stlLight.commit(stlCloth.commit())
+	return _dicMeshes[&"mage"]
+
+
+static func _tech_mesh() -> ArrayMesh:
+	if _dicMeshes.has(&"tech"):
+		return _dicMeshes[&"tech"]
+	var stlBox: SurfaceTool = SurfaceTool.new()
+	var stlLight: SurfaceTool = SurfaceTool.new()
+	_box(stlBox, Vector3(0.3, 0.34, 0.12), Vector3(0.0, 1.32, 0.35))
+	for fltSide: float in [-1.0, 1.0] as Array[float]:
+		_box(stlBox, Vector3(0.016, 0.5, 0.016), Vector3(fltSide * 0.11, 1.72, 0.36))
+		_box(stlLight, Vector3(0.035, 0.05, 0.035), Vector3(fltSide * 0.11, 1.98, 0.36))
+		_box(stlLight, Vector3(0.022, 0.014, 0.13), Vector3(fltSide * 0.165, 1.5, 0.01))
+	_box(stlLight, Vector3(0.2, 0.03, 0.012), Vector3(0.0, 1.42, 0.414))
+	_box(stlLight, Vector3(0.1, 0.1, 0.012), Vector3(0.0, 1.28, 0.414))
+	stlBox.set_material(Tower._look(COL_PLATES, 0.5, 0.35))
+	stlLight.set_material(Tower._glow(COL_TECH, 3.0))
+	_dicMeshes[&"tech"] = stlLight.commit(stlBox.commit())
+	return _dicMeshes[&"tech"]
 
 
 static func _box(stlTo: SurfaceTool, vc3Size: Vector3, vc3At: Vector3) -> void:

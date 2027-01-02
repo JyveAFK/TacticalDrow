@@ -1,0 +1,70 @@
+[gd_resource type="Resource" script_class="SkillTree" format=3]
+
+[ext_resource type="Script" path="res://drow/growth/skill_tree.gd" id="1_tree"]
+[ext_resource type="Script" path="res://drow/growth/skill_branch.gd" id="2_branch"]
+[ext_resource type="Script" path="res://drow/growth/skill.gd" id="3_skill"]
+
+[sub_resource type="Resource" id="wide_pulse"]
+script = ExtResource("3_skill")
+strKey = "wide_pulse"
+strName = "Wide pulse"
+dicGives = Dictionary[StringName, float]({
+&"reach": 0.06
+})
+
+[sub_resource type="Resource" id="long_daze"]
+script = ExtResource("3_skill")
+strKey = "long_daze"
+strName = "Long daze"
+dicGives = Dictionary[StringName, float]({
+&"much": 0.06
+})
+
+[sub_resource type="Resource" id="fast_charge"]
+script = ExtResource("3_skill")
+strKey = "fast_charge"
+strName = "Fast charge"
+dicGives = Dictionary[StringName, float]({
+&"cools": 0.06
+})
+
+[sub_resource type="Resource" id="branch_1"]
+script = ExtResource("2_branch")
+strName = "The breaker"
+strHint = "Stuns them, and lets the others shoot."
+arrSkills = Array[ExtResource("3_skill")]([SubResource("wide_pulse"), SubResource("long_daze"), SubResource("fast_charge")])
+
+[sub_resource type="Resource" id="slow_setting"]
+script = ExtResource("3_skill")
+strKey = "slow_setting"
+strName = "Lasting foam"
+dicGives = Dictionary[StringName, float]({
+&"spell_lasts": 0.06
+})
+
+[sub_resource type="Resource" id="one_more_can"]
+script = ExtResource("3_skill")
+strKey = "one_more_can"
+strName = "One more can"
+dicGives = Dictionary[StringName, float]({
+&"cans": 1.0
+})
+intMost = 1
+
+[sub_resource type="Resource" id="strong_mix"]
+script = ExtResource("3_skill")
+strKey = "strong_mix"
+strName = "Strong mix"
+dicGives = Dictionary[StringName, float]({
+&"spells": 0.05
+})
+
+[sub_resource type="Resource" id="branch_2"]
+script = ExtResource("2_branch")
+strName = "The engineer"
+strHint = "Foam and noise wherever they want to go."
+arrSkills = Array[ExtResource("3_skill")]([SubResource("slow_setting"), SubResource("one_more_can"), SubResource("strong_mix")])
+
+[resource]
+script = ExtResource("1_tree")
+arrBranches = Array[ExtResource("2_branch")]([SubResource("branch_1"), SubResource("branch_2")])

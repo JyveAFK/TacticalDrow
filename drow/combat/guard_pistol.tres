@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="RifleSettings" format=3]
+
+[ext_resource type="Script" path="res://drow/combat/rifle_settings.gd" id="1_set"]
+
+[resource]
+script = ExtResource("1_set")
+enmLook = 1
+strShot = "res://drow/sound/pistol.wav"
+strReload = "res://drow/sound/reload_short.wav"
+fltRoundsPerMinute = 240.0
+intMagazine = 12
+fltDamage = 9.0
+fltHeadTimes = 1.6
+fltRange = 150.0
+fltReloadSeconds = 1.8
+colTracer = Color(0.75, 0.4, 1, 1)

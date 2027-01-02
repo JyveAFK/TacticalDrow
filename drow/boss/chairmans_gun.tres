@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="RifleSettings" format=3]
+
+[ext_resource type="Script" path="res://drow/combat/rifle_settings.gd" id="1_set"]
+
+[resource]
+script = ExtResource("1_set")
+strName = "The Chairman's gun"
+strHint = "Slower than a minigun and heavier each shot. It cracks body armour like nothing else you can carry."
+enmWeight = 2
+enmLook = 5
+strShot = "res://drow/sound/machine_gun.wav"
+strReload = "res://drow/sound/reload_long.wav"
+fltLoud = 1.4
+fltCarry = 0.75
+fltDraw = 1.0
+fltRoundsPerMinute = 720.0
+fltSpinUp = 0.35
+intMagazine = 120
+intSpare = 360
+fltDamage = 36.0
+fltHeadTimes = 2.0
+fltBreaks = 3.5
+fltFullTo = 30.0
+fltWeakFrom = 80.0
+fltWeakShare = 0.6
+fltReloadSeconds = 5.0
+fltHip = 1.7
+fltAimed = 0.7
+fltMoving = 2.2
+fltPerShot = 0.07
+fltMostBloom = 0.9
+fltSettles = 2.5
+fltKickUp = 0.24
+fltKickSide = 0.22
+fltKickStays = 0.3
+fltShove = 0.025
+fltAimSeconds = 0.35
+fltAimedView = 60.0
+fltAimedLook = 0.6
+fltAimedWalk = 0.4
+colTracer = Color(1, 0.3, 0.06, 1)

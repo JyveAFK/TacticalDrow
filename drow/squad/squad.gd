@@ -145,6 +145,9 @@ var objPairs: SquadPairs = SquadPairs.new(self)
 ## You, going from one body to another; and what you can do in theirs.
 var nodDream: DreamWalk = DreamWalk.new()
 var nodAbilities: ClassAbilities = ClassAbilities.new()
+## The pets of each mate who has any, and what a necromancer does with the fallen.
+var arrPacks: Array[PetPack] = []
+var nodNecromancy: Necromancy = Necromancy.new()
 ## Yours and theirs; it puts itself here.
 var nodSpells: Spells
 
@@ -161,13 +164,20 @@ func setup(nodNewPlayer: DrowPlayer, nodNewNav: NavTiles, nodNewFight: Fight, no
 	_make_marker()
 	nodDial.name = "OrdersDial"
 	nodDial.setup(orders_list(), is_ready)
-	nodDial.chosen.connect(func(objChoice: DialList.Choice) -> void: give(objChoice.intWhich as Order))
+	nodDial.chosen.connect(_on_chosen)
 	add_child(nodDial)
 	nodDream.setup(self)
 	add_child(nodDream)
 	nodDream.walked.connect(func(_intTo: int, _bolPushed: bool) -> void: apply_classes())
 	nodAbilities.setup(self)
 	add_child(nodAbilities)
+	for intI: int in range(INT_MATES):
+		arrPacks.append(PetPack.new())
+		arrPacks[-1].setup(self, intI)
+		add_child(arrPacks[-1])
+	PetPack.orders_list() # For the setup screen.
+	nodNecromancy.setup(self)
+	add_child(nodNecromancy)
 	_name_classes()
 
 
@@ -186,6 +196,9 @@ func _on_origin_shifted(vc3Offset: Vector3) -> void:
 	vc3BackBy -= vc3Offset
 	nodMarker.position -= vc3Offset
 	nodAbilities.shift(vc3Offset)
+	nodNecromancy.shift(vc3Offset)
+	for nodPack: PetPack in arrPacks:
+		nodPack.shift(vc3Offset)
 	objPairs.shift(vc3Offset)
 
 
@@ -193,6 +206,7 @@ func _on_origin_shifted(vc3Offset: Vector3) -> void:
 func recall() -> void:
 	nodDream.clear()
 	nodAbilities.clear()
+	nodNecromancy.clear()
 	for nodMate: TeamMate in arrMates:
 		nodMate.queue_free()
 	arrMates.clear()
@@ -255,6 +269,8 @@ func order(enmNew: Order, vc3At: Vector3 = Vector3.INF) -> void:
 
 ## What is on the key, as the game comes: a tap, press and hold, and then scrolling.
 static func orders_list() -> DialList:
+	if DialList.dicAll.has("orders"): # Asked each frame.
+		return DialList.dicAll["orders"]
 	var arrAll: Array[DialList.Choice] = [
 		DialList.Choice.new(Order.FOLLOW, "follow", "Follow me", "All of them with you."),
 		DialList.Choice.new(Order.MOVE, "move", "Move there", "To the spot you look at, past a fight. They keep it until you come.", true),
@@ -265,6 +281,26 @@ static func orders_list() -> DialList:
 		DialList.Choice.new(Order.FALL_BACK, "fall_back", "Fall back", "Out of the fight, to behind you."),
 	]
 	return DialList.shared("orders", "Orders", "drow_orders", arrAll)
+
+
+## The pets of whoever you are in, or null.
+func pack_here() -> PetPack:
+	return arrPacks[nodDream.intIn] if nodDream.is_out() and not arrPacks[nodDream.intIn].is_empty() else null
+
+
+## With pets, the orders' key is theirs, and the team's most used ones come after.
+func _mind_dial() -> void:
+	var objWant: DialList = PetPack.orders_list() if pack_here() != null else orders_list()
+	if nodDial.objList != objWant:
+		nodDial.call_off()
+		nodDial.objList = objWant
+
+
+func _on_chosen(objChoice: DialList.Choice) -> void:
+	if objChoice.intWhich < PetPack.INT_FIRST:
+		give(objChoice.intWhich as Order)
+	elif pack_here() != null:
+		pack_here().give((objChoice.intWhich - PetPack.INT_FIRST) as PetPack.Order)
 
 
 ## An order from you: with the spot you look at, if it is about one, and a hand signal.
@@ -310,6 +346,7 @@ func _look_at() -> Dictionary:
 func _process(fltDelta: float) -> void:
 	var fltReal: float = fltDelta / maxf(Engine.time_scale, 0.01)
 	fltNoWay = maxf(fltNoWay - fltReal, 0.0)
+	_mind_dial()
 	if not nodDial.is_pointing():
 		if bolAims:
 			bolAims = false

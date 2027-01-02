@@ -4,8 +4,8 @@ extends Resource
 
 ## Chosen on the title: the quiet way in or storming the roof. AS_SET: as bolQuiet says (opening the world in the editor, F6).
 enum Way { AS_SET, QUIET, LOUD }
-## Which building: the raid (DungeonPlan), the wide one (WidePlan) or the first tower (TowerPlan). Each has a file of these settings.
-enum Building { RAID, WIDE, TOWER }
+## Which building: the raid (DungeonPlan), the wide one (WidePlan), the first tower (TowerPlan), or the boss fight alone, from the floor above it. Each has a file of these settings.
+enum Building { RAID, WIDE, TOWER, BOSS }
 
 static var enmAsked: Way = Way.AS_SET
 ## The building chosen on the title, and for the raid which one: the briefing has shown its map, so it stays the same until you ask for another. 0: any.
@@ -17,6 +17,7 @@ static var dicHeld: Dictionary[String, TowerMissionSettings] = {}
 const STR_TOWER: String = "res://drow/mission/mission.tres"
 const STR_WIDE: String = "res://drow/mission/wide.tres"
 const STR_RAID: String = "res://drow/mission/raid.tres"
+const STR_BOSS: String = "res://drow/mission/boss.tres"
 
 ## The wide building: hand-made rooms, a lift and long stairs on the way down. Off: the Tower.
 @export var bolWide: bool = false
@@ -31,6 +32,10 @@ const STR_RAID: String = "res://drow/mission/raid.tres"
 ## The raid: how much more mana a trinket gives everybody who casts, and how many more of each grenade the armoury holds, for that mission.
 @export var fltTrinket: float = 25.0
 @export var intMoreGrenades: int = 1
+## The raid: a boss in a hall of its own on the lowest floor, instead of the vault (drow/boss/boss_settings.tres). You win by taking its gear. Null: none.
+@export var resBoss: BossSettings
+## With a boss: you start on the floor above it, which is empty, and not on the roof.
+@export var bolNearBoss: bool = false
 
 ## The raid: what you are sent for, in a word and as something to do, and what the screen says once it is done, before ". Get to the lift".
 @export var strGoal: String = "data"
@@ -60,6 +65,10 @@ const STR_RAID: String = "res://drow/mission/raid.tres"
 ## Tougher guards, as a share of all of them: veterans come and push in pairs, zealots rush you (drow/guards/veteran.tres and zealot.tres).
 @export_range(0.0, 1.0, 0.05) var fltVeterans: float = 0.0
 @export_range(0.0, 1.0, 0.05) var fltZealots: float = 0.0
+## Suppressors among them, who hold you and the team up: mages with a snare and a slow, and tech ones with foam and a brain jammer (drow/guards/mage.tres and tech.tres). Never more than
+## HoldSettings.intMost at once.
+@export_range(0.0, 1.0, 0.01) var fltMages: float = 0.0
+@export_range(0.0, 1.0, 0.01) var fltTechs: float = 0.0
 ## As a share of all of them, whatever their kind: those in body armour (drow/guards/body_armour.tres).
 @export_range(0.0, 1.0, 0.05) var fltArmoured: float = 0.0
 ## Seconds at the computer, and down before it is over when nobody gets you up.
@@ -76,13 +85,15 @@ const STR_RAID: String = "res://drow/mission/raid.tres"
 
 ## The campaign's job these are the settings for, or null: a mission by itself.
 var resJob: CampaignJob
+## Or the side mission (Growth), or null.
+var resSide: SideMission
 
 
-## While you play a campaign: its next job's.
+## While you play a campaign: its next job's, or the side mission's you chose.
 static func chosen() -> TowerMissionSettings:
 	if Campaign.bolOn:
-		return Campaign.settings()
-	var strFile: String = ([STR_RAID, STR_WIDE, STR_TOWER] as Array[String])[enmBuilding]
+		return Growth.settings() if Growth.resSide != null else Campaign.settings()
+	var strFile: String = ([STR_RAID, STR_WIDE, STR_TOWER, STR_BOSS] as Array[String])[enmBuilding]
 	if not dicHeld.has(strFile):
 		dicHeld[strFile] = load(strFile) as TowerMissionSettings
 	return dicHeld[strFile]
@@ -92,8 +103,10 @@ static func chosen() -> TowerMissionSettings:
 func plan() -> TowerPlan:
 	if resJob != null:
 		return Campaign.plan(self)
+	if resSide != null:
+		return Growth.plan(self)
 	if bolRaid:
-		return DungeonPlan.raid(raid_seed(), intTopFloors, intFloors, is_quiet())
+		return DungeonPlan.raid(raid_seed(), intTopFloors, intFloors, is_quiet(), resBoss)
 	var intOne: int = intSeed if intSeed != 0 else randi()
 	return WidePlan.build(intOne, intFloors, is_quiet()) if bolWide else TowerPlan.make(intOne, intFloors, is_quiet())
 
@@ -101,11 +114,20 @@ func plan() -> TowerPlan:
 ## What you know of it before you go in.
 func known(objPlan: DungeonPlan) -> RaidKnown:
 	var dicBefore: Dictionary[int, Array] = {}
-	return RaidKnown.new(objPlan, fltIntel, strGoal, dicBefore if resJob == null else Campaign.dicSeen)
+	return RaidKnown.new(objPlan, fltIntel, goal(), dicBefore if resJob == null else Campaign.dicSeen)
+
+
+## What you are sent for, in a word, and as something to do. A boss goes before strGoal and strTake.
+func goal() -> String:
+	return strGoal if resBoss == null else resBoss.strName.trim_prefix("the ")
+
+
+func take() -> String:
+	return strTake if resBoss == null else "take %s" % resBoss.strGear
 
 
 func goal_name() -> String:
-	return strGoal.left(1).to_upper() + strGoal.substr(1)
+	return goal().left(1).to_upper() + goal().substr(1)
 
 
 ## The raid keeps its building until another_raid().
@@ -121,18 +143,33 @@ static func another_raid() -> void:
 	intAskedSeed = randi_range(1, 999999)
 
 
+## How strong a team it is meant for; 0: a mission by itself, where nobody has gained anything.
+func level() -> int:
+	if resJob != null:
+		return resJob.intLevel
+	return resSide.intLevel if resSide != null else 0
+
+
 func is_quiet() -> bool:
+	if bolNearBoss:
+		return false
 	return bolQuiet if enmAsked == Way.AS_SET else enmAsked == Way.QUIET
 
 
-## What kinds so many guards are: veterans by twos, next to each other in the list, then zealots, then ordinary security. What a share leaves over goes by chance.
+## What kinds so many guards are: veterans by twos, next to each other in the list, then zealots, Suppressors, and ordinary security. What a share leaves over goes by chance. Where there are
+## Suppressors, they come before veterans: some of the guards stay ordinary (GrowthBook.fltOrdinary).
 func kinds_for(intMany: int) -> Array[CorpGuard.Kind]:
 	var arrOut: Array[CorpGuard.Kind] = []
-	var intPairs: int = mini(_some(intMany * _veterans() * 0.5), floori(intMany * 0.5))
+	var arrHold: Array[CorpGuard.Kind] = _suppressors(intMany)
+	var intRoom: int = intMany - arrHold.size()
+	if not arrHold.is_empty():
+		intRoom = maxi(intRoom - roundi(intMany * Growth.book().fltOrdinary), 0)
+	var intPairs: int = mini(_some(intMany * _veterans() * 0.5), floori(intRoom * 0.5))
 	for intI: int in range(intPairs * 2):
 		arrOut.append(CorpGuard.Kind.VETERAN)
-	for intI: int in range(mini(_some(intMany * fltZealots), intMany - arrOut.size())):
+	for intI: int in range(mini(_some(intMany * fltZealots), intRoom - arrOut.size())):
 		arrOut.append(CorpGuard.Kind.ZEALOT)
+	arrOut.append_array(arrHold)
 	while arrOut.size() < intMany:
 		arrOut.append(CorpGuard.Kind.SECURITY)
 	return arrOut
@@ -150,12 +187,29 @@ func armoured_of(intMany: int) -> Array[bool]:
 	return arrOut
 
 
+func _suppressors(intMany: int) -> Array[CorpGuard.Kind]:
+	var arrOut: Array[CorpGuard.Kind] = []
+	for enmWhich: CorpGuard.Kind in GuardSuppressor.ARR_KINDS:
+		for intI: int in range(_some(intMany * _share_of(enmWhich))):
+			arrOut.append(enmWhich)
+	arrOut.shuffle() # Too many of both: either may be the one left out.
+	return arrOut.slice(0, mini(HoldSettings.shared().intMost, intMany))
+
+
+## They follow how strong the team is too, but only where the mission has any.
+func _share_of(enmWhich: CorpGuard.Kind) -> float:
+	if GameSettings.bolDebug and GameSettings.intTryGuards == 4:
+		return 0.15
+	var fltShare: float = fltMages if enmWhich == CorpGuard.Kind.MAGE else fltTechs
+	return Growth.tougher(self, fltShare) if fltShare > 0.0 else 0.0
+
+
 func _veterans() -> float:
-	return 0.5 if GameSettings.bolDebug and GameSettings.intTryGuards in [1, 3] else fltVeterans
+	return 0.5 if GameSettings.bolDebug and GameSettings.intTryGuards in [1, 3] else Growth.tougher(self, fltVeterans)
 
 
 func _armoured() -> float:
-	return 0.5 if GameSettings.bolDebug and GameSettings.intTryGuards in [2, 3] else fltArmoured
+	return 0.5 if GameSettings.bolDebug and GameSettings.intTryGuards in [2, 3] else Growth.tougher(self, fltArmoured)
 
 
 static func _some(fltMany: float) -> int:

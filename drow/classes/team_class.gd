@@ -1,12 +1,12 @@
 class_name TeamClass
 extends Resource
 ## What a team mate is trained for: the two guns they have, how they fight by themselves, what their body can take, and the one thing only they can do,
-## which is yours while you are in them (ClassAbilities). Edit heavy.tres, scout.tres, healer.tres, suppressor.tres (tech) and magic_suppressor.tres beside this in the Inspector.
+## which is yours while you are in them (ClassAbilities). Edit heavy.tres, scout.tres, healer.tres, suppressor.tres (tech), magic_suppressor.tres and necromancer.tres beside this in the Inspector.
 ## Another class: a file like those and a line in DIC_ALL; a new ability: also a name in Ability and what it does in ClassAbilities.
 ##
 ## Which mate has which class is picked on the title or on Tab ("Team", KeysScreen) and kept in user://drow_team.cfg.
 
-enum Ability { STAND_FAST, VANISH, HEAL_ALL, SHOCKWAVE }
+enum Ability { STAND_FAST, VANISH, HEAL_ALL, SHOCKWAVE, RAISE_ROOM }
 
 const DIC_ALL: Dictionary[String, String] = {
 	"heavy": "res://drow/classes/heavy.tres",
@@ -14,6 +14,7 @@ const DIC_ALL: Dictionary[String, String] = {
 	"healer": "res://drow/classes/healer.tres",
 	"suppressor": "res://drow/classes/suppressor.tres",
 	"magic_suppressor": "res://drow/classes/magic_suppressor.tres",
+	"necromancer": "res://drow/classes/necromancer.tres",
 }
 const STR_GROUP: String = "team"
 
@@ -38,7 +39,7 @@ const STR_GROUP: String = "team"
 @export_group("Ability")
 ## While you are in them, one of the ways to see is electronics, through walls (NightSight).
 @export var bolSensesTech: bool = false
-## They have mana (Spells). And what is on the key besides their skill, in this order: spells, or what the tech Suppressor carries (Spells._choices()).
+## They have mana (Spells). And what is on the key besides their skill, in this order: spells, or what the tech Suppressor carries (Spells._choices()). The skill comes first, or where "skill" is.
 @export var bolCasts: bool = false
 @export var arrTricks: Array[String] = []
 ## What the order of those is saved as: never change it once players have it.

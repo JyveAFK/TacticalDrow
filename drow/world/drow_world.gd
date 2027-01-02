@@ -82,6 +82,7 @@ func _enter_tree() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	get_tree().physics_interpolation = true
 	GameSettings.setup()
+	BossFight.bolReached = false
 	DrowControls.ensure()
 	resCitySettings = LandSurvey.settings_now(resCitySettings) # A copy.
 	resCitySettings.fltRingRadius -= _closer()
@@ -311,6 +312,7 @@ func _make_ui() -> void:
 	nodLayer.add_child(nodPause)
 	nodPause.resume_pressed.connect(_resume)
 	nodPause.restart_pressed.connect(func() -> void:
+		BossFight.bolReached = false # From the very start.
 		_to_start()
 		_resume())
 	nodPause.title_pressed.connect(_to_title)
@@ -520,21 +522,27 @@ func _go_again(fltDelta: float) -> void:
 ## What the mission's end leads to.
 func _on_ended(bolWon: bool) -> void:
 	nodSpells.bolRush = true
-	if resMission.resJob == null:
+	if not Campaign.bolOn:
 		return
 	nodMission.strAgain = "Fire to try again"
 	if not bolWon:
 		return
-	Campaign.win(nodMission)
+	if resMission.resJob != null:
+		Campaign.win(nodMission)
+	nodMission.strGains = Growth.win(resMission)
+	if resMission.resSide != null:
+		nodMission.strAfter = resMission.resSide.strDone
+		nodMission.strAgain = "Fire to go on"
+		return
 	nodMission.strAfter = Campaign.shared().strEnd if Campaign.is_finished() else resMission.resJob.strDone
 	nodMission.strAgain = "Fire to go back to the title" if Campaign.is_finished() else "Fire for the next job"
 
 
-## After the end: the same again, or in a campaign the next job, once its briefing has been read.
+## After the end: the same again, or in a campaign the next job, once its briefing has been read. From there you can gear up first, or go on a side mission (Growth).
 func _go_on() -> void:
-	if resMission.resJob == null or nodMission.enmStage != TowerMission.Stage.WON:
+	if not Campaign.bolOn or nodMission.enmStage != TowerMission.Stage.WON:
 		_to_start()
-	elif Campaign.is_finished():
+	elif Campaign.is_finished() and resMission.resJob != null:
 		_to_title()
 	else:
 		_stop()
@@ -556,7 +564,7 @@ func _to_start() -> void:
 	if not bolDeployed:
 		return
 	bolDeployed = false
-	if resMission.resJob != null: # The one that is next now.
+	if Campaign.bolOn: # The one that is next now.
 		resMission = TowerMissionSettings.chosen()
 	nodDark.show()
 	nodMission.clear()
@@ -575,10 +583,10 @@ func _to_start() -> void:
 		nodStreamer.clear_all()
 
 
-## On the pad first: the squad comes out where you stand, and then all are put in the gunship (TowerMission).
+## On the pad first (or on the floor above a boss): the squad comes out where you stand, and then all are put in the gunship (TowerMission).
 func _deploy() -> void:
-	var vc3Pad: Vector3 = nodTower.pad().origin
-	var vc3To: Vector3 = nodTower.stairs_top(0) - vc3Pad
+	var vc3Pad: Vector3 = nodMission.start_spot()
+	var vc3To: Vector3 = nodTower.stairs_top(maxi(nodTower.level_of(vc3Pad), 0)) - vc3Pad
 	nodPlayer.fltCamYaw = atan2(-vc3To.x, -vc3To.z)
 	nodPlayer.deploy(nodOrigin.world_x(vc3Pad.x), nodOrigin.world_z(vc3Pad.z), vc3Pad.y + 1.5)
 	nodPlayer.bolRooted = false
@@ -596,6 +604,7 @@ func _physics_process(_fltDelta: float) -> void:
 			_deploy()
 	if bolWantsMission and nodSquad.bolOut:
 		bolWantsMission = false
+		Growth.dress(nodSquad, nodGrenades)
 		nodMission.begin()
 		if strInstead != "":
 			nodMission.nodRide.note(strInstead, 10.0)

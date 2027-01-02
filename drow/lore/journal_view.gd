@@ -13,6 +13,10 @@ func _ready() -> void:
 	arrShown.sort_custom(func(resA: ClanLore, resB: ClanLore) -> bool: return _has_new(resA) and not _has_new(resB))
 	for resClan: ClanLore in arrShown:
 		add_child(_block(resClan))
+	var nodLeads: PanelContainer = _leads()
+	if nodLeads != null:
+		add_child(nodLeads)
+		move_child(nodLeads, 0)
 	if arrShown.size() < arrAll.size():
 		var arrNames: Array[String] = []
 		for resClan: ClanLore in arrAll:
@@ -20,6 +24,27 @@ func _ready() -> void:
 				arrNames.append(resClan.strName)
 		add_child(Ui.soft("Nothing found yet about: %s." % ", ".join(arrNames), 17))
 	Journal.read_all()
+
+
+## What the halves you found in the campaign lead to, until you have been there. Null: nothing.
+static func _leads() -> PanelContainer:
+	var arrOpen: Array[SideMission] = Growth.open_sides()
+	if arrOpen.is_empty():
+		return null
+	var nodRows: VBoxContainer = VBoxContainer.new()
+	nodRows.add_theme_constant_override("separation", 8)
+	nodRows.add_child(Ui.text("Where the rest is", 24))
+	for resOne: SideMission in arrOpen:
+		var nodTitle: Label = Ui.text("%s, for %s" % [resOne.strHalf, Growth.who_for(resOne.strFor)], 20)
+		nodTitle.add_theme_color_override("font_color", Ui.COL_ACCENT)
+		nodRows.add_child(nodTitle)
+		var nodText: Label = Ui.soft(resOne.strLead, 17)
+		nodText.custom_minimum_size.x = 860.0
+		nodRows.add_child(nodText)
+	nodRows.add_child(Ui.soft("They are side missions: \"Gear up\" in the campaign's briefing.", 16))
+	var nodBlock: PanelContainer = Ui.block(nodRows)
+	nodBlock.focus_mode = Control.FOCUS_ALL
+	return nodBlock
 
 
 static func _has_new(resClan: ClanLore) -> bool:

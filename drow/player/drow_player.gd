@@ -156,6 +156,7 @@ func _drive() -> void:
 		nodWalker.bolJump = false
 	if not nodWalker.bolSwimming:
 		objPace.fltLegs = nodBody.objHinders.legs()
+		objPace.fltBreath = nodBody.objBoosts.more(&"stamina")
 		objPace.drive(nodWalker, nodRifle, fltLow, nodRifle == null or not nodRifle.is_busy(), get_physics_process_delta_time())
 
 

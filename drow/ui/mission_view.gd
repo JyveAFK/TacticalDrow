@@ -64,6 +64,10 @@ func setup(nodNewMission: TowerMission) -> void:
 		var nodMap: RaidOverlay = RaidOverlay.new()
 		add_child(nodMap)
 		nodMap.setup(nodMission.nodExplore)
+	if nodMission.nodBoss != null:
+		var nodBossView: BossView = BossView.new()
+		add_child(nodBossView)
+		nodBossView.setup(nodMission.nodBoss, self)
 	nodMission.ended.connect(_on_ended)
 	nodSquad.ordered.connect(func(_enmNew: Squad.Order) -> void: fltOrder = 2.0)
 
@@ -98,6 +102,7 @@ func _draw() -> void:
 		return
 	_draw_red()
 	_draw_hits()
+	_draw_held()
 	if nodMission.is_over():
 		_draw_end()
 		return
@@ -105,6 +110,8 @@ func _draw() -> void:
 	if nodMission.nodQuiet != null and nodMission.enmStage in [TowerMission.Stage.DOWN, TowerMission.Stage.LIFT]:
 		_draw_quiet(nodMission.nodQuiet)
 	_draw_way()
+	if nodMission.nodBoss != null and nodMission.nodBoss.marked() != Vector3.INF:
+		_draw_mark(nodMission.nodBoss.marked(), COL_BAD, "Socket")
 	_draw_coming()
 	if nodMission.nodExplore != null:
 		_draw_explore(nodMission.nodExplore)
@@ -117,10 +124,15 @@ func _draw() -> void:
 
 
 func _words(strText: String, vc2Middle: Vector2, intSize: int, colText: Color, bolBox: bool = true) -> void:
+	words_on(self, strText, vc2Middle, intSize, colText, bolBox)
+
+
+## On itself, or on a child that draws.
+func words_on(nodOn: Control, strText: String, vc2Middle: Vector2, intSize: int, colText: Color, bolBox: bool = true) -> void:
 	var fltWide: float = resFont.get_string_size(strText, HORIZONTAL_ALIGNMENT_LEFT, -1.0, intSize).x
 	if bolBox:
-		draw_rect(Rect2(vc2Middle.x - fltWide * 0.5 - 14.0, vc2Middle.y - float(intSize) * 0.95, fltWide + 28.0, float(intSize) * 1.65), COL_BACK)
-	draw_string(resFont, vc2Middle + Vector2(-fltWide * 0.5, float(intSize) * 0.25), strText, HORIZONTAL_ALIGNMENT_LEFT, -1.0, intSize, colText)
+		nodOn.draw_rect(Rect2(vc2Middle.x - fltWide * 0.5 - 14.0, vc2Middle.y - float(intSize) * 0.95, fltWide + 28.0, float(intSize) * 1.65), COL_BACK)
+	nodOn.draw_string(resFont, vc2Middle + Vector2(-fltWide * 0.5, float(intSize) * 0.25), strText, HORIZONTAL_ALIGNMENT_LEFT, -1.0, intSize, colText)
 
 
 func _draw_task() -> void:
@@ -133,12 +145,42 @@ func _draw_red() -> void:
 	var fltAmount: float = clampf(fltRed * 0.5 + (1.0 - fltShare) * 0.45, 0.0, 0.75)
 	if fltAmount < 0.02:
 		return
+	_draw_edges(Color(0.7, 0.0, 0.04), fltAmount, 0.24)
+
+
+## A colour from the edges in, as far as fltFar of the height.
+func _draw_edges(colEdge: Color, fltAmount: float, fltFar: float) -> void:
 	const INT_BANDS: int = 12
-	var fltDeep: float = size.y * 0.24
+	var fltDeep: float = size.y * fltFar
 	for intI: int in range(INT_BANDS):
 		var fltAt: float = fltDeep * float(intI) / float(INT_BANDS)
-		var colBand: Color = Color(0.7, 0.0, 0.04, fltAmount * pow(1.0 - float(intI) / float(INT_BANDS), 2.0) * 0.8)
+		var colBand: Color = Color(colEdge, fltAmount * pow(1.0 - float(intI) / float(INT_BANDS), 2.0) * 0.8)
 		draw_rect(Rect2(Vector2(fltAt, fltAt), size - Vector2(fltAt, fltAt) * 2.0).grow(-fltDeep / float(INT_BANDS) * 0.5), colBand, false, fltDeep / float(INT_BANDS))
+
+
+## Held up: what it is and what to do, with its colour at the edges. And who is about to do it to you: an arc on the side they are, filling up until it goes off.
+func _draw_held() -> void:
+	var nodYou: HitBody = nodPlayer.nodBody
+	if nodYou.bolDown or nodMission.is_over():
+		return
+	var nodThreat: GuardSuppressor = nodMission.nodHolds.threat_to(nodYou.global_position)
+	var fltY: float = size.y * 0.64
+	if nodThreat != null:
+		_draw_notice(nodThreat.global_position, maxf(nodThreat.trick_share(), 0.05) if nodThreat.enmTrick != GuardSuppressor.Trick.NONE else 1.0, GuardSuppressor.color_of(nodThreat.enmTrick).lightened(0.2))
+	var objHinders: Hindrance = nodYou.objHinders
+	if objHinders.is_on(Hindrance.Kind.SNARE):
+		var colSnare: Color = Spells.ARR_COLOURS[Spells.Kind.SNARE]
+		_draw_edges(colSnare, 0.3, 0.14)
+		_words("Snared: you move slower until you are out of it", Vector2(size.x * 0.5, fltY), 17, colSnare.lightened(0.35))
+		fltY += 32.0
+	if objHinders.is_on(Hindrance.Kind.SLOW):
+		var colSlow: Color = Spells.ARR_COLOURS[Spells.Kind.SLOW]
+		_draw_edges(colSlow, 0.3, 0.09)
+		var nodJammer: GuardSuppressor = nodMission.nodHolds.jammer_at(nodYou)
+		var strSlow: String = "Slowed: you shoot and load slower   %d s" % ceili(objHinders.arrLeft[Hindrance.Kind.SLOW])
+		if nodJammer != null:
+			strSlow = "Brain jammer, %d m from you: you shoot and load slower" % roundi(nodJammer.global_position.distance_to(nodYou.global_position))
+		_words(strSlow, Vector2(size.x * 0.5, fltY), 17, colSlow.lightened(0.35))
 
 
 ## Arcs round the middle, on the side the shots come from.
@@ -170,14 +212,14 @@ func _draw_quiet(nodQuiet: QuietWay) -> void:
 		_draw_mark(nodQuiet.switch_now() + Vector3.UP * 1.3, COL_BAD, "Cameras")
 
 
-func _draw_notice(vc3From: Vector3, fltNotice: float) -> void:
+func _draw_notice(vc3From: Vector3, fltNotice: float, colFull: Color = COL_BAD) -> void:
 	if fltNotice < 0.04:
 		return
 	var vc3Off: Vector3 = vc3From - nodPlayer.nodCamera.global_position
 	var fltMiddle: float = -PI * 0.5 - (atan2(-vc3Off.x, -vc3Off.z) - nodPlayer.fltCamYaw)
 	const FLT_HALF: float = 0.24
 	draw_arc(size * 0.5, size.y * 0.21, fltMiddle - FLT_HALF, fltMiddle + FLT_HALF, 16, Color(1.0, 1.0, 1.0, 0.2), 7.0)
-	draw_arc(size * 0.5, size.y * 0.21, fltMiddle - FLT_HALF * fltNotice, fltMiddle + FLT_HALF * fltNotice, 16, COL_WAY.lerp(COL_BAD, fltNotice), 7.0)
+	draw_arc(size * 0.5, size.y * 0.21, fltMiddle - FLT_HALF * fltNotice, fltMiddle + FLT_HALF * fltNotice, 16, (COL_WAY if colFull == COL_BAD else colFull).lerp(colFull, fltNotice), 7.0)
 
 
 func _draw_way() -> void:
@@ -222,8 +264,12 @@ func _draw_busy() -> void:
 	if nodBody.bolDown:
 		fltShare = nodBody.fltHelped
 		strText = "You are down. Help is on its way (%d s)" % maxi(ceili(nodMission.resSettings.fltBleeds - nodMission.fltDownFor), 0) if nodSquad.standing() > 0 else "You are down, and so is the team"
+	elif nodSquad.nodDream.is_out() and nodSquad.nodSpells.is_raising(nodSquad.nodDream.intIn):
+		strText = "Raising them: stay near"
+		fltShare = nodSquad.nodSpells.raised_share(nodSquad.nodDream.intIn)
+		bolRing = true
 	elif nodMission.enmStage == TowerMission.Stage.DOWN and nodMission.is_at_goal():
-		strText = "Hold %s: %s" % [GameSettings.prompt_text("move_use"), nodMission.resSettings.strTake]
+		strText = "Hold %s: %s" % [GameSettings.prompt_text("move_use"), nodMission.resSettings.take()]
 		bolRing = true
 	elif nodMission.nodQuiet != null and nodMission.nodQuiet.in_reach() != null:
 		_words("%s  take them down quietly" % GameSettings.prompt_text("move_use"), Vector2(size.x * 0.5, size.y * 0.66), 20, COL_GOOD)
@@ -361,11 +407,15 @@ func _draw_team() -> void:
 			draw_string(resFont, Vector2(FLT_MARGIN + 90.0, fltRow + 5.0), "down", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 14, COL_BAD)
 			continue
 		_bar(Vector2(FLT_MARGIN + 90.0, fltRow - 3.0), 6.0, nodBody, Squad.ARR_LINES[intI], FLT_MATE)
+		if nodBody.objHinders.is_on(Hindrance.Kind.SNARE): # Held up: a spot before the name.
+			draw_circle(Vector2(FLT_MARGIN + 11.0, fltRow - 3.0), 3.0, Spells.ARR_COLOURS[Spells.Kind.SNARE])
+		if nodBody.objHinders.is_on(Hindrance.Kind.SLOW):
+			draw_circle(Vector2(FLT_MARGIN + 11.0, fltRow + 4.0), 3.0, Spells.ARR_COLOURS[Spells.Kind.SLOW])
 		_draw_class(intI, Vector2(FLT_MARGIN + 98.0 + FLT_MATE, fltRow + 5.0))
 		if nodDream.resSettings.bolOn:
 			draw_rect(Rect2(FLT_MARGIN + 90.0, fltRow + 4.0, FLT_MATE * nodDream.arrRest[intI], 2.0), DreamWalk.COL_DREAM)
 		if nodSquad.nodSpells.is_caster(intI + 1):
-			draw_rect(Rect2(FLT_MARGIN + 90.0, fltRow + 7.0, FLT_MATE * nodSquad.nodSpells.arrMana[intI + 1] / nodSquad.nodSpells.pool(), 2.0), Spells.COL_MANA)
+			draw_rect(Rect2(FLT_MARGIN + 90.0, fltRow + 7.0, FLT_MATE * nodSquad.nodSpells.arrMana[intI + 1] / nodSquad.nodSpells.pool(intI + 1), 2.0), Spells.COL_MANA)
 	if nodDream.resSettings.bolOn:
 		_draw_jump(nodDream, Vector2(FLT_MARGIN + 14.0, fltY - 121.0))
 	var strOrder: String = ARR_ORDERS[nodSquad.enmOrder]
@@ -378,6 +428,38 @@ func _draw_team() -> void:
 			fltOrder = maxf(fltOrder, 1.2)
 	draw_string(resFont, Vector2(FLT_MARGIN + 14.0, fltY - 100.0), strOrder, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 14, COL_WAY if fltOrder > 0.0 else Ui.COL_SOFT)
 	_draw_keys(Vector2(FLT_MARGIN + 14.0, fltY - 80.0))
+	_draw_pets(fltY + 28.0 - fltHigh - 10.0)
+
+
+## Over the team, up from fltY: each mate's pets. Those who last by name, with their health, and under it how much they cost by now: full and green as at first, and red when it is more than comes back. A
+## crowd in one line, with how long it still has.
+func _draw_pets(fltY: float) -> void:
+	for nodPack: PetPack in nodSquad.arrPacks:
+		if nodPack.is_empty():
+			continue
+		var arrLast: Array[Pet] = nodPack.lasting()
+		var arrCrowd: Array[Pet] = nodPack.lasting(false)
+		var fltHigh: float = 26.0 + 18.0 * float(arrLast.size() + mini(arrCrowd.size(), 1))
+		fltY -= fltHigh
+		draw_rect(Rect2(FLT_MARGIN, fltY, FLT_BAR + 28.0, fltHigh), COL_BACK)
+		var strWhat: String = "%s's pets: %s" % [nodSquad.arrMates[nodPack.intMate].name, PetPack.ARR_WORDS[nodPack.enmOrder]]
+		if nodPack.bolDeaf:
+			strWhat = "%s is down: nobody tells them" % nodSquad.arrMates[nodPack.intMate].name
+		draw_string(resFont, Vector2(FLT_MARGIN + 14.0, fltY + 17.0), strWhat, HORIZONTAL_ALIGNMENT_LEFT, FLT_BAR, 13, Necromancy.COL_DEATH.lightened(0.3) if not nodPack.bolDeaf else COL_BAD)
+		var fltRow: float = fltY + 31.0
+		for nodPet: Pet in arrLast:
+			var fltFresh: float = nodSquad.nodNecromancy.freshness(nodPet)
+			draw_string(resFont, Vector2(FLT_MARGIN + 20.0, fltRow + 5.0), nodPet.strCalled, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 14, Ui.COL_TEXT if nodPet.fltStarved < 0.5 else COL_BAD)
+			_bar(Vector2(FLT_MARGIN + 90.0, fltRow - 3.0), 6.0, nodPet.nodBody, Necromancy.COL_DEATH, FLT_MATE)
+			draw_rect(Rect2(FLT_MARGIN + 90.0, fltRow + 5.0, FLT_MATE * fltFresh, 2.0), Pet.COL_SPENT.lerp(Pet.COL_FULL, fltFresh))
+			draw_string(resFont, Vector2(FLT_MARGIN + 98.0 + FLT_MATE, fltRow + 5.0), "%.1f mana/s" % nodSquad.nodNecromancy.cost_of(nodPet), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12, Ui.COL_SOFT)
+			fltRow += 18.0
+		if not arrCrowd.is_empty():
+			var fltLeft: float = 0.0
+			for nodPet: Pet in arrCrowd:
+				fltLeft = maxf(fltLeft, nodPet.fltLasts)
+			draw_string(resFont, Vector2(FLT_MARGIN + 20.0, fltRow + 5.0), "%d more, for %d s" % [arrCrowd.size(), ceili(fltLeft)], HORIZONTAL_ALIGNMENT_LEFT, -1.0, 14, Ui.COL_TEXT)
+		fltY -= 6.0
 
 
 ## What somebody is, in its colour while what they can do is ready or going on, and filling up again under it.
@@ -404,11 +486,12 @@ func _draw_jump(nodDream: DreamWalk, vc2At: Vector2) -> void:
 ## The orders' key: what a tap gives, and what press and hold; the one that is on is lit.
 func _draw_keys(vc2At: Vector2) -> void:
 	var objList: DialList = nodSquad.nodDial.objList
+	var nodPack: PetPack = nodSquad.pack_here()
 	var fltX: float = vc2At.x
 	for intI: int in range(2):
 		var objChoice: DialList.Choice = objList.arrChoices[intI]
-		var strText: String = "%s  %s" % [_first_key(objList.strAction) if intI == 0 else "hold", objChoice.strName]
-		draw_string(resFont, Vector2(fltX, vc2At.y), strText, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12, COL_WAY if objChoice.intWhich == nodSquad.enmOrder else Ui.COL_SOFT)
+		var strText: String = "%s  %s" % [_first_key(objList.strAction) if intI == 0 else "hold", objChoice.strName if intI == 0 else objChoice.strName.trim_prefix("Pets: ")]
+		draw_string(resFont, Vector2(fltX, vc2At.y), strText, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12, COL_WAY if objChoice.intWhich == (nodSquad.enmOrder as int if nodPack == null else PetPack.INT_FIRST + nodPack.enmOrder) else Ui.COL_SOFT)
 		fltX += resFont.get_string_size(strText, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12).x + 16.0
 
 
@@ -433,6 +516,9 @@ func _draw_end() -> void:
 	if nodMission.strAfter != "":
 		_words(nodMission.strAfter, size * 0.5 + Vector2(0.0, fltBelow), 20, COL_GOOD, false)
 		fltBelow += 40.0
+	if nodMission.strGains != "":
+		_words(nodMission.strGains, size * 0.5 + Vector2(0.0, fltBelow - 8.0), 20, Ui.COL_ACCENT, false)
+		fltBelow += 34.0
 	_words(nodMission.strAgain, size * 0.5 + Vector2(0.0, fltBelow), 20, Ui.COL_SOFT, false)
 
 

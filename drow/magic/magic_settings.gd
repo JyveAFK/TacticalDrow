@@ -61,6 +61,41 @@ const FLT_POOL: float = 100.0
 @export var fltJamLasts: float = 8.0
 @export var fltJamCools: float = 28.0
 
+@export_group("The necromancer's")
+## Raising one: how long it takes, seconds, how near the body has to be, metres, and how much health it has, as a share of what it had.
+@export var fltRaiseCost: float = 40.0
+@export var fltRaiseTakes: float = 3.5
+@export var fltRaiseFar: float = 6.0
+@export var fltRaisedHealth: float = 1.5
+## Whoever had more health than this is not to be raised: bosses. And no more than this many who last.
+@export var fltRaisesUpTo: float = 250.0
+@export var intPetsMost: int = 4
+## To keep one going: mana a minute, and so much more a minute with every minute since it was last tapped for. Not enough mana for so long, seconds, and it drops.
+@export var fltKeep: float = 72.0
+@export var fltKeepRises: float = 90.0
+@export var fltStarves: float = 5.0
+## Raising the room takes all the mana there is, and this much for each, for so many at most; their health, as a share of what they had; and so long between two of them, seconds.
+@export var fltRoomEach: float = 12.0
+@export var intRoomMost: int = 8
+@export var fltRoomHealth: float = 0.6
+@export var fltRoomEvery: float = 0.22
+## Tapping somebody: from how near, metres. Life: what it costs, takes from them and gives the necromancer.
+@export var fltTapFar: float = 12.0
+@export var fltLifeTapCost: float = 15.0
+@export var fltLifeTapTakes: float = 45.0
+@export var fltLifeTapHeals: float = 30.0
+## Magic: the mana in somebody full of it (FighterSettings.fltMagic), once from each, and what it takes from their health.
+@export var fltMagicTapGives: float = 50.0
+@export var fltMagicTapHurts: float = 10.0
+## What one tap gives each pet, by how many share it, per cent: of its health; and of the first of these, how far its cost goes back.
+@export var arrTapShares: Array[float] = [65.0, 25.0, 13.0, 7.0]
+## Taking a pet back in: mana for one in full health, and for one of a crowd.
+@export var fltAbsorbGives: float = 30.0
+@export var fltAbsorbGivesRoom: float = 4.0
+## By themselves: pets are sent in to be shot at once there is less mana than this, as a share; and taken back in once nobody has been seen for so long, seconds.
+@export var fltSendsUnder: float = 0.35
+@export var fltCalmFor: float = 15.0
+
 @export_group("Not on the sliders")
 ## Once the mission is over it comes back this many times as fast.
 @export var fltRush: float = 15.0
@@ -110,12 +145,16 @@ static func dials() -> Array[PaceSettings.Dial]:
 		PaceSettings.Dial.new("fltSlowBy", "Slow: how much", "How much slower they react and shoot; the brain jammer too", 10.0, 95.0, "%"),
 		PaceSettings.Dial.new("fltDiseaseCost", "Disease: cost", "", 0.0, 100.0, "mana"),
 		PaceSettings.Dial.new("fltSickens", "Disease: damage", "Each second, in the cloud and for 5 s after", 1.0, 40.0, "health"),
+		PaceSettings.Dial.new("fltRaiseCost", "Raise one: cost", "The necromancer's", 0.0, 100.0, "mana"),
+		PaceSettings.Dial.new("fltKeep", "Pet: what it costs", "Mana a minute, for each that lasts", 0.0, 300.0, "mana"),
+		PaceSettings.Dial.new("fltKeepRises", "Pet: how fast that rises", "So much more a minute, with every minute without a magic tap", 0.0, 300.0, "mana"),
+		PaceSettings.Dial.new("fltLifeTapTakes", "Life tap: damage", "An ordinary guard has 100 health", 5.0, 150.0, "health"),
 	]
 
 
 ## What there is a switch for: its name here, and on the screen.
 static func switches() -> Dictionary[String, String]:
-	return {"bolOn": "Magic", "bolTeamCasts": "The healer casts by themselves too"}
+	return {"bolOn": "Magic", "bolTeamCasts": "The healer and the necromancer cast by themselves too"}
 
 
 func cost(enmKind: Spells.Kind) -> float:
@@ -134,6 +173,10 @@ func cost(enmKind: Spells.Kind) -> float:
 			return fltSlowCost
 		Spells.Kind.DISEASE:
 			return fltDiseaseCost
+		Spells.Kind.RAISE:
+			return fltRaiseCost
+		Spells.Kind.LIFE_TAP:
+			return fltLifeTapCost
 	return 0.0
 
 
