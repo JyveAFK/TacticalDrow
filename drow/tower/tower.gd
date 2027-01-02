@@ -117,6 +117,8 @@ func shift(vc3Offset: Vector3) -> void:
 
 ## Which floor a spot in the world is on: 0 the roof, objPlan.intFloors the lowest; -1 outside.
 func level_of(vc3At: Vector3) -> int:
+	if not is_inside_tree(): # Starting over: the building goes a moment before the mission and its guards do.
+		return -1
 	var vc3Here: Vector3 = to_local(vc3At)
 	var intOn: int = objPlan.level_at(vc3Here.y)
 	var vc2Size: Vector2 = objPlan.size_of(intOn)

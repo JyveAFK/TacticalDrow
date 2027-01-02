@@ -77,8 +77,6 @@ func is_broken(intLevel: int, intLamp: int) -> bool:
 
 ## How well the lamps light a spot in the world: 1 as it should be, 0 not at all. Out of doors, and where there never was a lamp, 1.
 func light_at(vc3At: Vector3) -> float:
-	if not is_inside_tree(): # Starting over: the building goes before its guards do.
-		return 1.0
 	var intLevel: int = nodTower.level_of(vc3At)
 	if intLevel <= 0:
 		return 1.0
