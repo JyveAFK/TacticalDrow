@@ -48,8 +48,10 @@ var nodSquad: Squad
 var cbEyeOff: Callable
 var nodDial: KeyDial = KeyDial.new()
 var nodCasterDial: KeyDial = KeyDial.new()
-## Yours first, and then each mate's: 0 to MagicSettings.FLT_POOL.
+## Yours first, and then each mate's: 0 to pool().
 var arrMana: Array[float] = []
+## A trinket found on the way makes every pool so much bigger, until the mission is over (RaidExplore).
+var fltTrinket: float = 0.0
 ## The mission is over: it comes back fast.
 var bolRush: bool = false
 ## What you are casting, or -1, and for how long you have been.
@@ -178,6 +180,18 @@ func mana() -> float:
 	return arrMana[_slot()]
 
 
+## What a full one holds.
+func pool() -> float:
+	return MagicSettings.FLT_POOL + fltTrinket
+
+
+## Everybody's pool is so much bigger, and has that much more in it now.
+func wear_trinket(fltMore: float) -> void:
+	fltTrinket += fltMore
+	for intSlot: int in range(arrMana.size()):
+		arrMana[intSlot] += fltMore
+
+
 func can_pay(enmKind: Kind) -> bool:
 	return mana() >= resMagic.cost(enmKind)
 
@@ -191,7 +205,8 @@ func _note(strNew: String) -> void:
 
 func refill() -> void:
 	arrMana.resize(1 + Squad.INT_MATES)
-	arrMana.fill(MagicSettings.FLT_POOL)
+	fltTrinket = 0.0
+	arrMana.fill(pool())
 	arrRests.resize(Squad.INT_MATES)
 	arrRests.fill(0.0)
 	arrBoltWait.resize(Squad.INT_MATES)
@@ -267,7 +282,7 @@ func _play(strSound: String) -> void:
 
 func _physics_process(fltDelta: float) -> void:
 	for intSlot: int in range(arrMana.size()):
-		arrMana[intSlot] = minf(arrMana[intSlot] + fltDelta * MagicSettings.FLT_POOL / maxf(resMagic.fltRefill, 0.1) * (resMagic.fltRush if bolRush else 1.0), MagicSettings.FLT_POOL)
+		arrMana[intSlot] = minf(arrMana[intSlot] + fltDelta * pool() / maxf(resMagic.fltRefill, 0.1) * (resMagic.fltRush if bolRush else 1.0), pool())
 	if nodSquad != null and resMagic.bolOn:
 		_mind_team(fltDelta)
 	if intCasts < 0:

@@ -119,6 +119,7 @@ func _check_floors() -> void:
 		for objDoor: TowerPlan.Door in WideMap.locked_doors(objPlan, intLevel):
 			intGate = intLevel if intGate < 0 and objDoor.enmLock == TowerPlan.Lock.CARD else intGate
 			intBar = intLevel if intBar < 0 and objDoor.enmLock == TowerPlan.Lock.BAR else intBar
+	var objFinds: CheckFinds = CheckFinds.new(nodCheck, nodWorld)
 	for intLevel: int in range(1, objPlan.intFloors + 1):
 		if nodTower.dicLifts.has(intLevel - 1): # With the whole team; from there on they wait, and so does the floor.
 			await CheckLift.new(nodCheck, nodWorld).run(nodTower.dicLifts[intLevel - 1], intLevel, true)
@@ -140,11 +141,13 @@ func _check_floors() -> void:
 			await _check_bar(intLevel)
 		for objFind: TowerPlan.Find in objPlan.arrLevels[intLevel].arrFinds.duplicate():
 			if objFind.enmWhat != TowerPlan.FindKind.CARD:
-				await _check_find(intLevel, objFind)
+				await objFinds.check(intLevel, objFind)
 	_expect(intGate > 0 and intBar > 0, "A locked door and a barred one were there to try")
-	var vc3Was: Vector3 = nodTower.to_local(nodWorld.nodPlayer.nodWalker.global_position)
 	await _check_falls()
-	_place_you(vc3Was) # Away from the stairs: near them the floor two up stays (TowerFloors._is_kept()).
+	_place_you(objPlan.vc3Goal) # Away from the stairs: near them the floor two up stays (TowerFloors._is_kept()).
+	for nodMate: TeamMate in nodWorld.nodSquad.arrMates: # And so does any floor with one of the team on it: they stand where the lift left them.
+		nodMate.global_position = nodWorld.nodPlayer.nodWalker.global_position
+	await objFinds.finish()
 	# Back up two floors: they are made again, and all there are as they were.
 	var intBack: int = objPlan.intFloors - 2
 	await _seconds(2.0)
@@ -165,6 +168,7 @@ func _check_floors() -> void:
 	var fltMost: float = nodWorld.nodPlayer.nodBody.fltMost
 	nodWorld._to_start()
 	await _wait_for(TowerMission.Stage.ARRIVING, 20.0)
+	objFinds.check_cleared()
 	_expect(is_equal_approx(nodWorld.nodPlayer.nodBody.fltMost, 100.0), "Armour is for one mission: %.0f, then %.0f" % [fltMost, nodWorld.nodPlayer.nodBody.fltMost])
 	_expect(nodExplore != mission().nodExplore and mission().nodExplore.arrTaken.is_empty(), "All there is to find lies there again")
 
@@ -225,14 +229,3 @@ func _check_bar(intLevel: int) -> void:
 		await _seconds(0.5)
 		_expect(objDoor.enmLock == TowerPlan.Lock.NONE, "It does from the other")
 		return
-
-
-func _check_find(intLevel: int, objFind: TowerPlan.Find) -> void:
-	var nodExplore: RaidExplore = mission().nodExplore
-	var fltMost: float = nodWorld.nodPlayer.nodBody.fltMost
-	_place_you(objFind.vc3At)
-	await _seconds(0.5)
-	if objFind.enmWhat == TowerPlan.FindKind.ARMOUR:
-		_expect(is_equal_approx(nodWorld.nodPlayer.nodBody.fltMost, fltMost + mission().resSettings.fltArmour), "Armour: %.0f health instead of %.0f" % [nodWorld.nodPlayer.nodBody.fltMost, fltMost])
-	else:
-		_expect(nodExplore.objKnown.share(intLevel) == 1.0 and nodExplore.objKnown.share(mini(intLevel + 1, nodExplore.objPlan.intFloors)) == 1.0, "Plans: all of this floor and the next is on the map")

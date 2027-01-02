@@ -301,7 +301,7 @@ func _check_bots() -> void:
 
 func _check_picks() -> void:
 	var nodKeys: KeysScreen = KeysScreen.new()
-	nodKeys.bolTeamOnly = true
+	nodKeys.intOnly = KeysScreen.Page.TEAM
 	nodWorld.add_child(nodKeys)
 	nodKeys.open()
 	await _seconds(0.1)

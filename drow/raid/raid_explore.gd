@@ -1,7 +1,7 @@
 class_name RaidExplore
 extends Node
-## Finding your way in the raid, a part of TowerMission (only with a DungeonPlan): key cards and the doors they open, barred doors that open from one side, what lies about in
-## the side rooms, and the map that fills in as you go (RaidKnown). Tells the screen what to look for next, and no more than you know.
+## Finding your way in the raid, a part of TowerMission (only with a DungeonPlan): key cards and the doors they open, barred doors that open from one side, what there is in
+## the side rooms (never needed, always worth it: _take() says what each does), and the map that fills in as you go (RaidKnown). Tells the screen what to look for next, and no more than you know.
 
 ## This near, you take what lies there, or open a barred door, or see that a door is locked. Metres.
 const FLT_TAKES: float = 1.5
@@ -13,9 +13,11 @@ var nodMission: TowerMission
 var nodTower: Tower
 var objPlan: DungeonPlan
 var objKnown: RaidKnown
-## What has been taken, and what lies in the scene now.
+## What has been taken or used, what lies in the scene now, and what stands there, used or not.
 var arrTaken: Array[TowerPlan.Find] = []
-var dicLying: Dictionary[TowerPlan.Find, Node3D] = {}
+var dicLying: Dictionary[TowerPlan.Find, FindLook] = {}
+var dicStanding: Dictionary[TowerPlan.Find, FindLook] = {}
+var nodRadio: GuardRadio = GuardRadio.new()
 ## Locked doors you have been at: said once.
 var arrTried: Array[TowerPlan.Door] = []
 var fltArmour: float = 0.0
@@ -35,6 +37,8 @@ func setup(nodNewMission: TowerMission) -> void:
 	objKnown = RaidKnown.new(objPlan, nodMission.resSettings.fltIntel)
 	nodTake = nodMission._sound("res://drow/sound/done.wav", -10.0)
 	nodOpen = nodMission._sound("res://drow/sound/reload.wav", -4.0)
+	add_child(nodRadio)
+	nodRadio.setup(nodMission, objPlan)
 	nodTower.nodFloors.made.connect(_lay_out)
 	nodTower.nodFloors.dropped.connect(_put_away)
 
@@ -60,54 +64,35 @@ func note(strNew: String) -> void:
 
 func _lay_out(intLevel: int) -> void:
 	for objFind: TowerPlan.Find in objPlan.arrLevels[intLevel].arrFinds:
-		if not arrTaken.has(objFind) and not dicLying.has(objFind):
-			var nodNew: Node3D = _make(objFind.enmWhat)
-			nodNew.position = objFind.vc3At + Vector3.UP * 1.0
-			nodTower.add_child(nodNew) # So it moves with the floating origin.
+		var bolStands: bool = objFind.is_standing()
+		if dicLying.has(objFind) or dicStanding.has(objFind) or (arrTaken.has(objFind) and not bolStands):
+			continue
+		var nodNew: FindLook = FindLook.new()
+		nodNew.setup(objFind, objPlan.resClan.bolShrine, arrTaken.has(objFind), Tower.ARR_RENDER_LAYERS[intLevel % 2])
+		nodTower.add_child(nodNew) # So it moves with the floating origin.
+		if bolStands:
+			nodNew.used.connect(_take.bind(intLevel, objFind))
+			dicStanding[objFind] = nodNew
+		else:
 			dicLying[objFind] = nodNew
 
 
 func _put_away(intLevel: int) -> void:
 	for objFind: TowerPlan.Find in objPlan.arrLevels[intLevel].arrFinds:
-		if dicLying.has(objFind):
-			dicLying[objFind].queue_free()
-			dicLying.erase(objFind)
-
-
-func _make(enmWhat: TowerPlan.FindKind) -> Node3D:
-	var vc3Size: Vector3 = Vector3(0.34, 0.22, 0.02)
-	var colLook: Color = RaidMap.COL_WAY
-	match enmWhat:
-		TowerPlan.FindKind.ARMOUR:
-			vc3Size = Vector3(0.42, 0.5, 0.16)
-			colLook = RaidMap.COL_GOAL
-		TowerPlan.FindKind.INTEL:
-			vc3Size = Vector3(0.3, 0.4, 0.03)
-			colLook = Ui.COL_ACCENT
-	var nodOut: Node3D = Node3D.new()
-	var mshBox: BoxMesh = BoxMesh.new()
-	mshBox.size = vc3Size
-	mshBox.material = Tower._glow(colLook, 1.4)
-	var nodBox: MeshInstance3D = MeshInstance3D.new()
-	nodBox.mesh = mshBox
-	nodOut.add_child(nodBox)
-	var nodLamp: OmniLight3D = OmniLight3D.new()
-	nodLamp.omni_range = 3.0
-	nodLamp.light_color = colLook
-	nodLamp.light_energy = 1.2
-	nodOut.add_child(nodLamp)
-	return nodOut
+		for dicWhere: Dictionary[TowerPlan.Find, FindLook] in [dicLying, dicStanding] as Array[Dictionary]:
+			if dicWhere.has(objFind):
+				dicWhere[objFind].queue_free()
+				dicWhere.erase(objFind)
 
 
 func _process(fltDelta: float) -> void:
 	fltNote = maxf(fltNote - fltDelta, 0.0)
-	for objFind: TowerPlan.Find in dicLying:
-		dicLying[objFind].rotation.y += fltDelta * 1.5
 
 
 # ---------------------------------------------------------------- each tick, from TowerMission
 
 func tick(fltDelta: float) -> void:
+	nodRadio.tick(fltDelta)
 	fltWait -= fltDelta
 	if fltWait > 0.0:
 		return
@@ -132,8 +117,9 @@ static func _flat(vc3A: Vector3, vc3B: Vector3) -> float:
 func _take(intLevel: int, objFind: TowerPlan.Find) -> void:
 	arrTaken.append(objFind)
 	objKnown.arrFinds[intLevel][objPlan.arrLevels[intLevel].arrFinds.find(objFind)] = RaidKnown.State.UNKNOWN # It isn't there any more.
-	dicLying[objFind].queue_free()
-	dicLying.erase(objFind)
+	if dicLying.has(objFind):
+		dicLying[objFind].queue_free()
+		dicLying.erase(objFind)
 	nodTake.play()
 	match objFind.enmWhat:
 		TowerPlan.FindKind.CARD:
@@ -148,6 +134,61 @@ func _take(intLevel: int, objFind: TowerPlan.Find) -> void:
 			objKnown.tell(intLevel)
 			objKnown.tell(intLevel + 1)
 			note("Security's plans: this floor%s on your map (%s)" % [" and the next are" if intLevel < objPlan.intFloors else " is", GameSettings.prompt_text("city_map")])
+		TowerPlan.FindKind.RADIO:
+			nodRadio.bolOn = true
+			note("A guard's radio: you hear who is on the move, and see it on your map (%s)" % GameSettings.prompt_text("city_map"))
+		TowerPlan.FindKind.PANEL:
+			if nodTower.has_method("cut_lights"):
+				nodTower.call("cut_lights", intLevel + 1)
+			note("The lights on the floor below are out")
+		TowerPlan.FindKind.ARMOURY:
+			_arm()
+		TowerPlan.FindKind.TRINKET:
+			_wear_trinket()
+		TowerPlan.FindKind.FILES:
+			_read("Private files", objPlan.resClan, objPlan.resClan.arrFiles, intLevel)
+		TowerPlan.FindKind.LORE:
+			_read("The mirror shows" if objPlan.resClan.bolShrine else "Their archive", objPlan.resClan, objPlan.resClan.arrFound, intLevel)
+		TowerPlan.FindKind.DIARY:
+			_read("A diary", ClanLore.story(), ClanLore.story().arrFound, intLevel)
+
+
+## Some more of each grenade, and a gun that nobody of yours has.
+func _arm() -> void:
+	var nodGrenades: Grenades = nodMission.nodFight.nodGrenades
+	nodGrenades.find(nodMission.resSettings.intMoreGrenades)
+	var arrGuns: Array[String] = Rifle.DIC_CLASS_GUNS.keys()
+	for intI: int in range(Squad.INT_MATES):
+		for strTheirs: String in TeamClass.picked(intI).arrGuns:
+			arrGuns.erase(strTheirs)
+	if arrGuns.is_empty(): # They have them all.
+		arrGuns = Rifle.DIC_CLASS_GUNS.keys()
+	var strKey: String = arrGuns.pick_random()
+	nodMission.nodPlayer.nodRifle.find_gun(strKey)
+	note("More grenades, and a gun: %s (hold %s and scroll)" % [Rifle.settings_of(strKey).strName.to_lower(), GameSettings.prompt_text("drow_weapons").get_slice(",", 0)])
+
+
+## With magic switched off it is armour, a little.
+func _wear_trinket() -> void:
+	var nodSpells: Spells = nodMission.nodSquad.nodSpells
+	var fltMore: float = nodMission.resSettings.fltTrinket
+	if nodSpells.resMagic.bolOn:
+		nodSpells.wear_trinket(fltMore)
+		note("A strange trinket: %d more mana until you are out" % roundi(fltMore))
+		return
+	_wear(fltMore * 0.5)
+	note("A strange trinket: %d more health for everybody until you are out" % roundi(fltMore * 0.5))
+
+
+## Into the journal. Once you have read all there is of a kind, there is a plan of the next floor with it instead.
+func _read(strWhere: String, resClan: ClanLore, arrFrom: Array[LoreText], intLevel: int) -> void:
+	var resText: LoreText = Journal.add_next(resClan, arrFrom)
+	if resText == null:
+		objKnown.tell(mini(intLevel + 1, objPlan.intFloors))
+		note("Nothing new to read, but a plan of the %s: it is on your map (%s)" % ["next floor" if intLevel < objPlan.intFloors else "floor", GameSettings.prompt_text("city_map")])
+		return
+	KeysScreen.enmPage = KeysScreen.Page.JOURNAL # There it opens.
+	note("%s: \"%s\". It is in your journal (%s)" % [strWhere, resText.strTitle, GameSettings.prompt_text("drow_setup")])
 
 
 func _wear(fltMore: float) -> void:

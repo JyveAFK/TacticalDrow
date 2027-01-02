@@ -29,6 +29,24 @@ const FLT_SEALED: float = 0.24
 const FLT_BLOCKED: float = 0.28
 const FLT_DOORS: float = 0.5
 const FLT_GATES: float = 0.8
+## How many more things a floor has to find besides the first, in rooms off the way, if it has such rooms.
+const INT_MORE: int = 2
+## What there is of those in the whole building, and on which floors each would rather be. What finds no room is left out; the order is another one each time.
+const DIC_MORE: Dictionary[FindKind, Array] = {
+	FindKind.PANEL: [TowerRooms.Kind.SERVERS, TowerRooms.Kind.STORES, TowerRooms.Kind.EMPTY],
+	FindKind.ARMOURY: [TowerRooms.Kind.GUARDS, TowerRooms.Kind.STORES],
+	FindKind.FILES: [TowerRooms.Kind.BOARD, TowerRooms.Kind.OFFICES],
+	FindKind.RADIO: [TowerRooms.Kind.GUARDS],
+	FindKind.TRINKET: [TowerRooms.Kind.LABS, TowerRooms.Kind.FLATS],
+	FindKind.LORE: [TowerRooms.Kind.LABS, TowerRooms.Kind.SERVERS, TowerRooms.Kind.BOARD],
+	FindKind.DIARY: [TowerRooms.Kind.FLATS, TowerRooms.Kind.OFFICES],
+}
+## How big what stands there is, and how far it is from the middle of its free spot, away from you; you stand as far on this side.
+const VC3_CONSOLE: Vector3 = Vector3(0.84, 1.75, 0.4)
+const VC3_LOCKER: Vector3 = Vector3(1.0, 2.1, 0.5)
+const VC3_SHRINE: Vector3 = Vector3(0.9, 1.9, 0.3)
+const FLT_BACK_OFF: float = 0.6
+const FLT_BEFORE: float = 0.5
 ## Doors from one room to the next.
 const FLT_SIDE_DOORS: float = 0.4
 ## The numbers of a floor's places, for finding ways through it: pieces of corridor, rooms along the sides (row by row), rooms in the middle.
@@ -67,12 +85,16 @@ class Draft:
 	var arrFarShut: Array[int] = []
 	var intCard: int = -1
 	var intFind: int = -1
+	## Rooms off the way for more of it.
+	var arrMore: Array[int] = []
 	var fltScore: float = -INF
 
 
 var intTop: int = 2
 var intSmallWas: int = -1
 var dicDrafts: Dictionary[int, Draft] = {}
+## Whose building it is.
+var resClan: ClanLore
 
 
 ## intNewFloors: all of them, intNewTop of those in the glass top.
@@ -86,6 +108,7 @@ static func raid(intSeed: int, intNewTop: int, intNewFloors: int, bolNewQuiet: b
 	for intLevel: int in range(objOut.intFloors + 1):
 		objOut._level(intLevel)
 	objOut._hang_fans(intSeed, objOut.intTop + 1)
+	objOut._hide_more(intSeed)
 	return objOut
 
 
@@ -504,6 +527,13 @@ func _is_good(objDraft: Draft, bolWatched: bool) -> bool:
 			return false
 		arrGood.erase(objDraft.intCard)
 	objDraft.intFind = _furthest(objDraft, arrGood, arrOnWay, objDraft.arrFar)
+	objDraft.arrMore.clear()
+	for intI: int in range(INT_MORE):
+		arrGood.erase(objDraft.intFind if intI == 0 else objDraft.arrMore[-1])
+		var intMore: int = _furthest(objDraft, arrGood, arrOnWay, objDraft.arrFar)
+		if intMore < 0:
+			break
+		objDraft.arrMore.append(intMore)
 	_bar_one(objDraft)
 	return true
 
@@ -737,7 +767,57 @@ func _put_find(objDraft: Draft, intPlace: int, enmWhat: FindKind) -> void:
 	var objFind: Find = Find.new()
 	objFind.vc3At = Vector3(vc2At.x, objNow.fltY, vc2At.y)
 	objFind.enmWhat = enmWhat
+	if objFind.is_standing():
+		_stand_find(objFind, 1.0 if intPlace >= INT_MIDDLE or intPlace < INT_ROOMS + INT_COLUMNS else -1.0)
 	objNow.arrFinds.append(objFind)
+
+
+## The rest of what there is to find, once all floors are made, by a dice of its own as the fans: the building is the same with it as without.
+func _hide_more(intSeed: int) -> void:
+	var objDice: RandomNumberGenerator = RandomNumberGenerator.new()
+	objDice.seed = hash([intSeed, "finds"])
+	var arrClans: Array[ClanLore] = ClanLore.clans()
+	resClan = arrClans[objDice.randi_range(0, arrClans.size() - 1)]
+	var arrKinds2: Array = DIC_MORE.keys()
+	for intI: int in range(arrKinds2.size() - 1, 0, -1):
+		var intOther: int = objDice.randi_range(0, intI)
+		var enmWas: FindKind = arrKinds2[intI]
+		arrKinds2[intI] = arrKinds2[intOther]
+		arrKinds2[intOther] = enmWas
+	for enmWhat: FindKind in arrKinds2:
+		var intBest: int = -1
+		var fltBest: float = -INF
+		for intLevel: int in range(intTop + 1, intFloors + 1):
+			if dicDrafts[intLevel].arrMore.is_empty() or (enmWhat in [FindKind.PANEL, FindKind.RADIO] and intLevel == intFloors): # No good on the lowest.
+				continue
+			var fltLikes: float = objDice.randf() + float(dicDrafts[intLevel].arrMore.size()) + (1.5 if DIC_MORE[enmWhat].has(arrKinds[intLevel - 1]) else 0.0)
+			if fltLikes > fltBest:
+				fltBest = fltLikes
+				intBest = intLevel
+		if intBest < 0:
+			continue
+		objNow = arrLevels[intBest]
+		_put_find(dicDrafts[intBest], dicDrafts[intBest].arrMore.pop_front(), enmWhat)
+
+
+## Turns a find into something that stands there, its back to the far side of the room.
+func _stand_find(objFind: Find, fltAway: float) -> void:
+	var vc3Size: Vector3 = VC3_CONSOLE
+	if objFind.enmWhat == FindKind.ARMOURY:
+		vc3Size = VC3_LOCKER
+	elif objFind.enmWhat == FindKind.LORE and resClan.bolShrine:
+		vc3Size = VC3_SHRINE
+	var vc3Middle: Vector3 = objFind.vc3At - Vector3(0.0, 0.0, fltAway * FLT_BACK_OFF)
+	_stand(vc3Middle.x, vc3Middle.z, vc3Size, Look.METAL if objFind.enmWhat in [FindKind.ARMOURY, FindKind.PANEL] else Look.DARK)
+	if vc3Size == VC3_SHRINE: # A step before it, and a horn of light at each side.
+		_stand(vc3Middle.x, vc3Middle.z, Vector3(1.3, 0.16, 0.62), Look.DARK, false)
+		for fltSide: float in [-1.0, 1.0] as Array[float]:
+			_add(Vector3(vc3Middle.x + fltSide * 0.54, 1.1, vc3Middle.z), Vector3(0.08, 1.9, 0.08), Look.GOO, false)
+	else:
+		_add(Vector3(vc3Middle.x, vc3Size.y + 0.04, vc3Middle.z), Vector3(vc3Size.x + 0.06, 0.08, vc3Size.z + 0.06), Look.TRIM, false)
+	objFind.vc3Front = vc3Middle + Vector3(0.0, 0.0, fltAway * vc3Size.z * 0.5)
+	objFind.fltYaw = 0.0 if fltAway > 0.0 else PI
+	objFind.vc3At.z += fltAway * FLT_BEFORE
 
 
 ## The floor's parts, for the map.

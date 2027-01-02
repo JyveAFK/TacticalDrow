@@ -29,6 +29,9 @@ func open() -> void:
 	nodCard = Ui.card(self, 0.85)
 	var nodColumn: VBoxContainer = nodCard.get_child(0) as VBoxContainer
 	nodColumn.add_child(Ui.title("Briefing: %s" % ("the quiet way in" if resMission.is_quiet() else "storm the roof"), 34))
+	var nodWhose: Label = Ui.soft("The building belongs to %s. %s" % [objPlan.resClan.strName, objPlan.resClan.strHint], 17)
+	nodWhose.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nodColumn.add_child(nodWhose)
 	var nodPictures: HBoxContainer = HBoxContainer.new()
 	nodPictures.add_theme_constant_override("separation", 24)
 	nodColumn.add_child(nodPictures)

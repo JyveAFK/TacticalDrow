@@ -120,6 +120,7 @@ func route() -> Array[String]:
 		if strLine != "":
 			arrOut.append(strLine)
 	arrOut.append("A locked door opens with the key card that lies on its floor.")
+	arrOut.append("Side rooms are off the way, and always worth a look.")
 	arrOut.append("With the data, a lift down there takes you straight back to the roof.")
 	return arrOut
 

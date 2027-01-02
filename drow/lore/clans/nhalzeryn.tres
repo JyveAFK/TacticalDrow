@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="ClanLore" format=3]
+
+[ext_resource type="Script" path="res://drow/lore/clan_lore.gd" id="1_clan"]
+[ext_resource type="Script" path="res://drow/lore/lore_text.gd" id="2_text"]
+
+[sub_resource type="Resource" id="grandfather"]
+script = ExtResource("2_text")
+strKey = "grandfather"
+strTitle = "At table"
+strText = "A family at supper. The youngest complains about her day. Her great-grandfather, who died before the city had trams, tells her to sit up straight. She does."
+
+[sub_resource type="Resource" id="the_machine"]
+script = ExtResource("2_text")
+strKey = "the_machine"
+strTitle = "The gift"
+strText = "A rich visitor brings a clock that talks. The house thanks them kindly. When they have gone it is buried in the garden, deep, with salt. What never lived, says the gardener, has no business speaking."
+
+[sub_resource type="Resource" id="we_asked"]
+script = ExtResource("2_text")
+strKey = "we_asked"
+strTitle = "We asked them"
+strText = "Of course we asked our dead what happened. They were there. They all turn their faces away, every one of them, even the ones who never liked each other."
+
+[sub_resource type="Resource" id="grave_word_open"]
+script = ExtResource("2_text")
+strKey = "grave_word_open"
+strTitle = "An open secret"
+strText = "The others whisper our name as if it were a threat. Nhalzeryn. Say it properly and somebody will usually answer."
+arrWords = Array[int]([2])
+
+[sub_resource type="Resource" id="board_eldest"]
+script = ExtResource("2_text")
+strKey = "board_eldest"
+strTitle = "The Eldest Member"
+strText = "The Eldest Member has missed no meeting in four hundred years. In the last two hundred they have not once come in by the door. When they leave, somebody has to sweep the ceiling."
+
+[sub_resource type="Resource" id="ash_word"]
+script = ExtResource("2_text")
+strKey = "ash_word"
+strTitle = "What we call the machines"
+strText = "Where others have a proud word, our name has a plain one: Ash. And then ruk, which is what you do to ash with your heel."
+arrWords = Array[int]([0, 1])
+
+[resource]
+script = ExtResource("1_clan")
+strKey = "nhalzeryn"
+strName = "House Nhalzeryn"
+strHint = "No machine is switched on in their halls. They are on good terms with their dead."
+bolShrine = true
+arrTrueName = Array[String](["Ash", "ruk", "Nhalzeryn"])
+arrFound = Array[ExtResource("2_text")]([SubResource("grandfather"), SubResource("the_machine"), SubResource("we_asked")])
+arrFiles = Array[ExtResource("2_text")]([SubResource("grave_word_open"), SubResource("board_eldest"), SubResource("ash_word")])
