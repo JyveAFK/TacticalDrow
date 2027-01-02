@@ -147,7 +147,7 @@ static func plan(resFor: TowerMissionSettings) -> DungeonPlan:
 		objGoal.enmWhat = resOne.enmWhat
 		objGoal.enmRooms = resOne.enmRooms
 		arrGoals.append(objGoal)
-	var objOut: DungeonPlan = DungeonPlan.site(resFor.intSeed, resFor.intTopFloors, resFor.intFloors, resFor.is_quiet(), arrGoals, resFor.resJob.intFloor, shared().resClan)
+	var objOut: DungeonPlan = DungeonPlan.site(resFor.intSeed, resFor.intTopFloors, resFor.intFloors, resFor.is_quiet(), arrGoals, resFor.resJob.intFloor, shared().resClan, resFor.resBoss)
 	objOut.open_doors(arrDoors)
 	return objOut
 

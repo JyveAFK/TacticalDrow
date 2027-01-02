@@ -108,6 +108,12 @@ var intSmallWas: int = -1
 var dicDrafts: Dictionary[int, Draft] = {}
 ## Whose building it is.
 var resClan: ClanLore
+## With a boss (drow/boss): the lowest floor is one big hall in place of the vault's, and the rest of the building is the same. Where the boss stands and which way it looks, and
+## the wall sockets it recharges from: each at its foot, its front +z.
+var resBoss: BossSettings
+var vc3Boss: Vector3 = Vector3.ZERO
+var fltBossYaw: float = 0.0
+var arrSockets: Array[Transform3D] = []
 ## For a building you come back to: what you are sent for, one after the other, and where you stand at each, by floor. Empty: the vault on the lowest floor is all there is.
 var arrGoals: Array[Goal] = []
 var dicGoals: Dictionary[int, Vector3] = {}
@@ -115,20 +121,24 @@ var dicGoals: Dictionary[int, Vector3] = {}
 static var dicLeaves: Dictionary[String, bool] = {}
 
 
-## intNewFloors: all of them, intNewTop of those in the glass top.
-static func raid(intSeed: int, intNewTop: int, intNewFloors: int, bolNewQuiet: bool) -> DungeonPlan:
+## intNewFloors: all of them, intNewTop of those in the glass top. resNewBoss: whom to build the hall for, or null.
+static func raid(intSeed: int, intNewTop: int, intNewFloors: int, bolNewQuiet: bool, resNewBoss: BossSettings = null) -> DungeonPlan:
 	var objOut: DungeonPlan = DungeonPlan.new()
 	objOut.objRandom.seed = intSeed
 	objOut.intTop = maxi(intNewTop, 1)
 	objOut.intFloors = maxi(intNewFloors, objOut.intTop + 2)
 	objOut.bolQuiet = bolNewQuiet
+	objOut.resBoss = resNewBoss
+	if resNewBoss != null:
+		objOut.resClan = resNewBoss.resClan
 	objOut._make_all(intSeed)
 	return objOut
 
 
 ## The same building each time you come back to it, whichever way in and whatever you are sent for this time: intNewLast is the floor of that, one of arrNewGoals. The way further down is
-## shut. What lies about to be found is other things each time. The one on the lowest floor must be the vault.
-static func site(intSeed: int, intNewTop: int, intNewFloors: int, bolNewQuiet: bool, arrNewGoals: Array[Goal], intNewLast: int, resWhose: ClanLore) -> DungeonPlan:
+## shut. What lies about to be found is other things each time. The one on the lowest floor must be the vault, or a boss's hall: resNewBoss, for the job
+## that has one.
+static func site(intSeed: int, intNewTop: int, intNewFloors: int, bolNewQuiet: bool, arrNewGoals: Array[Goal], intNewLast: int, resWhose: ClanLore, resNewBoss: BossSettings = null) -> DungeonPlan:
 	var objOut: DungeonPlan = DungeonPlan.new()
 	objOut.objRandom.seed = intSeed
 	objOut.intTop = maxi(intNewTop, 1)
@@ -136,6 +146,9 @@ static func site(intSeed: int, intNewTop: int, intNewFloors: int, bolNewQuiet: b
 	objOut.intLast = clampi(intNewLast, objOut.intTop + 1, objOut.intFloors)
 	objOut.arrGoals = arrNewGoals
 	objOut.resClan = resWhose
+	objOut.resBoss = resNewBoss
+	if resNewBoss != null and objOut.intLast < objOut.intFloors:
+		push_error("[DungeonPlan] The boss's hall has no stairs further down: its job must be on the lowest floor")
 	# Cameras and their switches take their room either way, or other things would stand elsewhere.
 	objOut.bolQuiet = true
 	objOut._make_all(intSeed)
@@ -365,6 +378,9 @@ func _fill_floor(intLevel: int) -> void:
 		push_error("[DungeonPlan] No way through floor %d" % intLevel)
 		return
 	dicDrafts[intLevel] = objBest
+	if resBoss != null and intLevel == last():
+		_boss_hall(arrLinks[intLevel - 1])
+		return
 	_make(objBest, arrLinks[intLevel - 1], bolEye)
 
 
@@ -665,6 +681,69 @@ func _score(objDraft: Draft, intLevel: int) -> float:
 	for intRow: int in range(2):
 		fltOut += 2.5 if objDraft.arrCross[intRow].has(Cross.BAR) else 0.0
 	return fltOut
+
+
+# ---------------------------------------------------------------- the boss's hall
+
+## All of the lowest floor: the lift out in the middle, pillars to stand behind, low things to crouch behind, and at the far end a long table with two chairs.
+func _boss_hall(objIn: Link) -> void:
+	const FLT_PILLAR: float = 1.5
+	const ARR_PILLARS: Array[Vector2] = [Vector2(-18.0, -9.0), Vector2(-18.0, 9.0), Vector2(18.0, -9.0), Vector2(18.0, 9.0), Vector2(-9.5, -11.0), Vector2(-9.5, 11.0), Vector2(9.5, -11.0),
+		Vector2(9.5, 11.0), Vector2(0.0, -14.0), Vector2(0.0, 14.0), Vector2(-12.5, 0.0), Vector2(12.5, 0.0)]
+	const ARR_LOW: Array[Vector3] = [Vector3(-14.0, -14.5, 0.0), Vector3(-14.0, 14.5, 0.0), Vector3(14.0, -14.5, 0.0), Vector3(14.0, 14.5, 0.0), Vector3(-15.5, -4.6, 1.0), Vector3(-15.5, 4.6, 1.0),
+		Vector3(15.5, -4.6, 1.0), Vector3(15.5, 4.6, 1.0), Vector3(-5.0, -9.3, 0.0), Vector3(5.0, -9.3, 0.0), Vector3(-5.0, 9.3, 0.0), Vector3(5.0, 9.3, 0.0), Vector3(-21.5, -13.0, 1.0),
+		Vector3(21.5, -13.0, 1.0), Vector3(-21.5, 13.0, 1.0), Vector3(21.5, 13.0, 1.0)]
+	var fltFar: float = -objIn.fltEnd
+	objNow.strName = "Boardroom"
+	objNow.colLamp = Color(1.0, 0.8, 0.66)
+	_core_block(-FLT_COLUMN * 0.5, FLT_COLUMN * 0.5)
+	_zone(Vector2(-fltLong * 0.5, -fltDeep * 0.5), Vector2(fltLong * 0.5, fltDeep * 0.5), TowerRooms.Kind.BOARD)
+	arrTaken.append(Rect2(objIn.middle() - Vector2(4.5, 5.9), Vector2(9.0, 11.8))) # Where you come in.
+	for vc2At: Vector2 in ARR_PILLARS:
+		_stand(vc2At.x, vc2At.y, Vector3(FLT_PILLAR, FLT_HIGH, FLT_PILLAR), Look.WALL)
+		_add(Vector3(vc2At.x, 1.2, vc2At.y), Vector3(FLT_PILLAR + 0.03, 0.04, FLT_PILLAR + 0.03), Look.TRIM, false)
+	for vc3Low: Vector3 in ARR_LOW:
+		# As high as your shoulder when you crouch, for the gun is higher up than a guard's.
+		var vc3Size: Vector3 = Vector3(0.8, 1.2, 2.8) if vc3Low.z > 0.5 else Vector3(2.8, 1.2, 0.8)
+		if _take(vc3Low.x, vc3Low.y, Vector2(vc3Size.x, vc3Size.z)):
+			_stand(vc3Low.x, vc3Low.y, vc3Size, Look.DARK)
+			_add(Vector3(vc3Low.x, 1.22, vc3Low.y), Vector3(vc3Size.x + 0.04, 0.05, vc3Size.z + 0.04), Look.TRIM, false)
+	# The table, and the chairs of the two halves of the house, side by side.
+	var fltTable: float = fltFar * 25.0
+	_add(Vector3(fltTable, 0.72, 0.0), Vector3(1.9, 0.08, 9.0), Look.WOOD)
+	_add(Vector3(fltTable, 0.34, 0.0), Vector3(1.0, 0.68, 7.6), Look.DARK)
+	for fltSide: float in [-1.0, 1.0] as Array[float]:
+		var fltChair: float = fltTable + fltFar * 1.75
+		_stand(fltChair, fltSide * 1.0, Vector3(0.9, 0.5, 0.95), Look.DARK)
+		_add(Vector3(fltChair + fltFar * 0.38, 1.25, fltSide * 1.0), Vector3(0.18, 1.6, 0.91), Look.CLOTH if fltSide < 0.0 else Look.WHITE)
+		_add(Vector3(fltChair + fltFar * 0.38, 2.09, fltSide * 1.0), Vector3(0.2, 0.06, 0.93), Look.TRIM, false)
+		for intI: int in range(4):
+			_add(Vector3(fltTable + fltSide * 1.35, 0.45, -3.3 + float(intI) * 2.2), Vector3(0.5, 0.9, 0.5), Look.CLOTH, false)
+	vc3Boss = Vector3(fltFar * 21.0, objNow.fltY, 0.0)
+	fltBossYaw = atan2(fltFar, 0.0) # Towards the way in.
+	vc3Goal = vc3Boss
+	for fltX: float in [-13.5, 13.5] as Array[float]:
+		for intRow: int in range(2):
+			var fltRow: float = _row_z(intRow)
+			arrSockets.append(Transform3D(Basis(Vector3.UP, 0.0 if intRow == 0 else PI), Vector3(fltX, objNow.fltY, fltRow * (fltDeep * 0.5 - FLT_WALL - 0.3))))
+			_stand(fltX, fltRow * (fltDeep * 0.5 - FLT_WALL - 0.3), Vector3(1.3, 2.5, 0.5), Look.METAL)
+	for fltX: float in [-23.0, -11.5, 0.0, 11.5, 23.0] as Array[float]:
+		for fltZ: float in [-14.5, -4.8, 4.8, 14.5] as Array[float]:
+			if fltX != 0.0 or absf(fltZ) > 5.0:
+				_lamp(fltX, fltZ)
+	# For the map: the two halves, and a passage on either side of the lift.
+	_area(Rect2(-FLT_COLUMN * 0.5, -FLT_WALL_IN, FLT_COLUMN, FLT_WALL_IN * 2.0), AreaKind.CORE, "")
+	var fltLongSide: float = (fltLong - FLT_COLUMN) * 0.5
+	var fltShort: float = fltDeep * 0.5 - FLT_WALL_IN
+	var intFirst: int = objNow.arrAreas.size()
+	_area(Rect2(-fltLong * 0.5, -fltDeep * 0.5, fltLongSide, fltDeep), AreaKind.ROOM, objNow.strName if fltFar < 0.0 else "")
+	_area(Rect2(FLT_COLUMN * 0.5, -fltDeep * 0.5, fltLongSide, fltDeep), AreaKind.ROOM, objNow.strName if fltFar > 0.0 else "")
+	_area(Rect2(-FLT_COLUMN * 0.5, -fltDeep * 0.5, FLT_COLUMN, fltShort), AreaKind.HALL, "")
+	_area(Rect2(-FLT_COLUMN * 0.5, FLT_WALL_IN, FLT_COLUMN, fltShort), AreaKind.HALL, "")
+	for intA: int in range(intFirst, intFirst + 4):
+		for intB: int in range(intFirst, intFirst + 4):
+			if intA != intB:
+				objNow.arrAreas[intA].arrBeside.append(intB)
 
 
 # ---------------------------------------------------------------- building it
@@ -984,7 +1063,9 @@ func _hide_more(intSeed: int) -> void:
 		if intBest < 0:
 			continue
 		objNow = arrLevels[intBest]
-		_put_find(dicDrafts[intBest], dicDrafts[intBest].arrMore.pop_front(), enmWhat)
+		var intPlace: int = dicDrafts[intBest].arrMore.pop_front()
+		if resBoss == null or intBest != last(): # Nothing is hidden in the hall.
+			_put_find(dicDrafts[intBest], intPlace, enmWhat)
 
 
 ## Turns a find into something that stands there, its back to the far side of the room.

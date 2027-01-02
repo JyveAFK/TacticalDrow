@@ -82,6 +82,7 @@ func _enter_tree() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	get_tree().physics_interpolation = true
 	GameSettings.setup()
+	BossFight.bolReached = false
 	DrowControls.ensure()
 	resCitySettings = LandSurvey.settings_now(resCitySettings) # A copy.
 	resCitySettings.fltRingRadius -= _closer()
@@ -311,6 +312,7 @@ func _make_ui() -> void:
 	nodLayer.add_child(nodPause)
 	nodPause.resume_pressed.connect(_resume)
 	nodPause.restart_pressed.connect(func() -> void:
+		BossFight.bolReached = false # From the very start.
 		_to_start()
 		_resume())
 	nodPause.title_pressed.connect(_to_title)
@@ -575,10 +577,10 @@ func _to_start() -> void:
 		nodStreamer.clear_all()
 
 
-## On the pad first: the squad comes out where you stand, and then all are put in the gunship (TowerMission).
+## On the pad first (or on the floor above a boss): the squad comes out where you stand, and then all are put in the gunship (TowerMission).
 func _deploy() -> void:
-	var vc3Pad: Vector3 = nodTower.pad().origin
-	var vc3To: Vector3 = nodTower.stairs_top(0) - vc3Pad
+	var vc3Pad: Vector3 = nodMission.start_spot()
+	var vc3To: Vector3 = nodTower.stairs_top(maxi(nodTower.level_of(vc3Pad), 0)) - vc3Pad
 	nodPlayer.fltCamYaw = atan2(-vc3To.x, -vc3To.z)
 	nodPlayer.deploy(nodOrigin.world_x(vc3Pad.x), nodOrigin.world_z(vc3Pad.z), vc3Pad.y + 1.5)
 	nodPlayer.bolRooted = false
