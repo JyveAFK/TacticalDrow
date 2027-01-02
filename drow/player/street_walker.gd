@@ -666,7 +666,7 @@ func _unhandled_input(evInput: InputEvent) -> void:
 		capture_mouse()
 	elif evInput.is_action_pressed("move_use"):
 		use()
-	elif evInput.is_action_pressed("city_unstick"):
+	elif evInput.is_action_pressed("city_unstick") and GameSettings.bolDebug:
 		back_to_road()
 
 
